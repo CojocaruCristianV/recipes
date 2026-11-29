@@ -1,5 +1,39 @@
 [
   {
+    "name": "Chicken Paprikash with Dumplings",
+    "cuisine": "Moldovan",
+    "type": "Main",
+    "time": "1 h",
+    "ingredients": [
+      "2-3 tbsp pork lard or oil",
+      "1 kg boneless chicken thighs",
+      "2 tbsp paprika",
+      "2 small onions or 1 large onion",
+      "4 cloves garlic",
+      "1 bell pepper",
+      "2 tbsp paprika",
+      "200 g tomato passata",
+      "200 g chicken stock (can also be from a bio cube or concentrate)",
+      "chili pepper paste - to taste",
+      "100 g high-fat sour cream + 1 tbsp flour - for thickening at the end",
+      "400 g flour",
+      "4 eggs",
+      "1 tsp salt",
+      "water (as much as needed)",
+      "salted water for boiling"
+    ],
+    "steps": [
+      "Fry the chicken in small batches so it browns nicely.",
+      "Simmer the paprikash over low heat, low and slow, it will be even better.",
+      "When making the dumplings, leave the spoon in the hot water and pull dough from the bowl with it, dumplings are cooked when they rise to the surface."
+    ],
+    "url": "https://www.instagram.com/p/CzwFLjRNKKX/",
+    "author": "pandemideea",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-11-29"
+  },
+  {
     "name": "Tandoori Chicken Loaf Pan",
     "cuisine": "Fusion",
     "type": "Main",
