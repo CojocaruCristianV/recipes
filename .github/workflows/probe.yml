@@ -10,10 +10,6 @@ on:
       url:
         description: "Instagram post or reel link"
         required: true
-  # Temporary: run from the working branch to debug the chili oil post (run 2).
-  push:
-    branches: [claude/eloquent-lovelace-9lbgo7]
-    paths: [.github/workflows/probe.yml]
 
 permissions:
   contents: read
@@ -36,7 +32,7 @@ jobs:
       - name: Probe
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-          URL: ${{ inputs.url || 'https://www.instagram.com/p/DdqWVO6BpwA/' }}
+          URL: ${{ inputs.url }}
         run: python -m recipebot --probe "$URL"
 
       - uses: actions/upload-artifact@v4
