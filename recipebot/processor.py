@@ -4,16 +4,18 @@ Kinds of issues:
   add      a shared link (iOS Shortcut or the website): an Instagram post, a TikTok video or a
            recipe web page; becomes a new recipe
   edit     a change made on the website: checked and applied as is, no Gemini call
-  reread   "Re-read from video" on the website: ingredients and steps are read again
+  reread   "Read again" on the website: read from scratch in the same order as a new recipe;
+           ingredients, steps and source are replaced, name / cuisine / type / date stay
   delete   "Delete recipe" on the website: the recipe is marked deleted (soft delete), no Gemini
   restore  "Restore" on the website: the deleted mark is removed, no Gemini
 
-Where a new recipe comes from, cheapest reliable source first (see _extract):
+Where a recipe comes from, written sources first (see _extract):
   1. links in the caption / description and in the comments: a page with schema.org recipe
      data is used word for word (no Gemini call when it also names cuisine and type),
-  2. the caption text (one text-only Gemini call),
+  2. the caption text with the creator's comments (one text-only Gemini call),
   3. the web page text of such a link (text-only Gemini call), the creator's bio links and site,
-  4. the video or images (download + Gemini media call), only when nothing else had the recipe.
+  4. all comments (one more fetch), then 1 and 2 again with them,
+  5. the video or images (download + Gemini media call), only when nothing else had the recipe.
 Every attempt is written to history.json (recipebot/history.py).
 """
 from __future__ import annotations
@@ -32,7 +34,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
-from . import clean, edits, fetchers, history, store, urlnorm, urls, web
+from . import clean, edits, fetchers, history, store, urlnorm, web
 from .gemini import Gemini, GeminiBusy, GeminiError, ModelUnavailable, QuotaExceeded, media_kind
 from .models import Extraction, Recipe
 
@@ -87,7 +89,7 @@ class NotRecipe(Exception):
 
 
 class NothingToReread(Exception):
-    """The post has no video or images, so a re-read cannot add anything."""
+    """Reading a recipe again found nothing usable; the recipe is left as it is."""
 
 
 class Duplicate(Exception):
@@ -399,25 +401,20 @@ class Processor:
         work.trace["link_used"] = found.url
         return ex, f"website, {how} ({found.via})"
 
-    def _extract(self, work: _Work, cuisines: list[str], types_: list[str]) -> tuple[Extraction, str, bool, bool]:
-        """Return (extraction, source, ingredients_from_caption, steps_from_caption).
+    def _more_comments(self, work: _Work) -> list[str]:
+        """The deeper comments fetch (once per item); returns the comments that were new."""
+        assert work.post is not None
+        new = work.post.more_comments()
+        work.trace["more_comments"] = True
+        return new
 
-        Cheapest reliable source first; the first complete one wins:
-          1. links in the caption and comments, when the caption itself does not hold the recipe
-             (a schema.org page needs no Gemini call at all),
-          2. the caption with the creator's own comments (one text-only Gemini call),
-          3. the full web search: those links again (cached) matched against the dish name, then
-             the creator's bio links and site,
-          4. the video or images, only for what is still missing.
-        """
+    def _from_post_text(self, work: _Work, caption: str, cuisines: list[str], types_: list[str]
+                        ) -> tuple[Extraction, str, bool, bool] | None:
+        """Steps 1 and 2 of _extract: links in the caption / comments, then the caption and the
+        creator's comments via Gemini. None if neither gave a complete recipe (work.cap keeps
+        what the caption gave)."""
         post = work.post
         assert post is not None
-        caption = (post.caption or "").strip()
-        if not work.comments_done:
-            work.comments_done = True
-            if self._points_to_comments(caption) and not post.creator_comments:
-                post.more_comments()
-                work.trace["more_comments"] = True
         comments = post.creator_comments
         cap_links, own_links, other_links = self._post_links(post)
         work.trace["caption_link"] = bool(cap_links)
@@ -428,22 +425,53 @@ class Processor:
             if found:
                 ex, source = found
                 return ex, source, True, True
-
         if (caption or comments) and not work.cap_done:
             work.step = "caption"
             work.cap = self.gemini.from_caption(caption, cuisines, types_, comments)
             work.cap_done = True
         cap = work.cap
-        cap_ing = bool(cap and cap.caption_has_ingredients and cap.ingredients)
-        cap_steps = bool(cap and cap.caption_has_steps and cap.steps)
-        if cap_ing and cap_steps:
-            assert cap is not None
+        if cap and cap.caption_has_ingredients and cap.ingredients and cap.caption_has_steps and cap.steps:
             return cap, "caption + comments" if comments and not caption else "caption", True, True
+        return None
 
-        found = self._find_on_web(work, caption, cap, cuisines, types_)
+    def _extract(self, work: _Work, cuisines: list[str], types_: list[str]) -> tuple[Extraction, str, bool, bool]:
+        """Return (extraction, source, ingredients_from_caption, steps_from_caption).
+
+        Written sources first; the first complete one wins:
+          1. links in the caption and comments, when the caption itself does not hold the recipe
+             (a schema.org page needs no Gemini call at all),
+          2. the caption with the creator's own comments (one text-only Gemini call),
+          3. the full web search: those links again (cached) matched against the dish name, then
+             the creator's bio links and site,
+          4. all comments (one extra fetch, up to comments_limit), then 1 and 2 again with them:
+             a recipe in a later or pinned comment is not in the first few that come with the post,
+          5. the video or images, only for what is still missing.
+        The deeper comments fetch happens up front instead when the caption points to the comments.
+        """
+        post = work.post
+        assert post is not None
+        caption = (post.caption or "").strip()
+        if not work.comments_done:
+            work.comments_done = True
+            if self._points_to_comments(caption) and not post.creator_comments:
+                self._more_comments(work)
+        found = self._from_post_text(work, caption, cuisines, types_)
+        if found:
+            return found
+        found = self._find_on_web(work, caption, work.cap, cuisines, types_)
         if found:
             ex, source = found
             return ex, source, True, True
+        # Nothing written so far: read all comments before falling back to the video.
+        if post.can_fetch_more_comments and self._more_comments(work):
+            work.links_done = work.cap_done = False
+            found = self._from_post_text(work, caption, cuisines, types_)
+            if found:
+                return found
+        cap = work.cap
+        cap_ing = bool(cap and cap.caption_has_ingredients and cap.ingredients)
+        cap_steps = bool(cap and cap.caption_has_steps and cap.steps)
+        comments = post.creator_comments
 
         missing = [p for p, have in (("ingredients", cap_ing), ("steps", cap_steps)) if not have]
         if post.has_media:
@@ -686,7 +714,10 @@ class Processor:
                    update=store.Update(item.canonical, apply))
 
     def process_reread(self, item: Item, state: dict[str, dict], cuisines: list[str], types_: list[str]) -> Outcome:
-        """Read ingredients and steps again from caption + media; everything else stays."""
+        """"Read again" on the website: the recipe is read from scratch in the same order as a new
+        one (caption, comments, links, all comments, video last; a web page is read again), and its
+        ingredients, steps, source page and details replace the current ones. Name, cuisine, type,
+        time, date and creator stay. If nothing usable comes back, the recipe is not changed."""
         try:
             item.canonical = edits.target_url(item.data, item.url)
         except edits.EditError as e:
@@ -695,36 +726,33 @@ class Processor:
             return Outcome(item, "invalid", kind="reread", step="fetch",
                            error="This recipe is no longer in the library.")
         plat = urlnorm.platform(item.canonical)
-        if plat == "web":
-            return Outcome(item, "nothing", kind="reread", step="fetch",
-                           error="This recipe came from a web page, so it has no video to re-read.")
         self._set(item, ["processing"])
         if self._gemini is not None:
             self._gemini.start_item()
 
         def run(work: _Work) -> Outcome:
-            post = work.post
-            assert post is not None
-            if not post.has_media:
-                raise NothingToReread("This post has no video or images, so there was nothing to re-read.")
-            media = self._media(work)
-            if not media:
-                raise NothingToReread("The post's video or images could not be found, so there was nothing to re-read.")
-            kind = media_kind(media)
-            work.step = kind
-            ex = self.gemini.reread(post.caption or "", media, cuisines, types_)
+            try:
+                if work.platform == "web":
+                    ex, source = self._extract_page(work, item.canonical, cuisines, types_)
+                    ci = cs = True
+                    work.source_url = ""  # the recipe's own link is the page
+                else:
+                    ex, source, ci, cs = self._extract(work, cuisines, types_)
+            except NotRecipe as e:
+                raise NothingToReread(f"No recipe was found when reading it again ({e}).") from None
             work.step = "build"
-            ingredients = clean.clean_lines(ex.ingredients, numbering=False)
-            steps = clean.clean_lines(ex.steps, numbering=True)
+            fresh = self._build(ex, item.canonical, ci, cs, cuisines, types_, source=work.source_url,
+                                extra=work.extra).to_json()
+            ingredients, steps = fresh["ingredients"], fresh["steps"]
             if not ingredients and not steps:
                 # GeminiError is retried once by _attempts; the recipe is never emptied.
-                raise GeminiError(f"The {kind} was read, but no ingredients or steps came back")
+                raise GeminiError("The recipe was read again, but no ingredients or steps came back")
             warnings = []
             if not ingredients:
                 warnings.append("No ingredients came back, so the current ingredients were kept.")
             if not steps:
                 warnings.append("No steps came back, so the current steps were kept.")
-            flagged = bool(ex.needs_review)
+            details = ("servings", "prep_time", "cook_time", "image")
 
             def apply(cur: dict) -> dict:
                 rec = dict(cur)
@@ -732,13 +760,19 @@ class Processor:
                     rec["ingredients"] = list(ingredients)
                 if steps:
                     rec["steps"] = list(steps)
-                rec["needs_review"] = flagged or clean.has_tbd(rec["ingredients"]) or clean.has_tbd(rec["steps"])
+                moved = (cur.get("source") or "") != fresh["source"]
+                rec["source"] = fresh["source"]
+                for k in details:
+                    # From another page (or no page) now: its details replace the old ones.
+                    if fresh.get(k) or moved:
+                        rec[k] = fresh.get(k) or ""
+                rec["needs_review"] = bool(ex.needs_review) or clean.has_tbd(rec["ingredients"]) or clean.has_tbd(rec["steps"])
                 return rec
 
             before = state[item.canonical]
             after = Recipe.model_validate(apply(before)).to_json()
             state[item.canonical] = after
-            return self._out(item, work, "ok", kind="reread", source=kind, before=before, after=after,
+            return self._out(item, work, "ok", kind="reread", source=source, before=before, after=after,
                              warnings=warnings, review_reason=ex.review_reason if after["needs_review"] else "",
                              update=store.Update(item.canonical, apply))
 
@@ -983,7 +1017,7 @@ class Processor:
                       comment=f"**Could not apply {what}.** {o.error}")
         elif o.status == "nothing":
             self._set(item, ["failed"], close="not_planned",
-                      comment=f"**Nothing to re-read.** {o.error} The recipe was not changed.")
+                      comment=f"**Nothing to read again.** {o.error} The recipe was not changed.")
         elif o.status == "quota":
             self._set(item, ["queued"], comment=(
                 f"**Gemini's daily free quota is used up** (on every model) while {step}. Nothing is "
@@ -1055,6 +1089,8 @@ class Processor:
         if t.get("caption_link") or t.get("comment_link"):
             how.append("links found in the " + " and ".join(
                 x for x, v in (("caption", t.get("caption_link")), ("comments", t.get("comment_link"))) if v))
+        if t.get("more_comments"):
+            how.append("all comments read")
         how.append("video downloaded" if t.get("video") else "no video download needed")
         lines.append(f"Extraction: {'; '.join(how)}.")
         if r.source:
@@ -1112,9 +1148,14 @@ class Processor:
             # A re-read usually rewrites most lines, so the new lists say more than a diff.
             nb = (len(before.get("ingredients") or []), len(before.get("steps") or []))
             na = (len(r.get("ingredients") or []), len(r.get("steps") or []))
-            lines.append(f"Ingredients and steps were read again from the {o.source} together with the "
-                         "caption" + (f" (model: {o.model})" if o.model else "") +
+            lines.append(f"Read again from scratch. Source: {o.source}" + (f" (model: {o.model})" if o.model else "") +
                          ". Name, cuisine, type, time and date were kept.")
+            t = o.trace or {}
+            how = (["all comments read"] if t.get("more_comments") else []) + \
+                ["video downloaded" if t.get("video") else "no video download needed"]
+            lines.append(f"Extraction: {'; '.join(how)}.")
+            if r.get("source") != before.get("source"):
+                lines.append(f"Recipe from: {r.get('source') or 'the post itself'}")
             if before == r:
                 lines += ["", "No changes: the re-read gave the same ingredients and steps."]
             else:

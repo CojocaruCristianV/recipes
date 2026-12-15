@@ -410,6 +410,14 @@
   .ing.pickable.on .txt { color: var(--text); text-decoration: none; }
   .onlist { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 10px; background: var(--chip);
     color: var(--muted); font-size: 12px; font-weight: 600; vertical-align: 1px; white-space: nowrap; }
+  .attn { margin: 0 0 18px; }
+  .attn .note-review { margin: 0 0 12px; }
+  .attn-box { padding: 12px 14px; border-radius: var(--radius-s); background: var(--warn-soft); }
+  .attn-box h2 { margin: 0 0 4px; font-size: 17px; }
+  .attn-box .hist li { padding: 10px 0; }
+  .attn-btns { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+  .attn-btns .btn { height: 36px; padding: 0 14px; font-size: 14px; }
+  .attn-box .st.waiting-for-retry, .attn-box .st.waiting { background: var(--surface); }
   .trip { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--accent-soft); font-size: 15px; }
   .trip.stale { background: var(--warn-soft); color: var(--warn); }
   .trip .btn { height: 36px; padding: 0 14px; font-size: 14px; margin-top: 8px; }
@@ -1539,6 +1547,7 @@
       allRecipes = prepare(data);
       applyDeletes();
       checkPending();
+      loadHistory(); // the bot writes both files in one commit; Home shows what needs attention
       return true;
     } catch (e) {
       if (rawText != null) return false; // keep showing what we have
@@ -1719,7 +1728,7 @@
   }
 
   function viewHome() {
-    if (!recipes.length) return head("Recipes", "", homeBtns) + EMPTY_SITE;
+    if (!recipes.length) return head("Recipes", "", homeBtns) + attentionNote() + EMPTY_SITE;
     const cont = recentIds.map((id) => byId.get(id)).filter(Boolean).slice(0, 10);
     const shuffle = recipes.length > SPOT_N
       ? '<button class="link-btn" type="button" data-act="shuffle">' + icon("shuffle") + "Shuffle</button>" : "";
@@ -1730,7 +1739,7 @@
     }).join("");
     const types = counts("type").map(([t, n]) =>
       '<button class="chip" type="button" data-act="typeTile" data-v="' + esc(t) + '">' + esc(t) + " <small>" + n + "</small></button>").join("");
-    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) +
+    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + attentionNote() +
       rowSection("In the spotlight", spotlight(), shuffle, "spot") +
       rowSection("Continue cooking", cont) +
       rowSection("Recently added", recipes.slice(0, 10), recipes.length > 10 ? '<button class="link-btn" type="button" data-act="seeNewest">See all</button>' : "") +
@@ -1938,8 +1947,11 @@
         '<button class="btn ghost" type="button" data-act="openHistory">Extraction history</button>' +
       "</div></section>" +
       '<section class="fgroup"><h3>Editing</h3><p class="set-note">' +
-        (has ? "A GitHub token is saved on this device, so edits and re-reads can be sent. It is never part of a backup."
-          : "No GitHub token on this device. You will be asked for one the first time you send an edit or a re-read.") + "</p>" +
+        (has ? "A GitHub token is saved on this device, so edits and other requests can be sent. It is never part of a backup."
+          : "No GitHub token on this device. You will be asked for one the first time you send an edit or another request.") + "</p>" +
+        (has ? '<label class="ed-field tok"><span>Token expires on</span><input class="ed-in" id="setTokExp" type="date" value="' +
+          esc(token.exp()) + '"></label><p class="set-note">' + (token.exp() ? "Home reminds you " + TOKEN_WARN_DAYS + " days before." :
+          "Add the date GitHub shows for the token to get a reminder on Home before it expires.") + "</p>" : "") +
         '<div class="set-btns">' + (has ? '<button class="btn ghost" type="button" data-act="tokForget">Forget token</button>'
           : '<button class="btn ghost" type="button" data-act="tokAdd">Add token</button>') + "</div></section>";
   }
@@ -2054,7 +2066,7 @@
         '<br><a class="btn" href="#/">Go to Home</a></div>';
     }
     if (edit && edit.id === id) return viewEdit(r);
-    // Top bar: Back on the left; the More button (Keep screen on, Edit, Re-read) on the right. The small
+    // Top bar: Back on the left; the More button (Keep screen on, Edit, Read again, Delete) on the right. The small
     // sun shows while Keep screen on is switched on, and opens the same menu.
     const bar = '<div class="backbar">' + backBtn + '<div class="bar-right">' +
       (wake.supported ? '<button class="icon-btn wake-on" id="wakeOn" type="button" data-act="moreOpen" aria-haspopup="dialog" ' +
@@ -2123,11 +2135,39 @@
     return m && seg ? m[1] + "/" + seg : "CojocaruCristianV/recipes";
   })();
   const LIMIT = { item: 500, field: 120, items: 100 }; // the bot enforces the same limits
+  // Expiry date of the token (YYYY-MM-DD), typed in by you: GitHub does not let a web page read it
+  // (the expiry header is not exposed to browsers), so it is only known if you enter it.
+  const TOKEN_EXP_KEY = "recipes-token-exp";
   const token = {
     get() { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (_) { return ""; } },
     set(v) { try { localStorage.setItem(TOKEN_KEY, v); } catch (_) {} },
-    clear() { try { localStorage.removeItem(TOKEN_KEY); } catch (_) {} },
+    clear() { try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_EXP_KEY); } catch (_) {} },
+    exp() { try { const v = localStorage.getItem(TOKEN_EXP_KEY) || ""; return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""; } catch (_) { return ""; } },
+    setExp(v) {
+      try {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(v || "")) localStorage.setItem(TOKEN_EXP_KEY, v);
+        else localStorage.removeItem(TOKEN_EXP_KEY);
+      } catch (_) {}
+    },
+    // Days left until the end of the expiry day (negative once expired), or null when unknown.
+    daysLeft() {
+      const d = this.exp();
+      if (!d) return null;
+      return Math.ceil((new Date(d + "T23:59:59").getTime() - Date.now()) / 86400000) - 1;
+    },
   };
+  const TOKEN_WARN_DAYS = 14;
+  function tokenWarning() {
+    if (!token.get()) return "";
+    const days = token.daysLeft();
+    if (days == null || days > TOKEN_WARN_DAYS) return "";
+    const d = token.exp();
+    return '<div class="note-review" role="alert"><b>' + (days < 0 ? "Your GitHub token expired on " + esc(d) + "."
+        : "Your GitHub token expires " + (days === 0 ? "today" : "in " + esc(plural(days, "day"))) + " (" + esc(d) + ").") + "</b> " +
+      "Sharing from the Shortcut and sending from this site stop working then. Make a new token on GitHub " +
+      "(Settings, Developer settings, Fine-grained tokens), put it in the Shortcut, then add it here in " +
+      '<button class="link-btn" type="button" data-act="openSettings">Settings</button>.</div>';
+  }
   // Accepts the value with or without "Bearer " and stray spaces or quotes.
   const cleanToken = (v) => String(v || "").trim().replace(/^bearer\s+/i, "").replace(/^["']+|["']+$/g, "").trim();
 
@@ -2269,6 +2309,7 @@
   // Typing in the edit page, the token box or the add box. Returns true when the event was handled.
   function onEditInput(el) {
     if (el.id === "tokIn") { tokDraft = el.value; return true; }
+    if (el.id === "tokExpIn") { tokExpDraft = el.value; return true; }
     if (el.id === "addIn") { addDraft = el.value; return true; }
     if (!edit || !el.dataset) return false;
     if (el.dataset.ef) { edit.d[el.dataset.ef] = el.value; syncEditBar(); return true; }
@@ -2429,7 +2470,7 @@
       delete pending.map[id];
       ch = true;
       ticks.set(id, { i: [], s: -1 }); // the lines changed, so old ticks would point at the wrong ones
-      toast((p.kind === "reread" ? "Re-read" : "Edit") + " is live: " + r.name);
+      toast((p.kind === "reread" ? "New version" : "Edit") + " is live: " + r.name);
     });
     if (ch) pending.save();
     checkAdds();
@@ -2450,15 +2491,16 @@
   function pendingNote(r) {
     const p = pending.get(r._id);
     if (!p) return "";
-    return '<div class="note-pending" role="status">' + (p.kind === "reread" ? "Re-read requested" : "Edit sent") + " (#" + esc(p.n) +
+    return '<div class="note-pending" role="status">' + (p.kind === "reread" ? "Read again requested" : "Edit sent") + " (#" + esc(p.n) +
       "). It is usually live in about a minute; this page updates by itself. " +
       '<a href="https://github.com/' + esc(REPO) + "/issues/" + esc(p.n) + '" target="_blank" rel="noopener">Open on GitHub</a></div>';
   }
 
   // Token sheet, shown the first time something is sent (or when the saved token stopped working).
-  let tokDraft = "", tokErr = "", tokNext = null, tokBusy = false;
+  let tokDraft = "", tokExpDraft = "", tokErr = "", tokNext = null, tokBusy = false;
   function openTokenSheet(next, err) {
     tokDraft = "";
+    tokExpDraft = "";
     tokErr = err || "";
     tokNext = next || null;
     tokBusy = false;
@@ -2476,6 +2518,9 @@
         "<li>Give it access to only <b>recipes</b> and set <b>Issues</b> to Read and write.</li></ol></section>" +
       '<label class="ed-field tok"><span>Token</span><input class="ed-in" id="tokIn" type="password" autocomplete="off" ' +
         'autocapitalize="off" spellcheck="false" placeholder="github_pat_..." value="' + esc(tokDraft) + '"></label>' +
+      '<label class="ed-field tok"><span>Expires on (optional)</span><input class="ed-in" id="tokExpIn" type="date" value="' +
+        esc(tokExpDraft) + '"></label>' +
+      '<p class="ed-hint">GitHub shows the date when you create the token. With it, Home reminds you two weeks before it expires.</p>' +
       (tokErr ? '<div class="note-review" role="alert">' + esc(tokErr) + "</div>" : "") +
       '<p class="ed-hint">Every GitHub Pages site on your account shares the address ' + esc(location.host || "github.io") +
         ", so another Pages site you publish there could read this token. It can only create issues in " + esc(REPO) +
@@ -2505,6 +2550,7 @@
     }
     tokBusy = false;
     token.set(v);
+    token.setExp(tokExpDraft);
     const next = tokNext;
     closeSheet(true);
     toast("Token saved on this device");
@@ -2570,13 +2616,13 @@
   }
   async function sendReread(r) {
     if (sending) return;
-    const body = issueBody("Re-read the ingredients and steps of this recipe from the video: " + r.url, [],
+    const body = issueBody("Read this recipe again from scratch (written recipe first, video last): " + r.url, [],
       { recipebot: "reread", v: 1, url: r.url });
-    const sent = await postIssue("Re-read: " + r.name, body, ["reread", "queued"], () => sendReread(r));
+    const sent = await postIssue("Read again: " + r.name, body, ["reread", "queued"], () => sendReread(r));
     if (!sent) return;
     pending.add(r, "reread", sent.number);
     refresh();
-    toast("Re-read requested");
+    toast("Read again requested");
   }
 
   let deleteTarget = null;
@@ -2791,7 +2837,7 @@
       histErr = (e && e.message) || String(e);
     }
     histLoading = false;
-    if (current.name === "history") refresh();
+    if (current.name === "history" || current.name === "") refresh();
   }
   const PLAT = { instagram: "Instagram", tiktok: "TikTok", web: "Website" };
   const STATUS_TEXT = { completed: "Added", duplicate: "Duplicate", failed: "Failed", "waiting-for-retry": "Waiting to retry" };
@@ -2802,7 +2848,7 @@
     const when = (() => { const d = new Date(e.at); return isNaN(d) ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); })();
     const facts = [
       PLAT[e.platform] || "",
-      e.kind === "reread" ? "re-read" : "",
+      e.kind === "reread" ? "read again" : "",
       e.attempt > 1 ? "attempt " + e.attempt : "",
       e.method ? "read from: " + e.method : "",
       e.caption_link ? "link in caption" : "",
@@ -2849,6 +2895,84 @@
       (waiting || list.length ? '<ul class="hist">' + waiting + list.map(histRow).join("") + "</ul>"
         : '<div class="state"><b>' + (histFailed ? "No failed attempts" : "No attempts yet") + "</b>Recipes you add show up here with how they were read.</div>");
   }
+  /* ----- needs attention (Home): recipes that failed or are stuck, and the token's expiry ----- */
+  // Built from history.json (written by the bot) and the links sent from this device. Nothing new is
+  // stored on GitHub; dismissing a row only hides it on this device.
+  const DISMISS_KEY = "recipes-dismissed";
+  const dismissed = {
+    list: (() => { try { const v = JSON.parse(localStorage.getItem(DISMISS_KEY) || "[]"); return Array.isArray(v) ? v.filter(Number.isInteger) : []; } catch (_) { return []; } })(),
+    has(n) { return this.list.includes(n); },
+    add(n) {
+      if (this.has(n)) return;
+      this.list = this.list.concat(n).slice(-200);
+      try { localStorage.setItem(DISMISS_KEY, JSON.stringify(this.list)); } catch (_) {}
+    },
+  };
+  const ATTN_DAYS = 30;           // failures older than this are only in Extraction history
+  const STUCK_MS = 30 * 60000;    // a link sent from here with no news after 30 minutes
+  const ERR_TEXT = {
+    "invalid-url": "The link could not be used.",
+    unsupported: "This kind of link is not supported.",
+    inaccessible: "The post or page could not be opened (private, removed or blocking).",
+    paid: "The recipe is paid content, which is never used.",
+    "media-failed": "No written recipe was found and the video could not be read.",
+    "malformed-response": "Gemini's answer could not be read.",
+    "not-recipe": "No recipe was found.",
+    "rate-limit": "Gemini's free quota was used up. It runs again by itself.",
+    temporary: "Gemini was busy. It runs again by itself.",
+  };
+  function attention() {
+    const out = [], seen = new Set(), done = new Set(), now = Date.now();
+    const byTime = (hist || []).slice().sort((x, y) => (Date.parse(y.at) || 0) - (Date.parse(x.at) || 0));
+    byTime.forEach((e) => { // newest first
+      const issue = Number.isInteger(e.issue) ? e.issue : 0;
+      const key = issue ? "#" + issue : e.url || e.submitted || "";
+      if (!key || seen.has(key)) return; // only the latest attempt of each request counts
+      seen.add(key);
+      if (e.status === "completed" || e.status === "duplicate") { if (e.url) done.add(e.url); return; }
+      if (e.status !== "failed" && e.status !== "waiting-for-retry") return;
+      const at = Date.parse(e.at);
+      if (isNaN(at) || now - at > ATTN_DAYS * 86400000 || (issue && dismissed.has(issue))) return;
+      if (e.url && (done.has(e.url) || (e.kind !== "reread" && byId.has(recipeId(e.url))))) return; // fixed later
+      out.push({ issue, status: e.status, at,
+        name: e.name || e.submitted || e.url || "Shared link",
+        why: ERR_TEXT[e.error_kind] || e.error || "" });
+    });
+    const logged = new Set((hist || []).map((e) => e.issue));
+    adds.list.forEach((x) => {
+      if (now - x.at < STUCK_MS || logged.has(x.n) || dismissed.has(x.n)) return;
+      out.push({ issue: x.n, status: "stuck", at: x.at, name: x.label || x.code || "Shared link",
+        why: "No answer from the bot yet. Open the issue to see whether it ran." });
+    });
+    return out;
+  }
+  function attentionNote() {
+    const tok = tokenWarning();
+    const items = attention();
+    if (!tok && !items.length) return "";
+    const label = { failed: "Failed", "waiting-for-retry": "Waiting to retry", stuck: "Still waiting" };
+    const row = (a) => {
+      const when = new Date(a.at).toLocaleDateString(undefined, { dateStyle: "medium" });
+      const canRetry = a.issue && a.status !== "stuck";
+      return '<li><div class="h-top"><span class="h-name">' + esc(String(a.name).replace(/^https?:\/\/(www\.)?/, "").slice(0, 80)) + "</span>" +
+          '<span class="st ' + esc(a.status === "stuck" ? "waiting" : a.status) + '">' + esc(label[a.status]) + "</span></div>" +
+        '<div class="h-meta">' + esc(when) + (a.issue ? ' · <a href="https://github.com/' + esc(REPO) + "/issues/" + a.issue +
+          '" target="_blank" rel="noopener">#' + a.issue + "</a>" : "") + "</div>" +
+        (a.why ? '<div class="h-err">' + esc(a.why) + "</div>" : "") +
+        '<div class="attn-btns">' +
+          (canRetry ? '<button class="btn ghost" type="button" data-act="histRetry" data-n="' + a.issue + '"' + (retried.has(a.issue) ? " disabled" : "") +
+            ">" + (retried.has(a.issue) ? "Retry requested" : "Retry") + "</button>" : "") +
+          (a.issue ? '<button class="link-btn" type="button" data-act="attnDismiss" data-n="' + a.issue + '">Dismiss</button>' : "") +
+        "</div></li>";
+    };
+    return '<section class="attn" aria-label="Needs attention">' + tok +
+      (items.length ? '<div class="attn-box"><h2>' + esc(items.length === 1 ? "1 recipe needs attention" : items.length + " recipes need attention") +
+        '</h2><ul class="hist">' + items.slice(0, 3).map(row).join("") + "</ul>" +
+        '<button class="link-btn" type="button" data-act="openHistory">' + (items.length > 3 ? "See all in Extraction history" : "Extraction history") +
+        "</button></div>" : "") +
+      "</section>";
+  }
+
   async function retryIssue(n) {
     if (sending || retried.has(n)) return;
     sending = true;
@@ -3237,11 +3361,10 @@
       renderSheet();
       toast("Token removed from this device");
     },
-    // "More" sheet on a recipe page: Keep screen on, Edit and Re-read from video, kept out of the main row.
+    // "More" sheet on a recipe page: Keep screen on, Edit, Read again and Delete, kept out of the main row.
     moreOpen() {
       const r = byId.get(current.arg);
       if (!r) return;
-      const igOk = r._plat !== "web";
       const item = (act, ic, title, note) => '<button class="more-item" type="button" data-act="' + act + '">' + icon(ic) +
         "<div><b>" + title + "</b><span>" + note + "</span></div></button>";
       openSheet({
@@ -3249,14 +3372,15 @@
         body: () => '<div class="more-list">' +
           (wake.supported ? '<div class="more-switch">' + switchRow("wakeSw", "Keep screen on", wake.on, "while a recipe is open") + "</div>" : "") +
           item("editStart", "edit", "Edit recipe", "Change the name, cuisine, type, time, ingredients or steps.") +
-          (igOk ? item("reread", "reread", "Re-read from video",
-            "Read the post again and replace the ingredients and steps. Asks before sending.") : "") +
+          item("reread", "reread", "Read again",
+            "Read the recipe again from scratch (written recipe first, video last) and replace the ingredients and steps.") +
           '<button class="more-item danger" type="button" data-act="deleteAsk">' + icon("trash") +
             "<div><b>Delete recipe</b><span>Hide it from your recipes. You can restore it later in Settings.</span></div></button>" +
           "</div>",
       });
     },
     histReload() { hist = null; histErr = ""; refresh(); },
+    attnDismiss(el) { const n = +el.dataset.n; if (n) { dismissed.add(n); refresh(); } },
     histFilter() { histFailed = !histFailed; refresh(); },
     histRetry(el) { const n = +el.dataset.n; if (n) withToken(() => retryIssue(n)); },
     // Deleting (soft delete) and restoring.
@@ -3347,8 +3471,9 @@
       closeSheet(true);
       const r = byId.get(current.arg);
       if (!r) return;
-      if (!confirm("Re-read the ingredients and steps from the video?\n\nThis replaces both lists, including any changes you " +
-        "made by hand. Name, cuisine, type, time and date stay.")) return;
+      if (!confirm("Read this recipe again from scratch?\n\nThe bot looks at the caption, all comments and any recipe " +
+        "links first, and uses the video only if none has the recipe. The ingredients and steps are replaced, including " +
+        "changes you made by hand. Name, cuisine, type, time and date stay. If nothing is found, nothing changes.")) return;
       withToken(() => sendReread(r));
     },
   };
@@ -3370,7 +3495,12 @@
   });
   document.addEventListener("change", (e) => {
     const id = e.target.id;
-    if (id === "sort") {
+    if (id === "setTokExp") {
+      token.setExp(e.target.value);
+      toast(token.exp() ? "Reminder set for " + token.exp() : "Expiry date removed");
+      renderSheet();
+      if (current.name === "") refresh();
+    } else if (id === "sort") {
       bstate.sort = sortDef(e.target.value)[0];
       $("#sortLabel").textContent = sortDef(bstate.sort)[1];
       saveBrowse();
