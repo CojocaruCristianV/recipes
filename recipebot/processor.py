@@ -551,11 +551,11 @@ class Processor:
 
         reprocess = self.force or "retry" in item.labels
         existing = self._index.get(k)
-        if existing and existing.get("deleted") and not self.force:
-            # Shared again after it was deleted: bring the saved recipe back instead of reading it again.
-            return self._restore_outcome(item, existing, state, "This recipe was in Deleted recipes, so it was "
-                                         "restored instead of being read again.")
-        if (k in known or existing) and not reprocess:
+        # Shared again after it was deleted: read it again from scratch (usually the old version was
+        # read wrong). The new recipe replaces the deleted one; if reading fails, the deleted one is
+        # kept as it is. "Restore" on the website brings back the old version without reading.
+        redo = bool(existing and existing.get("deleted"))
+        if (k in known or existing) and not reprocess and not redo:
             return Outcome(item, "duplicate", duplicate_of=(existing or {}).get("url", item.canonical))
         known.add(k)
 
@@ -581,7 +581,13 @@ class Processor:
                              duplicate_of=similar.get("url", "") if similar else "", possible_duplicate=bool(similar))
 
         with tempfile.TemporaryDirectory(prefix="rb_media_") as tmp:
-            return self._attempts(item, _Work(tmp=Path(tmp), platform=plat, url=item.canonical), run)
+            out = self._attempts(item, _Work(tmp=Path(tmp), platform=plat, url=item.canonical), run)
+        if redo:
+            out.warnings.append(
+                "This recipe was in Deleted recipes. It was read again from scratch and replaces the deleted version."
+                if out.status == "ok" else
+                "This recipe is still in Deleted recipes, unchanged. Restore it on the website if you want the old version back.")
+        return out
 
     def _extract_page(self, work: _Work, url: str, cuisines: list[str], types_: list[str]) -> tuple[Extraction, str]:
         """A recipe web page submitted directly: schema.org data first, else the page text via Gemini."""
@@ -618,20 +624,6 @@ class Processor:
             if ov >= ing_min and ns + ov > best_score:
                 best, best_score = r, ns + ov
         return best
-
-    def _restore_outcome(self, item: Item, current: dict, state: dict[str, dict], note: str) -> Outcome:
-        url = current["url"]
-        item.canonical = url
-
-        def apply(cur: dict) -> dict:
-            return edits.build_restore(cur)
-
-        before = state.get(url, current)
-        after = Recipe.model_validate(apply(before)).to_json()
-        state[url] = after
-        self._index_record(after)
-        return Outcome(item, "ok", kind="restore", step="restore", before=before, after=after,
-                       warnings=[note], update=store.Update(url, apply))
 
     def process_delete(self, item: Item, state: dict[str, dict]) -> Outcome:
         """Soft delete / restore requested on the website. Never calls Gemini, never removes data."""
@@ -972,6 +964,7 @@ class Processor:
         step = STEP_TEXT.get(o.step, o.step or "processing")
         what = {"edit": "this edit", "reread": "this re-read", "delete": "this deletion",
                 "restore": "this restore"}.get(o.kind, "this recipe")
+        notes = "".join(f"\n\n**Note:** {w}" for w in o.warnings)
         if o.status == "duplicate":
             dup = o.duplicate_of or item.canonical
             site = self._site_url(dup)
@@ -981,7 +974,7 @@ class Processor:
                       + "\n\nNothing was downloaded or read again.")
         elif o.status == "not-recipe":
             self._set(item, ["not-recipe"], close="not_planned",
-                      comment=f"Not a recipe (no ingredients and no method found). {item.canonical}")
+                      comment=f"Not a recipe (no ingredients and no method found). {item.canonical}{notes}")
         elif o.status == "conflict":
             self._set(item, ["failed"], close="not_planned",
                       comment=f"**Edit not applied.** {o.error}")
@@ -1032,7 +1025,7 @@ class Processor:
             }.get(o.error_kind, f"It failed while {step}, also on the second try.")
             final = o.error_kind in ("invalid-url", "unsupported", "paid")
             self._set(item, ["failed"], close="not_planned" if final else None, comment=(
-                f"**{head}.** {reason}\n\n`{o.error[:300]}`" + ("" if final else f"\n\n{RETRY_HOWTO}")))
+                f"**{head}.** {reason}\n\n`{o.error[:300]}`{notes}" + ("" if final else f"\n\n{RETRY_HOWTO}")))
 
     def _site_url(self, url: str) -> str:
         repo = self._repo()
@@ -1071,6 +1064,8 @@ class Processor:
             lines.append(f"Library: {site}")
         if r.needs_review:
             lines += ["", f"**Needs review:** {o.review_reason or 'see TBD items'}"]
+        for w in o.warnings:
+            lines += ["", f"**Note:** {w}"]
         lines += ["", "**Ingredients**"] + [f"- {i}" for i in r.ingredients]
         lines += ["", "**Steps**"] + [f"{n}. {s}" for n, s in enumerate(r.steps, 1)]
         labels = ["done"] + (["needs-review"] if r.needs_review else [])

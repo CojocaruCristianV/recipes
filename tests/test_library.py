@@ -61,13 +61,39 @@ class DeleteRestore(unittest.TestCase):
         out = run_one(p, IG, kind="delete", data=None)
         self.assertEqual(out.status, "invalid")
 
-    def test_sharing_a_deleted_recipe_restores_it(self):
+    def test_sharing_a_deleted_recipe_reads_it_again(self):
+        # Delete + share again is how a badly read recipe is redone: it must be read from scratch,
+        # not restored, and the new version replaces the deleted record.
+        recs = [record(IG, name="Old wrong version", deleted="2026-12-10")]
+        p = processor(FakeGemini(), recs)
+        pst = post(caption=f"Crispy chili oil\nFull recipe: {SITE}")
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, "https://www.instagram.com/reel/ABCDE12345/?igsh=1", pst, records=recs)
+        self.assertEqual((out.status, out.kind), ("ok", "add"), out.error)
+        self.assertEqual(out.fetch_calls, 1)
+        self.assertEqual(out.recipe.url, IG)
+        self.assertEqual(out.recipe.deleted, "")
+        self.assertNotEqual(out.recipe.name, "Old wrong version")
+        self.assertIn("read again from scratch", " ".join(out.warnings))
+        merged = store.merge(recs, [out.recipe])
+        self.assertEqual(len(merged), 1, "the deleted record is replaced, not duplicated")
+        self.assertEqual((merged[0]["deleted"], merged[0]["source"]), ("", SITE))
+
+    def test_failed_reread_of_deleted_recipe_keeps_it_deleted(self):
         recs = [record(IG, deleted="2026-12-10")]
         p = processor(FakeGemini(), recs)
-        out = run_one(p, "https://www.instagram.com/reel/ABCDE12345/?igsh=1", records=recs)
-        self.assertEqual((out.status, out.kind), ("ok", "restore"))
+        out = run_one(p, IG, fetchers.FetchError("blocked"), records=recs)
+        self.assertNotEqual(out.status, "ok")
+        self.assertIsNone(out.recipe)
+        self.assertIsNone(out.update, "nothing touches the deleted record")
+        self.assertIn("still in Deleted recipes", " ".join(out.warnings))
+
+    def test_sharing_an_active_recipe_is_still_a_duplicate(self):
+        recs = [record(IG)]
+        p = processor(FakeGemini(), recs)
+        out = run_one(p, "https://www.instagram.com/reel/ABCDE12345/", records=recs)
+        self.assertEqual(out.status, "duplicate")
         self.assertEqual(out.fetch_calls, 0)
-        self.assertEqual(out.after["deleted"], "")
 
     def test_deleted_recipes_do_not_count_for_similarity(self):
         old = record(OTHER, name="Crispy Chili Oil", ingredients=("1 cup neutral oil", "3 tbsp chili flakes", "1 tsp salt"),

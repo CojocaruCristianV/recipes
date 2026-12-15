@@ -17,7 +17,7 @@ Before anything is fetched, the link is **normalised**: tracking parameters (`ut
 removed, short links (bit.ly, tr.ee, vm.tiktok.com, ...) are followed, and the result is compared with the library.
 A link that is already there (same post, same TikTok video, or same web page, also when that page was the source
 of an Instagram recipe) is answered with **duplicate** and a link to the existing recipe, without any Apify or
-Gemini call. Deleted recipes count too: sending one again restores it.
+Gemini call. A deleted recipe is the exception: sending its link again **reads it again from scratch** (see "Deleting a recipe").
 
 **Recipe websites** (any https link that is not Instagram or TikTok) are read directly: schema.org/JSON-LD
 recipe data when the page has it (name, ingredients, steps, prep/cook time, servings, image; no Gemini call),
@@ -296,7 +296,7 @@ Useful on a computer, or on a phone without the Shortcut.
 2. Paste a recipe link (or tap **Paste**): an Instagram post or reel, a TikTok video, or a recipe website. A whole shared message works too; the first link in it is used.
 3. Tap **Send**. The first time, the site asks for the GitHub token (see "The GitHub token" below).
 
-The site checks the link before sending: Instagram profile and story links are refused, tracking parameters are removed, and Instagram post, reel and tv links are sent in the canonical `https://www.instagram.com/p/<code>/` form. If the recipe is already in the library, nothing is sent and the sheet links to it; if it is in **Deleted recipes**, the sheet offers to restore it instead. Share and short links are sent unchanged, since only the bot can follow them; its own duplicate check covers them.
+The site checks the link before sending: Instagram profile and story links are refused, tracking parameters are removed, and Instagram post, reel and tv links are sent in the canonical `https://www.instagram.com/p/<code>/` form. If the recipe is already in the library, nothing is sent and the sheet links to it; if it is in **Deleted recipes**, the sheet explains the choice: **Read again** (from scratch) or restore the old version. Share and short links are sent unchanged, since only the bot can follow them; its own duplicate check covers them.
 
 Send creates a `recipe` + `queued` issue, the same as the Shortcut, so the bot starts within a minute. The toast shows the issue number. The **+** sheet lists links sent from this device that haven't arrived yet; while one is fresh, the site checks for new recipes every 20 seconds and shows **Added: name** when it lands. The list is kept on this device only (not in backups) and entries are dropped after a day.
 
@@ -337,7 +337,7 @@ The site checks the token once with GitHub and saves it **on this device only**.
 **More** (⋯) → **Delete recipe** asks for confirmation, then hides the recipe straight away and sends a `delete` issue. The bot marks it with a `deleted` date in `recipes.json`. **Nothing is erased**: the recipe disappears from Home, Browse, search, Saved and the shopping list on every device, and is no longer counted for filters.
 
 - The toast has **Undo**. Later: **Settings → Deleted recipes** lists them with **Restore**; opening a deleted recipe's link also offers **Restore**.
-- Sending a deleted recipe's link again restores it instead of creating a duplicate.
+- **Redo a recipe that was read wrong:** delete it, then send its link again (Shortcut, **+**, or **Read again from scratch** on the deleted recipe's page). The bot reads it from scratch and the new version replaces the deleted one, with no duplicate. If reading fails, the old version stays in Deleted recipes. **Restore** brings back the old version without reading anything.
 - Only the repo owner can delete: the bot ignores delete issues from anyone else, the same rule as for new recipes and edits.
 
 ### Extraction history
