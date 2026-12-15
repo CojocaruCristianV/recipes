@@ -91,25 +91,34 @@ class Post:
     # Comments written by the creator on this post (top-level and replies), newest first.
     creator_comments: list[str] = field(default_factory=list)
     # Loads more comments (a separate Apify run); only used when the caption points to them.
-    _more_comments: Callable[[], list[str]] | None = field(default=None, repr=False)
+    # Deeper comments fetch: returns (creator's comments, other people's comments). Called once.
+    _more_comments: Callable[[], tuple[list[str], list[str]]] | None = field(default=None, repr=False)
     # "instagram" | "tiktok"
     platform: str = "instagram"
     # Comments by other people (only their links are used, and only after the creator's own).
     other_comments: list[str] = field(default_factory=list)
 
+    @property
+    def can_fetch_more_comments(self) -> bool:
+        return self._more_comments is not None
+
     def more_comments(self) -> list[str]:
-        """The creator's comments from a deeper comments fetch ([] if not available)."""
+        """Fetch more comments (once). Adds them to creator_comments / other_comments and returns
+        the comments that were not known yet ([] if not available or nothing new)."""
         if self._more_comments is None:
             return []
         try:
-            extra = self._more_comments()
+            got = self._more_comments()
+            own, others = got if isinstance(got, tuple) else (list(got), [])
         except Exception as e:  # noqa: BLE001 - comments are a bonus, never fatal
             _log(status="comments-error", url=self.url, error=str(e)[:160])
-            extra = []
+            own, others = [], []
         self._more_comments = None
-        new = [c for c in extra if c not in self.creator_comments]
-        self.creator_comments += new
-        return new
+        new_own = [c for c in own if c not in self.creator_comments]
+        new_other = [c for c in others if c not in self.other_comments]
+        self.creator_comments += new_own
+        self.other_comments += new_other
+        return new_own + new_other
 
     @property
     def has_media(self) -> bool:
@@ -239,11 +248,12 @@ def _other_texts(comments: list, owner: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def fetch_comments(url: str, owner: str, cfg: dict) -> list[str]:
-    """The creator's comments on a post, from a separate comments run (up to 50 comments)."""
+def fetch_comments(url: str, owner: str, cfg: dict) -> tuple[list[str], list[str]]:
+    """(the creator's comments and replies, other people's comments) on a post, from a separate
+    comments run (up to comments_limit comments; one Apify run)."""
     n = int(cfg["fetch"].get("comments_limit", 30))
     items = _apify_run({"directUrls": [url], "resultsType": "comments", "resultsLimit": n}, cfg, limit=n + 10)
-    return _owner_texts(items, owner)
+    return _owner_texts(items, owner), _other_texts(items, owner)
 
 
 _PROFILE_CACHE: dict[str, list[tuple[str, str]]] = {}

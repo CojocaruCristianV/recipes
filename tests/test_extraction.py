@@ -174,6 +174,80 @@ class InstagramLinksFirst(unittest.TestCase):
         self.assertEqual(out.status, "not-recipe")
 
 
+class AllCommentsBeforeVideo(unittest.TestCase):
+    """A recipe in a later (e.g. pinned) comment is not among the few that come with the post. All
+    comments are read before the video is used, also when the caption does not mention them."""
+
+    RECIPE_COMMENT = ("Recipe: 1 cup neutral oil, 3 tbsp chili flakes, 1 tsp salt. Heat the oil until hot, "
+                      "pour it over the flakes and stir.")
+
+    @staticmethod
+    def caption_reader(caption, comments):
+        # Gemini finds the recipe only when the recipe comment was sent along.
+        if any("chili flakes" in c for c in comments):
+            return ex(ingredients=("1 cup neutral oil", "3 tbsp chili flakes", "1 tsp salt"),
+                      steps=("Heat the oil until hot.", "Pour it over the flakes and stir."))
+        return ex(cap_ing=False, cap_steps=False, ingredients=(), steps=())
+
+    def test_recipe_in_a_later_creator_comment(self):
+        g = FakeGemini(caption=self.caption_reader)
+        p = processor(g)
+        pst = post(caption="Homemade chili oil, so good!", comments=["thanks all"],
+                   more=([self.RECIPE_COMMENT], ["Looks great"]))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(pst.calls["more_comments"], 1)
+        self.assertEqual(pst.calls["download"], 0, "the video must not be used")
+        self.assertNotIn("media", g.calls)
+        self.assertEqual(out.recipe.ingredients[1], "3 tbsp chili flakes")
+        self.assertTrue(out.trace.get("more_comments"))
+        self.assertFalse(out.trace.get("video"))
+
+    def test_link_in_a_later_comment(self):
+        g = FakeGemini()
+        p = processor(g)
+        pst = post(caption="Homemade chili oil", more=([f"Full recipe on my blog: {SITE}"], []))
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.recipe.source, SITE)
+        self.assertEqual(pst.calls["download"], 0)
+        self.assertTrue(out.trace["comment_link"])
+
+    def test_video_only_after_all_comments(self):
+        g = FakeGemini(caption=self.caption_reader)
+        p = processor(g)
+        pst = post(caption="Homemade chili oil", more=(["so tasty"], ["yum"]))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(pst.calls["more_comments"], 1)
+        self.assertEqual(pst.calls["download"], 1)
+        self.assertTrue(out.trace.get("video"))
+
+    def test_comments_fetched_once_when_caption_points_to_them(self):
+        g = FakeGemini(caption=self.caption_reader)
+        p = processor(g)
+        pst = post(caption="Chili oil! Recipe in the comments", more=([self.RECIPE_COMMENT], []))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(pst.calls["more_comments"], 1)
+        self.assertEqual(g.calls.count("caption"), 1, "found on the first pass, no second caption call")
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_no_new_comments_means_no_second_caption_call(self):
+        g = FakeGemini()
+        p = processor(g)
+        pst = post(caption="Homemade chili oil", comments=["nice"], more=(["nice"], []))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls.count("caption"), 1)
+        self.assertEqual(pst.calls["download"], 1)
+
+
 class TikTok(unittest.TestCase):
     TT = "https://www.tiktok.com/@spice.cook/video/7300000000000000001?is_from_webapp=1&sender_device=pc"
 
@@ -332,3 +406,55 @@ class Duplicates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadAgain(unittest.TestCase):
+    """"Read again" on the website uses the same order as adding: written sources before the video."""
+
+    @staticmethod
+    def data(url=IG_CANON):
+        return {"recipebot": "reread", "v": 1, "url": url}
+
+    def test_recipe_from_a_later_comment_replaces_the_video_version(self):
+        old = record(IG_CANON, name="Homemade Chili Oil", ingredients=("~1 cup oil", "~1 star anise"))
+        g = FakeGemini(caption=AllCommentsBeforeVideo.caption_reader)
+        p = processor(g, [old])
+        pst = post(caption="Homemade chili oil", more=([AllCommentsBeforeVideo.RECIPE_COMMENT], []))
+        with FakeWeb():
+            out = run_one(p, IG_CANON, pst, kind="reread", data=self.data())
+        self.assertEqual((out.status, out.kind), ("ok", "reread"), out.error)
+        self.assertEqual(pst.calls["download"], 0, "the video is not used when a comment has the recipe")
+        self.assertEqual(out.after["ingredients"], ["1 cup neutral oil", "3 tbsp chili flakes", "1 tsp salt"])
+        self.assertEqual(out.after["name"], "Homemade Chili Oil", "name stays")
+        self.assertEqual(out.after["added"], old["added"])
+        self.assertEqual(out.update.url, IG_CANON)
+
+    def test_link_found_updates_source_and_details(self):
+        old = record(IG_CANON)
+        p = processor(FakeGemini(), [old])
+        pst = post(caption=f"Chili oil, recipe: {SITE}")
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, IG_CANON, pst, kind="reread", data=self.data())
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.after["source"], SITE)
+        self.assertEqual(out.after["servings"], "4 servings")
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_web_recipe_reads_the_page_again(self):
+        old = record(SITE, ingredients=("1 cup oil",))
+        p = processor(FakeGemini(), [old])
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, SITE, None, kind="reread", data=self.data(SITE))
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.after["ingredients"][0], "1 cup neutral oil")
+        self.assertEqual(out.after["source"], "")
+
+    def test_nothing_found_leaves_recipe_unchanged(self):
+        old = record(IG_CANON)
+        g = FakeGemini(caption=ex(is_recipe=False, cap_ing=False, cap_steps=False, ingredients=(), steps=()))
+        p = processor(g, [old])
+        pst = post(caption="Just vibes", media=False, more=([], []))
+        with FakeWeb():
+            out = run_one(p, IG_CANON, pst, kind="reread", data=self.data())
+        self.assertEqual(out.status, "nothing", out.error)
+        self.assertIsNone(out.update)

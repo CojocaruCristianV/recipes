@@ -49,7 +49,9 @@ class FakeGemini:
         return v.model_copy(deep=True)
 
     def from_caption(self, caption, cuisines, types_, comments=None):
-        return self._ret("caption", self.caption)
+        # caption may be a function of (caption, comments), to answer from what was actually sent.
+        v = self.caption(caption, list(comments or [])) if callable(self.caption) else self.caption
+        return self._ret("caption", v)
 
     def from_web(self, page_text, title, url, caption, cuisines, types_):
         return self._ret("web", self.web)
@@ -57,13 +59,17 @@ class FakeGemini:
     def from_media(self, caption, media, missing, cuisines, types_, comments=None):
         return self._ret("media", self.media)
 
-    def reread(self, caption, media, cuisines, types_):
-        return self._ret("reread", self.media)
 
 
 def post(url="https://www.instagram.com/p/ABCDE12345/", caption="", comments=(), others=(), author="cook",
-         platform="instagram", media=True, download=None) -> fetchers.Post:
-    calls = {"download": 0}
+         platform="instagram", media=True, download=None, more=None) -> fetchers.Post:
+    """more: (creator comments, other comments) returned by the deeper comments fetch, or None
+    when the platform has none (TikTok)."""
+    calls = {"download": 0, "more_comments": 0}
+
+    def _more():
+        calls["more_comments"] += 1
+        return list(more[0]), list(more[1])
 
     def _dl(dest: Path):
         calls["download"] += 1
@@ -75,7 +81,8 @@ def post(url="https://www.instagram.com/p/ABCDE12345/", caption="", comments=(),
 
     p = fetchers.Post(url, caption, "video", "apify", ["https://scontent.cdninstagram.com/v.mp4"] if media else [],
                       [], _dl if media else None, author=author, creator_comments=list(comments),
-                      platform=platform, other_comments=list(others))
+                      platform=platform, other_comments=list(others),
+                      _more_comments=_more if more is not None else None)
     p.calls = calls  # type: ignore[attr-defined]
     return p
 

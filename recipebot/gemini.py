@@ -422,17 +422,6 @@ class Gemini:
         )
         return self._with_media(media, text, kind)
 
-    def reread(self, caption: str, media: list[MediaFile], cuisines: list[str], types_: list[str]) -> Extraction:
-        """Complete ingredients and steps from caption + media together (website "Re-read")."""
-        kind = media_kind(media)
-        text = Template(_prompt("reread.txt")).safe_substitute(
-            caption=(caption or "").strip() or "(no caption)",
-            media_kind=kind,
-            existing_cuisines=_fmt_values(cuisines),
-            existing_types=_fmt_values(types_),
-        )
-        return self._with_media(media, text, kind)
-
     def _with_media(self, media: list[MediaFile], text: str, kind: str) -> Extraction:
         """Send media (inline or via the File API) plus the prompt text; uploads are deleted afterwards."""
         from google.genai import types

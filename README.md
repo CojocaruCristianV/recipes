@@ -8,7 +8,7 @@ iOS Share Sheet -> GitHub Issue (queue) -> Actions: Apify / yt-dlp -> Gemini
   -> recipes.json commit -> Pages deploy -> issue comment + label + close
 ```
 
-Edits, "Re-read from video", deletes and restores on the site use the same queue: the site opens
+Edits, "Read again", deletes and restores on the site use the same queue: the site opens
 an `edit`, `reread`, `delete` or `restore` issue, and the bot updates the recipe in place.
 
 ## Where a recipe comes from
@@ -30,14 +30,17 @@ and stops at the first one that gives a complete recipe:
    are collected, short links are expanded, duplicates removed, and they are tried in this order: caption links,
    links in the creator's comments, links in other people's comments. A page is used only when it matches the dish
    (or, for a caption/creator link, when it is a recipe page at all). The video is **not** downloaded in this case.
-2. **Caption and the creator's own comments.** Many creators put the recipe in a comment ("recipe in the comments"). The post's first comments come with the post for free. When the caption points to the comments, one more Apify run reads up to 50 of them. Only comments written by the post's owner are used.
+2. **Caption and the creator's own comments.** Many creators put the recipe in a comment ("recipe in the comments"). The post's first comments come with the post for free. When the caption points to the comments, one more Apify run reads up to 30 of them (`comments_limit`) right away. Only comments written by the post's owner are used as recipe text.
 3. **The creator's website.** Links are tried in this order:
    - links in the caption or the creator's comments;
    - the link(s) in the creator's **Instagram or TikTok bio**, including link pages such as Linktree or Beacons (also the short `tr.ee` form);
    - the creator's own site. That site is searched for the dish through the WordPress search API, then its sitemap.
 
    A page counts only when its name matches the dish. Pages with schema.org recipe data are read directly, with no Gemini call. Other pages are read by Gemini, quoting the page text.
-4. **The video or images**, read by Gemini, only when nothing above worked. Amounts that are only seen or heard are marked `~`.
+4. **All comments.** If nothing above had the recipe, one more Apify run (about $0.003) reads up to 30 comments, also when the caption doesn't mention them: a recipe in a later or pinned comment is not among the few that come with the post. Steps 1 and 2 run again with them.
+5. **The video or images**, read by Gemini, only when nothing above worked. Amounts that are only seen or heard are marked `~`.
+
+The issue comment says how it was read, e.g. *Extraction: links found in the comments; all comments read; no video download needed.*
 
 **TikTok limits:** TikTok has no free comment API (yt-dlp cannot read comments), so for TikTok only the
 description, the creator's bio link and the video are used.
@@ -65,11 +68,13 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 ## Folder structure
 
 ```
-.github/workflows/process.yml   main pipeline (issues / daily cron / manual)
+.github/workflows/process.yml   main pipeline (issues / daily cron / manual); deploys the bot's changes
+.github/workflows/deploy.yml    publishes the site when index.html / recipes.json change on main by hand (merged PR, web edit)
+.github/workflows/check.yml     tests and site checks on every push and pull request
 .github/workflows/local.yml     optional self-hosted fallback (off by default)
 recipebot/                      Python package (python -m recipebot)
-  cli.py        CLI: --url, --issue (also edit / re-read issues), --all-queued, --dry-run, --local, --force
-  processor.py  per-item flow (new recipe, edit, re-read), retries, issue outcomes, publishing
+  cli.py        CLI: --url, --issue (also edit / read-again issues), --all-queued, --dry-run, --local, --force
+  processor.py  per-item flow (new recipe, edit, read again, delete, restore), retries, issue outcomes, publishing
   edits.py      website edits: request parsing, conflict check, validation, change summary
   fetchers.py   Apify -> yt-dlp chain, block detection, creator comments, bio links, Apify usage
   web.py        creator website lookup: safe fetching, Apify web fallback, recipe JSON-LD, paywall check
@@ -83,7 +88,7 @@ recipebot/                      Python package (python -m recipebot)
   urlnorm.py    all platforms: tracking-param removal, short-link following, canonical keys, recipe ids
   history.py    history.json (extraction log): load, merge, cap
   gh.py         GitHub REST helpers
-  prompts/      system.txt, caption.txt, media.txt, web.txt, reread.txt  (edit freely; $vars are substituted)
+  prompts/      system.txt, caption.txt, media.txt, web.txt  (edit freely; $vars are substituted)
 config.toml     model, fetcher order, Apify actors, web lookup, limits
 index.html      the website (static, no dependencies)
 recipes.json    the data (starts as [])
@@ -124,7 +129,7 @@ scripts/check-list.mjs       shopping list add / dedup / trip tests (node script
    - Permissions: **Issues: Read and write** (Metadata read-only is added automatically)
    - Expiration: the longest available. Set a calendar reminder to rotate it.
 
-   The site uses the same token for edits and re-reads. It asks for it the first time you send one (see "Editing a recipe").
+   The site uses the same token for edits and other requests. It asks for it the first time you send one (see "Editing a recipe").
 9. **iOS Shortcut** (Shortcuts app → + → name it **Save Recipe**):
    1. Tap **ⓘ** → turn on **Show in Share Sheet**. Receive: **URLs** and **Text** only. If there's no input: **Stop and Respond**.
    2. **Text** action, containing the **Shortcut Input** variable.
@@ -233,7 +238,7 @@ Open the site from a **Home Screen icon** (Safari → Share → **Add to Home Sc
 
 | Tab | What it shows |
 |---|---|
-| **Home** | **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** tiles and **Types** chips. Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
+| **Home** | **Needs attention** (only when something does: recipes that failed or are stuck, and a reminder when the GitHub token is about to expire), **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** tiles and **Types** chips. Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
 | **Browse** | Every recipe with search, filters and sort. The **+** button adds a recipe from a link. |
 | **Saved** | Recipes you saved with the heart, most recently saved first. |
 | **List** | Your shopping list. The badge shows how many items are still to buy. |
@@ -258,7 +263,7 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 - Amounts starting with `~` are estimates (usually read from a video) and are shown in grey. `TBD:` marks a missing detail and is highlighted; recipes with gaps also get a *Review* tag.
 - Servings and prep / cook time are shown when the source had them; a photo is shown when a recipe website provided one.
 - **Save**, **Share** (the iOS share sheet; on a computer the link is copied) and **Instagram** / **TikTok** / **Website** (opens the original).
-- **Keep screen on**, **Edit**, **Re-read from video** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
+- **Keep screen on**, **Edit**, **Read again** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
 - Each recipe has its own link (`…/recipes/#/r/<code>`), so a shared link opens straight on that recipe.
 - You come back to the same scroll position and tab when you return to a page.
 
@@ -315,12 +320,12 @@ On a recipe page tap **More** (⋯), then **Edit recipe**.
 
 After you send, the recipe shows **Edit sent (#N)** with a link to the issue. About a minute later the bot has checked the change, updated the recipe in place (same link, same date), committed it and rebuilt the site. The note then disappears by itself and a message says the edit **is live**. The issue is closed with a list of the changes.
 
-- **If the recipe changed since you started editing** (another edit, or a re-read that finished meanwhile), the bot doesn't overwrite it. The issue is closed with *"Edit not applied"*: reload the recipe and make the edit again. The edit page also warns you if it notices the change before you send.
+- **If the recipe changed since you started editing** (another edit, or a Read again that finished meanwhile), the bot doesn't overwrite it. The issue is closed with *"Edit not applied"*: reload the recipe and make the edit again. The edit page also warns you if it notices the change before you send.
 - **Undo:** every change is a commit. Open `recipes.json` on GitHub and tap **History**; the issue comment links to the commit. Copy the old lines back with another edit, or revert the commit on GitHub.
 
 #### The GitHub token
 
-The first time you send an edit or a re-read, a sheet asks for a GitHub token. Either:
+The first time you send an edit or another request, a sheet asks for a GitHub token. Either:
 
 - **Use your Shortcut's token:** open Shortcuts, then **Save Recipe**, then the **Get Contents of URL** action, then **Headers**. Copy the `Authorization` value without `Bearer ` (pasting it with `Bearer ` also works).
 - **Or make a new one:** on GitHub go to Settings, then Developer settings, then **Fine-grained tokens**. Give it access to only `recipes` and set **Issues** to **Read and write**.
@@ -329,6 +334,7 @@ The site checks the token once with GitHub and saves it **on this device only**.
 
 - It is **never** part of an Export, and Import leaves it alone.
 - **Settings → Editing → Forget token** removes it from the device. If GitHub later refuses it (expired or revoked), the site forgets it and asks again.
+- **Expiry reminder:** enter the token's expiry date (GitHub shows it when you create the token) in the token sheet or in **Settings → Editing**. Home then warns you 14 days before, so you can replace it in the Shortcut and on the site in time. The site can't read the date by itself: GitHub doesn't let web pages see it.
 
 **About the shared address:** every GitHub Pages site on your account lives at `cojocarucristianv.github.io`, so any other Pages site you publish there could read the token. The token can only create issues in `recipes`, so the worst case is spam issues. If you publish other Pages sites, consider a separate token just for the site.
 
@@ -344,16 +350,25 @@ The site checks the token once with GitHub and saves it **on this device only**.
 
 **Settings → Extraction history** (or the button in the **+** sheet) shows the latest attempts from `history.json`: recipe or link, date, issue, platform, how it was read, and the status (*Added*, *Failed*, *Waiting to retry*, *Duplicate*...). Links you sent from this device that haven't been processed yet appear on top as *Waiting*. **Failed only** filters the list; **Retry** on a failed entry reopens its issue with the `retry` label (needs the GitHub token).
 
-### Re-read from video
+### Read again
 
-**More** (⋯) → **Re-read from video** on a recipe page asks the bot to read the post again: the caption and the video (or images) together, asking for the *complete* ingredient and step lists.
+**More** (⋯) → **Read again** on a recipe page reads the recipe again from scratch, in the same order as a new recipe: links in the caption and comments, the caption and the creator's comments, the creator's website, all comments, and the video only if none of those has it. A recipe from a website reads its page again.
 
-- The caption's wording is kept where the caption covers an item. Details seen only in the video are added as `~` estimates, and gaps are marked `TBD:`.
-- **Only the ingredients and steps are replaced.** Name, cuisine, type, time and date stay.
-- **Changes you made to the ingredients or steps by hand are overwritten.** A confirmation says so before anything is sent.
-- The note **Re-read requested (#N)** shows until the new version is live. The issue comment lists the new ingredients and steps; the old version is in `recipes.json` → History.
-- If the post has no video or images, the issue is closed with *"Nothing to re-read"* and the recipe is not changed.
-- A re-read needs Gemini. If Gemini is busy or out of quota, the request stays `queued` and runs later, like a new recipe. Edits never need Gemini, so they still go through.
+- **The ingredients and steps are replaced**, and so are the recipe page it came from and servings / times / photo when the new source has them. Name, cuisine, type, time, date and creator stay. **Changes you made to the ingredients or steps by hand are overwritten**; a confirmation says so before anything is sent.
+- The note **Read again requested (#N)** shows until the new version is live. The issue comment says where it was read from and lists the new ingredients and steps; the old version is in the `recipes.json` history on GitHub.
+- If nothing usable is found, the issue is closed with *"Nothing to read again"* and the recipe is not changed.
+- If Gemini is needed and is busy or out of quota, the request stays `queued` and runs later, like a new recipe.
+
+### Needs attention (Home)
+
+When something went wrong, Home shows it at the top, so a failure is never only in an issue you don't open:
+
+- recipes whose last attempt **failed** in the last 30 days, with the reason and **Retry**;
+- requests **waiting to retry** (Gemini busy or out of quota; they run again by themselves);
+- links sent from this device with **no answer after 30 minutes**;
+- the **token expiry** reminder (see "The GitHub token").
+
+A row goes away when the recipe is added after all, or when you tap **Dismiss** (hidden on this device only). Everything stays in **Settings → Extraction history**.
 
 ### Your saved data
 
@@ -361,7 +376,7 @@ Saved recipes, ticks, the shopping list, recently opened recipes and your Browse
 
 Because the site has no server of its own, **the shopping list and its trip are per device**: there is no cross-device sync. Use **Copy / Share** to send the list to another device, or Export/Import below.
 
-The only exception is what you send yourself with **Edit**, **Re-read from video**, **Delete** / **Restore** or **+**: those create issues in the repo. The GitHub token they use is stored under its own key (`recipes-token`), separate from the rest, and it is never exported.
+The only exception is what you send yourself with **Edit**, **Read again**, **Delete** / **Restore** or **+**: those create issues in the repo. The GitHub token they use is stored under its own key (`recipes-token`), separate from the rest, and it is never exported.
 
 - Data is stored under each recipe's Instagram code, so it survives new recipes being added and `recipes.json` being reordered. If a recipe is removed from `recipes.json`, its saved entry is simply skipped.
 - The site asks the browser to keep this data permanently (`navigator.storage.persist()`). Whether that is granted is up to the browser; it never shows you a prompt, and Safari decides on its own.
@@ -392,7 +407,7 @@ To move from Safari to the Home Screen app, or to a new phone: Export on the old
 | **Shortcut 403 / 404** | The PAT isn't scoped to `recipes`, or Issues isn't set to Read and write. Check the repo name in the URL. A 404 also happens if Issues is disabled in repo Settings. |
 | **Shortcut 422 with labels** | Labels don't exist yet. Run `create-labels.ps1`. |
 | **Push rejected** | The code retries 5 times (reset, then pull --rebase, then re-merge). If it still fails: check that branch protection allows `github-actions[bot]` to push to `main`, and that Workflow permissions aren't overriding `contents: write`. Items go back to `queued`. |
-| **Pages not updating** | Pages source must be **GitHub Actions**. Check the `deploy` job in Actions (the `github-pages` environment must allow `main`). The CDN can take up to 10 minutes for `index.html`. |
+| **Pages not updating** | The bot's changes are published by `process`, and changes you merge or edit on `main` by the `deploy` workflow (Actions → deploy → Run workflow publishes again by hand). Pages source must be **GitHub Actions**. Check the `deploy` job in Actions (the `github-pages` environment must allow `main`). The CDN can take up to 10 minutes for `index.html`. |
 | **Workflow not triggering** | Issues opened by someone other than the repo owner are skipped by design. Actions must be enabled, and the workflow file must be on the default branch. GitHub turns off cron after 60 days without repo activity; shares still trigger runs, and you can re-enable it on the Actions tab. |
 | **Stuck in `processing`** | A run crashed or timed out. The next run picks up `processing` issues automatically, or add `retry`. |
 | **Wrong cuisine / type** | Use **Edit** on the recipe page, or edit `recipes.json` directly (keep the format). Future runs reuse whatever values are there. Prompts are in `recipebot/prompts/`. |
@@ -405,10 +420,10 @@ To move from Safari to the Home Screen app, or to a new phone: Export on the old
 | **"Delete" sent, but the recipe came back** | Open the issue from Settings → Extraction history. A delete that the bot could not apply (for example the recipe had already been removed from `recipes.json`) is reported there and the recipe reappears after 30 minutes. |
 | **Added a link from the site, but it never shows up** | Open the issue from the **+** sheet to see what the bot said (failed, duplicate, needs-local...). Entries leave the waiting list after a day. |
 | **Site: "Not sent"** | The message says why (offline, GitHub error). Your changes are kept, so tap Send again. |
-| **"Edit not applied: changed since you started editing"** | Someone (or a re-read) changed the recipe after you opened Edit. Nothing was overwritten. Reload the recipe and make the edit again. |
+| **"Edit not applied: changed since you started editing"** | Someone (or a Read again) changed the recipe after you opened Edit. Nothing was overwritten. Reload the recipe and make the edit again. |
 | **"Could not apply this edit"** | The edit was refused as invalid: an empty name, no ingredients or steps left, a line over 500 characters, or a recipe that was removed. Fix it and send again. |
-| **"Nothing to re-read"** | The post has no video or images (or they couldn't be found), so there was nothing to add. The recipe is unchanged; use Edit instead. |
-| **Re-read stays `queued`** | Gemini was busy or out of quota. It runs with the next share or the daily run; add `retry` to try sooner. |
+| **"Nothing to read again"** | No caption, comment, link, page or video had a usable recipe. The recipe is unchanged; use Edit instead. |
+| **Read again stays `queued`** | Gemini was busy or out of quota. It runs with the next share or the daily run; add `retry` to try sooner. |
 | **Edit sent, but the note doesn't go away** | Open the issue (the link in the note) to see what happened. The note stops waiting after 30 minutes. |
 | **`apify-format-warning` in the log** | The Instagram actor's output is missing fields the bot expects (for example `ownerUsername` or `latestComments`). The actor probably changed. Run `--probe` on the link to see the raw output, then adjust `fetchers.py` or switch `apify_actor`. |
 | **Recipe is on the creator's site, but the bot didn't find it** | The log shows `web` steps. Common causes: the page is paid or members-only (skipped on purpose), the site is a shop or a link page with no recipe, or its title doesn't match the dish. Use **Edit**, or raise `max_fetches` / lower `min_name_score` under `[web]`. To turn the lookup off, set `enabled = false`. |
