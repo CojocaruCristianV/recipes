@@ -10,7 +10,7 @@ on:
       url:
         description: "Instagram post or reel link"
         required: true
-  # Temporary: run once from the working branch to debug the chili oil post.
+  # Temporary: run from the working branch to debug the chili oil post (run 2).
   push:
     branches: [claude/eloquent-lovelace-9lbgo7]
     paths: [.github/workflows/probe.yml]

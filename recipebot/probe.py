@@ -85,6 +85,18 @@ def report(post: list[dict], comments: list[dict] | None) -> str:
         f"comment keys (post): {sorted((p.get('latestComments') or [{}])[0].keys()) if p.get('latestComments') else '-'}",
         f"latestComments (come with the post): {len(p.get('latestComments') or [])}",
     ]
+    fc = p.get("firstComment")
+    if isinstance(fc, dict):
+        lines.append(f"firstComment: dict keys={sorted(fc.keys())}")
+        lines += _comment_lines([fc], owner, coauthors)
+    elif fc:
+        t = str(fc)
+        lines.append(f"firstComment: text len={len(t)} recipe_like={web.looks_like_recipe_text(t)} "
+                     f"in comments run={any(str(c.get('text') or '') == t for c in (comments or []))}"
+                     f" in latestComments={any(str(c.get('text') or '') == t for c in (p.get('latestComments') or []))}")
+        lines.append("  text: " + t[:400].replace("\n", " / "))
+    else:
+        lines.append("firstComment: -")
     lines += _comment_lines(p.get("latestComments") or [], owner, coauthors)
     if comments is not None:
         lines.append(f"comments run: {len(comments)} item(s); keys: {sorted(comments[0].keys()) if comments else '-'}")
