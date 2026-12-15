@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-15T23:23:51+00:00",
+  "issue": 35,
+  "kind": "reread",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/p/DdqWVO6BpwA/",
+  "url": "https://www.instagram.com/p/DdqWVO6BpwA/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "video",
+  "ms": 40706,
+  "saved": true,
+  "name": "Homemade Chili Oil",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-15T23:07:55+00:00",
   "issue": 32,
   "kind": "add",
