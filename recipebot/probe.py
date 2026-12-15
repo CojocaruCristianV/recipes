@@ -14,7 +14,7 @@ import os
 import sys
 from datetime import timedelta
 
-from . import urls
+from . import urls, web
 from .config import ROOT
 
 PROBE_DIR = ROOT / ".probe"
@@ -38,6 +38,60 @@ def _summary(items: list[dict]) -> str:
     return f"{len(items)} item(s); keys: {', '.join(keys)}"
 
 
+def _pin_fields(c: dict) -> dict:
+    """Any field of a comment whose name mentions pinning, as the actor returned it."""
+    return {k: v for k, v in c.items() if "pin" in k.lower()}
+
+
+def _comment_lines(comments: list, owner: str, coauthors: set[str]) -> list[str]:
+    """One line per comment: who wrote it (creator / collaborator / other, never other people's
+    names), pin fields, whether it looks like a recipe, and the start of the text for the creator's
+    own and recipe-like comments only."""
+    out = []
+    for i, c in enumerate(comments or []):
+        if not isinstance(c, dict):
+            continue
+        who = str(c.get("ownerUsername") or (c.get("owner") or {}).get("username") or "").lower()
+        role = "creator" if who and who == owner.lower() else "collaborator" if who in coauthors else "other"
+        text = str(c.get("text") or "")
+        recipe = web.looks_like_recipe_text(text)
+        show = role != "other" or recipe
+        line = f"  [{i}] {role:<12} len={len(text):<5} recipe_like={str(recipe):<5} pin={_pin_fields(c) or '-'}"
+        if show:
+            line += "  text: " + text[:90].replace("\n", " / ")
+        out.append(line)
+        for r in c.get("replies") or []:
+            if isinstance(r, dict):
+                rw = str(r.get("ownerUsername") or "").lower()
+                rrole = "creator" if rw and rw == owner.lower() else "collaborator" if rw in coauthors else "other"
+                rt = str(r.get("text") or "")
+                out.append(f"      reply {rrole:<12} len={len(rt):<5} recipe_like={web.looks_like_recipe_text(rt)}")
+    return out
+
+
+def report(post: list[dict], comments: list[dict] | None) -> str:
+    """Plain-text summary of what the actor returned for a post, for the Actions log."""
+    if not post:
+        return "post: nothing returned"
+    p = post[0]
+    owner = str(p.get("ownerUsername") or "")
+    coauthors = {str(c.get("username") or "").lower() for c in (p.get("coauthorProducers") or []) if isinstance(c, dict)}
+    caption = str(p.get("caption") or "")
+    lines = [
+        f"post: owner=@{owner} collaborators={sorted(coauthors) or '-'} type={p.get('type')} "
+        f"commentsCount={p.get('commentsCount')}",
+        f"caption: len={len(caption)} recipe_like={web.looks_like_recipe_text(caption)} "
+        f"links={web.links_in_text(caption)[:5]}",
+        f"comment keys (post): {sorted((p.get('latestComments') or [{}])[0].keys()) if p.get('latestComments') else '-'}",
+        f"latestComments (come with the post): {len(p.get('latestComments') or [])}",
+    ]
+    lines += _comment_lines(p.get("latestComments") or [], owner, coauthors)
+    if comments is not None:
+        lines.append(f"comments run: {len(comments)} item(s); keys: {sorted(comments[0].keys()) if comments else '-'}")
+        lines += _comment_lines(comments, owner, coauthors)
+    return "\n".join(lines)
+
+
 def probe(url: str, cfg: dict) -> int:
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
@@ -55,15 +109,18 @@ def probe(url: str, cfg: dict) -> int:
 
     jobs = [
         ("post", {"directUrls": [canonical], "resultsType": "posts", "resultsLimit": 1, "addParentData": False}),
-        ("comments", {"directUrls": [canonical], "resultsType": "comments", "resultsLimit": 50}),
+        ("comments", {"directUrls": [canonical], "resultsType": "comments",
+                      "resultsLimit": int(fcfg.get("comments_limit", 30))}),
     ]
     owner = ""
+    got: dict[str, list[dict]] = {}
     for kind, run_input in jobs:
         try:
             items = _run(client, actor, run_input, timeout_s)
         except Exception as e:  # noqa: BLE001 - debug tool, report and continue
             print(f"{kind}: FAILED {type(e).__name__}: {str(e)[:200]}", file=sys.stderr)
             continue
+        got[kind] = items
         path = PROBE_DIR / f"{code}_{kind}.json"
         path.write_text(json.dumps(items, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
         print(f"{kind}: {_summary(items)} -> {path.relative_to(ROOT)}", file=sys.stderr)
@@ -82,4 +139,5 @@ def probe(url: str, cfg: dict) -> int:
             print(f"profile: FAILED {type(e).__name__}: {str(e)[:200]}", file=sys.stderr)
     else:
         print("profile: skipped (no ownerUsername in the post result)", file=sys.stderr)
+    print("\n" + report(got.get("post") or [], got.get("comments")), file=sys.stderr)
     return 0

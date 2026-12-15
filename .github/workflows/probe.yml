@@ -1,0 +1,48 @@
+name: probe
+
+# Debugging: shows what the Apify actor returns for one post (the post, up to comments_limit
+# comments, the creator's profile), as a summary in the log and the raw JSON as an artifact.
+# Nothing is committed and no issue is touched. Costs about 0.01 USD of Apify credit per run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Instagram post or reel link"
+        required: true
+  # Temporary: run once from the working branch to debug the chili oil post.
+  push:
+    branches: [claude/eloquent-lovelace-9lbgo7]
+    paths: [.github/workflows/probe.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Probe
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          URL: ${{ inputs.url || 'https://www.instagram.com/p/DdqWVO6BpwA/' }}
+        run: python -m recipebot --probe "$URL"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: .probe/
+          retention-days: 3
+          if-no-files-found: ignore
