@@ -1,0 +1,334 @@
+"""Recipe extraction: source priority, links before video, TikTok, websites, duplicates, errors."""
+from __future__ import annotations
+
+import unittest
+
+from recipebot import fetchers
+from recipebot.gemini import GeminiBusy, QuotaExceeded
+
+from .helpers import FakeGemini, FakeWeb, ex, ld_page, post, processor, record, run_one, text_page
+
+IG = "https://www.instagram.com/reel/ABCDE12345/?igsh=xyz"
+IG_CANON = "https://www.instagram.com/p/ABCDE12345/"
+SITE = "https://cooking.example.com/crispy-chili-oil/"
+
+
+class InstagramLinksFirst(unittest.TestCase):
+    def test_link_in_caption_skips_video_and_gemini(self):
+        g = FakeGemini()
+        p = processor(g)
+        pst = post(caption=f"Crispy chili oil\nFull recipe: {SITE}")
+        with FakeWeb({SITE: ld_page()}) as w:
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.source, "website, structured data (caption link)")
+        self.assertEqual(pst.calls["download"], 0, "video must not be downloaded")
+        self.assertEqual(g.calls, [], "schema.org data with cuisine and type needs no Gemini call")
+        self.assertEqual(out.recipe.source, SITE)
+        self.assertEqual(out.recipe.url, IG_CANON)
+        self.assertEqual(out.recipe.ingredients[0], "1 cup neutral oil")
+        self.assertEqual((out.recipe.servings, out.recipe.prep_time, out.recipe.cook_time),
+                         ("4 servings", "10 min", "15 min"))
+        self.assertEqual(out.recipe.image, "https://example.com/chili.jpg")
+        self.assertTrue(out.trace["caption_link"])
+        self.assertFalse(out.trace.get("video"))
+        self.assertEqual(w.fetched, [SITE])
+
+    def test_link_in_creator_comment(self):
+        g = FakeGemini()
+        p = processor(g)
+        pst = post(caption="Crispy chili oil. Recipe in the comments!", comments=[f"Recipe here: {SITE}"])
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.source, "website, structured data (comment link)")
+        self.assertEqual(pst.calls["download"], 0)
+        self.assertTrue(out.trace["comment_link"])
+        self.assertFalse(out.trace["caption_link"])
+
+    def test_links_in_caption_and_comments_caption_wins(self):
+        other = "https://other.example.org/chili-oil-recipe/"
+        p = processor(FakeGemini())
+        pst = post(caption=f"Crispy chili oil {SITE}", comments=[f"also {other}"])
+        with FakeWeb({SITE: ld_page(), other: ld_page(name="Chili Oil Deluxe")}) as w:
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.recipe.source, SITE)
+        self.assertEqual(w.fetched[0], SITE)
+
+    def test_link_in_other_persons_comment_needs_matching_dish(self):
+        p = processor(FakeGemini())
+        spam = "https://spam.example.net/brownies/"
+        pst = post(caption="Crispy chili oil", others=[f"try mine {spam}", f"the recipe {SITE}"], media=False)
+        with FakeWeb({spam: ld_page(name="Fudgy Brownies"), SITE: ld_page()}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.recipe.source, SITE)
+        self.assertEqual(out.source, "website, structured data (other comment link)")
+
+    def test_no_link_falls_back_to_video(self):
+        g = FakeGemini()
+        p = processor(g)
+        pst = post(caption="Crispy chili oil, so good")
+        with FakeWeb({}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.source, "video")
+        self.assertEqual(pst.calls["download"], 1)
+        self.assertEqual(g.calls, ["caption", "media"])
+        self.assertTrue(out.trace["video"])
+        self.assertEqual(out.trace["media_read"], "video")
+
+    def test_full_recipe_in_caption_uses_caption_only(self):
+        g = FakeGemini(caption=ex())
+        p = processor(g)
+        cap = "Chili oil\nIngredients:\n1 cup oil\n2 tbsp chili flakes\n1 tsp salt\nMethod: heat and pour. " + SITE
+        pst = post(caption=cap)
+        with FakeWeb({SITE: ld_page()}) as w:
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.source, "caption")
+        self.assertEqual(g.calls, ["caption"])
+        self.assertEqual(w.fetched, [], "the caption had the recipe, so the link is not fetched")
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_short_link_to_link_page_is_followed(self):
+        """Regression (issue 19): tr.ee short links were judged as the recipe page itself."""
+        hub = "https://linktr.ee/spicecook"
+        p = processor(FakeGemini())
+        pst = post(caption="Crispy chili oil. Recipe: https://tr.ee/M8O5mZm1Cl")
+        hub_html = f'<html><body><a href="{SITE}">Crispy Chili Oil</a><a href="https://shop.example.com/">Shop</a></body></html>'
+        with FakeWeb({hub: hub_html, SITE: ld_page()}, {"https://tr.ee/M8O5mZm1Cl": hub}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.recipe.source, SITE)
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_bitly_link_is_resolved_not_skipped(self):
+        p = processor(FakeGemini())
+        pst = post(caption="Crispy chili oil https://bit.ly/abc123")
+        with FakeWeb({SITE: ld_page()}, {"https://bit.ly/abc123": SITE}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.recipe.source, SITE)
+
+    def test_paid_page_is_skipped(self):
+        p = processor(FakeGemini())
+        paid = ld_page(extra={"isAccessibleForFree": "False"})
+        pst = post(caption=f"Crispy chili oil {SITE}")
+        with FakeWeb({SITE: paid}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.source, "video")
+
+    def test_retry_reuses_work_and_creates_one_recipe(self):
+        """Interrupted extraction: the first media download fails, the retry reuses the caption."""
+        g = FakeGemini()
+        p = processor(g)
+
+        def dl(dest, n):
+            if n == 1:
+                raise fetchers.FetchError("Media download failed: ConnectionError")
+            f = dest / "m.mp4"
+            f.write_bytes(b"1")
+            return [fetchers.MediaFile(f, "video/mp4")]
+
+        pst = post(caption="Chili oil", download=dl)
+        with FakeWeb({}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls.count("caption"), 1)
+        self.assertEqual(out.fetch_calls, 1, "the post is fetched once")
+
+    def test_media_failure_reports_clearly(self):
+        def dl(dest, n):
+            raise fetchers.FetchError("Media download failed: Timeout")
+
+        p = processor(FakeGemini())
+        with FakeWeb({}):
+            out = run_one(p, IG, post(caption="Chili oil", download=dl))
+        self.assertEqual(out.status, "failed")
+        self.assertEqual(out.error_kind, "media-failed")
+        self.assertIn("could not be downloaded", out.error)
+
+    def test_rate_limit_keeps_item_queued(self):
+        p = processor(FakeGemini(caption=QuotaExceeded("daily quota")))
+        with FakeWeb({}):
+            out = run_one(p, IG, post(caption="Chili oil"))
+        self.assertEqual(out.status, "quota")
+        self.assertEqual(out.error_kind, "rate-limit")
+
+    def test_busy_gemini_is_temporary(self):
+        p = processor(FakeGemini(caption=GeminiBusy("caption", 3, "503")))
+        with FakeWeb({}):
+            out = run_one(p, IG, post(caption="Chili oil"))
+        self.assertEqual(out.status, "busy")
+        self.assertEqual(out.error_kind, "temporary")
+
+    def test_blocked_post(self):
+        p = processor(FakeGemini())
+        out = run_one(p, IG, fetchers.AllBlocked("login required"))
+        self.assertEqual(out.status, "needs-local")
+        self.assertEqual(out.error_kind, "inaccessible")
+
+    def test_no_caption_no_media_no_link(self):
+        p = processor(FakeGemini())
+        with FakeWeb({}):
+            out = run_one(p, IG, post(caption="", media=False))
+        self.assertEqual(out.status, "not-recipe")
+
+
+class TikTok(unittest.TestCase):
+    TT = "https://www.tiktok.com/@spice.cook/video/7300000000000000001?is_from_webapp=1&sender_device=pc"
+
+    def test_link_in_description(self):
+        p = processor(FakeGemini())
+        pst = post(url=self.TT, caption=f"Crispy chili oil 🔥 recipe {SITE} #food", platform="tiktok", author="spice.cook")
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, self.TT, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.recipe.url, "https://www.tiktok.com/@spice.cook/video/7300000000000000001")
+        self.assertEqual(out.recipe.author, "spice.cook")
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_without_link_uses_video(self):
+        g = FakeGemini()
+        p = processor(g)
+        pst = post(url=self.TT, caption="Chili oil #fyp", platform="tiktok", author="spice.cook")
+        with FakeWeb({}):
+            out = run_one(p, self.TT, pst)
+        self.assertEqual(out.source, "video")
+        self.assertEqual(pst.calls["download"], 1)
+
+    def test_username_filled_in_when_link_had_none(self):
+        p = processor(FakeGemini())
+        url = "https://m.tiktok.com/v/7300000000000000002.html"
+        pst = post(url=url, caption="Chili oil", platform="tiktok", author="spice.cook")
+        with FakeWeb({}):
+            out = run_one(p, url, pst)
+        self.assertEqual(out.recipe.url, "https://www.tiktok.com/@spice.cook/video/7300000000000000002")
+
+
+class Websites(unittest.TestCase):
+    def test_structured_data(self):
+        g = FakeGemini()
+        p = processor(g)
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, SITE + "?utm_source=ig&fbclid=1")
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.recipe.url, SITE)
+        self.assertEqual(out.recipe.source, SITE)
+        self.assertEqual(out.recipe.name, "Crispy Chili Oil")
+        self.assertEqual(out.recipe.cuisine, "Chinese")
+        self.assertEqual(out.recipe.time, "25 min")
+        self.assertEqual(out.fetch_calls, 0)
+        self.assertEqual(g.calls, [])
+        self.assertEqual(out.source, "website, structured data")
+
+    def test_without_structured_data_uses_page_text(self):
+        g = FakeGemini(web_=ex(name="Plum Cake", ingredients=("200 g flour",), steps=("Bake.",)))
+        p = processor(g)
+        url = "https://blog.example.com/plum-cake"
+        with FakeWeb({url: text_page()}):
+            out = run_one(p, url)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["web"])
+        self.assertEqual(out.source, "website, page text")
+
+    def test_page_without_recipe(self):
+        url = "https://blog.example.com/about"
+        with FakeWeb({url: "<html><title>About</title><body>Hello</body></html>"}):
+            out = run_one(processor(FakeGemini()), url)
+        self.assertEqual(out.status, "not-recipe")
+
+    def test_inaccessible_page(self):
+        with FakeWeb({}):
+            out = run_one(processor(FakeGemini()), "https://gone.example.com/recipe")
+        self.assertEqual(out.status, "failed")
+        self.assertEqual(out.error_kind, "inaccessible")
+
+    def test_paid_page(self):
+        url = "https://paid.example.com/recipe"
+        with FakeWeb({url: ld_page(extra={"isAccessibleForFree": False})}):
+            out = run_one(processor(FakeGemini()), url)
+        self.assertEqual(out.status, "failed")
+        self.assertEqual(out.error_kind, "paid")
+
+
+class InvalidLinks(unittest.TestCase):
+    def test_not_a_link(self):
+        out = run_one(processor(FakeGemini()), "")
+        self.assertEqual((out.status, out.error_kind), ("failed", "invalid-url"))
+
+    def test_ftp(self):
+        out = run_one(processor(FakeGemini()), "ftp://example.com/x")
+        self.assertEqual((out.status, out.error_kind), ("failed", "invalid-url"))
+
+    def test_instagram_profile_unsupported(self):
+        out = run_one(processor(FakeGemini()), "https://www.instagram.com/somecook/")
+        self.assertEqual((out.status, out.error_kind), ("failed", "unsupported"))
+
+    def test_tiktok_profile_unsupported(self):
+        out = run_one(processor(FakeGemini()), "https://www.tiktok.com/@somecook")
+        self.assertEqual((out.status, out.error_kind), ("failed", "unsupported"))
+
+
+class Duplicates(unittest.TestCase):
+    def test_same_url_is_duplicate_without_fetching(self):
+        p = processor(FakeGemini(), [record(IG_CANON)])
+        out = run_one(p, "https://www.instagram.com/reel/ABCDE12345/?igsh=other&utm_source=x")
+        self.assertEqual(out.status, "duplicate")
+        self.assertEqual(out.fetch_calls, 0)
+        self.assertEqual(out.duplicate_of, IG_CANON)
+
+    def test_equivalent_web_urls(self):
+        p = processor(FakeGemini(), [record("https://cooking.example.com/crispy-chili-oil/")])
+        out = run_one(p, "https://WWW.Cooking.Example.com/crispy-chili-oil?utm_campaign=a&fbclid=b#jump")
+        self.assertEqual(out.status, "duplicate")
+
+    def test_website_already_used_by_instagram_recipe(self):
+        p = processor(FakeGemini(), [record(IG_CANON, source=SITE)])
+        out = run_one(p, SITE)
+        self.assertEqual(out.status, "duplicate")
+        self.assertEqual(out.duplicate_of, IG_CANON)
+
+    def test_instagram_post_linking_to_existing_web_recipe(self):
+        g = FakeGemini()
+        p = processor(g, [record(SITE, source=SITE)])
+        pst = post(caption=f"Crispy chili oil {SITE}")
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "duplicate")
+        self.assertEqual(out.duplicate_of, SITE)
+        self.assertEqual(g.calls, [], "no Gemini call once the duplicate is known")
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_tiktok_and_web_same_recipe(self):
+        tt = "https://www.tiktok.com/@a/video/7300000000000000009"
+        p = processor(FakeGemini(), [record(tt, source=SITE)])
+        out = run_one(p, SITE + "?utm_medium=social")
+        self.assertEqual(out.status, "duplicate")
+
+    def test_similar_recipe_flagged_not_dropped(self):
+        old = record("https://www.instagram.com/p/OLDCODE11/", name="Crispy Chili Oil",
+                     ingredients=("1 cup neutral oil", "3 tbsp chili flakes", "1 tsp salt"))
+        p = processor(FakeGemini(), [old])
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, SITE)
+        self.assertEqual(out.status, "ok")
+        self.assertTrue(out.possible_duplicate)
+        self.assertEqual(out.duplicate_of, old["url"])
+
+    def test_different_recipe_not_flagged(self):
+        old = record("https://www.instagram.com/p/OLDCODE11/", name="Banana Bread", ingredients=("3 bananas", "flour"))
+        p = processor(FakeGemini(), [old])
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, SITE)
+        self.assertFalse(out.possible_duplicate)
+
+    def test_retry_label_reprocesses(self):
+        p = processor(FakeGemini(), [record(SITE, source=SITE)])
+        issue = {"number": 7, "labels": [{"name": "retry"}], "title": SITE, "body": SITE}
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, SITE, issue=issue)
+        self.assertEqual(out.status, "ok", out.error)
+
+
+if __name__ == "__main__":
+    unittest.main()

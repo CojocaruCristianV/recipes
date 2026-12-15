@@ -8,6 +8,8 @@ $labels = @(
     @{ n = "recipe";       c = "5319e7"; d = "Recipe link from the iOS Shortcut" },
     @{ n = "edit";         c = "0075ca"; d = "Change made from the website" },
     @{ n = "reread";       c = "7057ff"; d = "Re-read the recipe from the video (website)" },
+    @{ n = "delete";       c = "b60205"; d = "Delete a recipe (soft delete, can be restored)" },
+    @{ n = "restore";      c = "0e8a16"; d = "Restore a deleted recipe" },
     @{ n = "queued";       c = "fbca04"; d = "Waiting to be processed" },
     @{ n = "retry";        c = "f9d0c4"; d = "Add to re-queue a failed or reviewed item" },
     @{ n = "processing";   c = "1d76db"; d = "Being processed" },
@@ -15,6 +17,7 @@ $labels = @(
     @{ n = "needs-review"; c = "d93f0b"; d = "Added, but contains TBD items" },
     @{ n = "failed";       c = "b60205"; d = "Failed after retry; see comment" },
     @{ n = "duplicate";    c = "cfd3d7"; d = "Already in the library" },
+    @{ n = "possible-duplicate"; c = "fef2c0"; d = "Saved, but very similar to an existing recipe" },
     @{ n = "not-recipe";   c = "eeeeee"; d = "No ingredients and no method" },
     @{ n = "needs-local";  c = "c5def5"; d = "Blocked from GitHub IPs; for the self-hosted runner" }
 )

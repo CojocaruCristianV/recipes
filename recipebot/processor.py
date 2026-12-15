@@ -1,9 +1,20 @@
 """Queue processing: issue -> fetch -> Gemini -> Recipe -> publish -> issue updates.
 
-Three kinds of issues:
-  add     a shared Instagram link (iOS Shortcut): becomes a new recipe
-  edit    a change made on the website: checked and applied as is, no Gemini call
-  reread  "Re-read from video" on the website: ingredients and steps are read again
+Kinds of issues:
+  add      a shared link (iOS Shortcut or the website): an Instagram post, a TikTok video or a
+           recipe web page; becomes a new recipe
+  edit     a change made on the website: checked and applied as is, no Gemini call
+  reread   "Re-read from video" on the website: ingredients and steps are read again
+  delete   "Delete recipe" on the website: the recipe is marked deleted (soft delete), no Gemini
+  restore  "Restore" on the website: the deleted mark is removed, no Gemini
+
+Where a new recipe comes from, cheapest reliable source first (see _extract):
+  1. links in the caption / description and in the comments: a page with schema.org recipe
+     data is used word for word (no Gemini call when it also names cuisine and type),
+  2. the caption text (one text-only Gemini call),
+  3. the web page text of such a link (text-only Gemini call), the creator's bio links and site,
+  4. the video or images (download + Gemini media call), only when nothing else had the recipe.
+Every attempt is written to history.json (recipebot/history.py).
 """
 from __future__ import annotations
 
@@ -21,13 +32,13 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
-from . import clean, edits, fetchers, store, urls, web
+from . import clean, edits, fetchers, history, store, urlnorm, urls, web
 from .gemini import Gemini, GeminiBusy, GeminiError, ModelUnavailable, QuotaExceeded, media_kind
 from .models import Extraction, Recipe
 
 STATUS_LABELS = [
     "queued", "retry", "processing", "done", "failed", "duplicate",
-    "not-recipe", "needs-review", "needs-local",
+    "not-recipe", "needs-review", "needs-local", "possible-duplicate",
 ]
 
 # Human wording for each processing step, used in logs and issue comments.
@@ -40,6 +51,20 @@ STEP_TEXT = {
     "images": "reading the images",
     "build": "building the recipe",
     "edit": "applying the edit",
+    "page": "reading the recipe page",
+    "delete": "deleting the recipe",
+    "restore": "restoring the recipe",
+}
+
+# history.json: processor status -> overall status, and the kind of error.
+HISTORY_STATUS = {
+    "ok": "completed", "duplicate": "duplicate", "restored": "completed",
+    "quota": "waiting-for-retry", "busy": "waiting-for-retry", "model-unavailable": "waiting-for-retry",
+}
+ERROR_KIND = {
+    "quota": "rate-limit", "busy": "temporary", "model-unavailable": "temporary", "needs-local": "inaccessible",
+    "not-recipe": "not-recipe", "nothing": "not-recipe", "invalid-url": "invalid-url", "unsupported": "unsupported",
+    "paid": "paid", "inaccessible": "inaccessible", "duplicate": "", "ok": "", "restored": "",
 }
 
 # Captions that point to the recipe in the comments ("full recipe in the comments", "comment
@@ -65,6 +90,23 @@ class NothingToReread(Exception):
     """The post has no video or images, so a re-read cannot add anything."""
 
 
+class Duplicate(Exception):
+    """The recipe is already in the library (found while reading it, e.g. by its web page)."""
+
+    def __init__(self, existing: dict, why: str):
+        super().__init__(why)
+        self.existing = existing
+        self.why = why
+
+
+class Inaccessible(Exception):
+    """The page or post could not be opened (404, blocked, private)."""
+
+
+class Paid(Exception):
+    """The page is paid content, which is never used."""
+
+
 _SECRET_RE = re.compile(
     r"(apify_api_[A-Za-z0-9]+|AIza[0-9A-Za-z_\-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
     r"github_pat_[A-Za-z0-9_]{20,}|(?:token|key|sig|signature)=[^&\s]+)"
@@ -85,7 +127,7 @@ class Item:
     url: str  # raw URL as shared (or as named by an edit / re-read request)
     issue: dict | None = None
     canonical: str = ""
-    kind: str = "add"  # "add" | "edit" | "reread"
+    kind: str = "add"  # "add" | "edit" | "reread" | "delete" | "restore"
     data: dict | None = None  # parsed request block of an edit / re-read issue
 
     @property
@@ -117,6 +159,12 @@ class Outcome:
     after: dict | None = None
     warnings: list[str] = field(default_factory=list)
     commit: str = ""
+    # Extraction history: what was tried and found (see recipebot/history.py).
+    trace: dict = field(default_factory=dict)
+    duplicate_of: str = ""  # canonical link of the existing recipe
+    possible_duplicate: bool = False
+    error_kind: str = ""
+    ms: int = 0
 
 
 @dataclass
@@ -128,10 +176,17 @@ class _Work:
     cap_done: bool = False
     comments_done: bool = False
     web_done: bool = False
-    source_url: str = ""  # web page the recipe came from, "" if from Instagram
+    source_url: str = ""  # web page the recipe came from, "" if from the post itself
     media: list[fetchers.MediaFile] | None = None
     media_mb: float | None = None
     step: str = "fetch"
+    platform: str = "instagram"  # "instagram" | "tiktok" | "web"
+    url: str = ""  # canonical link of the item being read
+    links_done: bool = False
+    web: object | None = None  # web.Web, shared by every lookup of this item (one page cache)
+    # Extra fields from structured recipe data: servings, prep_time, cook_time, image.
+    extra: dict = field(default_factory=dict)
+    trace: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -143,6 +198,24 @@ class Processor:
     gh: object | None = None
     _gemini: Gemini | None = field(default=None, init=False)
     _deadline: float | None = field(default=None, init=False)
+    # Every record of recipes.json (deleted ones included), and comparison key -> record for
+    # each recipe's own link and the web page it came from (urlnorm.key). Kept current in a run.
+    _records: list[dict] = field(default_factory=list, init=False)
+    _index: dict[str, dict] = field(default_factory=dict, init=False)
+    _history: list[dict] = field(default_factory=list, init=False)
+
+    def _index_record(self, r: dict) -> None:
+        self._records = [x for x in self._records if x.get("url") != r.get("url")] + [r]
+        for u in (r.get("url"), r.get("source")):
+            k = urlnorm.key(u or "")
+            if k:
+                self._index[k] = r
+
+    def load_library(self, records: list[dict]) -> None:
+        self._records, self._index = [], {}
+        for r in records:
+            if isinstance(r, dict) and r.get("url"):
+                self._index_record(r)
 
     # ------------------------------------------------------------------ setup
 
@@ -163,7 +236,7 @@ class Processor:
         # The label decides; the request block is the fallback if the labels were dropped.
         kind = next((k for k in edits.KINDS if k in names), "") or (data or {}).get("recipebot") or "add"
         url = (data or {}).get("url") if kind != "add" else None
-        return Item(url=str(url or urls.extract_url(text) or ""), issue=issue, kind=kind, data=data)
+        return Item(url=str(url or urlnorm.first_url(text) or ""), issue=issue, kind=kind, data=data)
 
     # ------------------------------------------------------------------ issue helpers
 
@@ -202,75 +275,140 @@ class Processor:
     def _points_to_comments(caption: str) -> bool:
         return bool(_COMMENT_HINT_RE.search(caption) or _COMMENT_KEYWORD_RE.search(caption))
 
+    def _web(self, work: _Work) -> "web.Web":
+        if work.web is None:
+            work.web = web.Web(self.cfg, self._deadline)
+        return work.web  # type: ignore[return-value]
+
+    def _post_links(self, post: fetchers.Post) -> tuple[list[str], list[str], list[str]]:
+        """(caption links, creator comment links, other comment links), each normalized and deduplicated."""
+        cap = web.links_in_text(post.caption or "")
+        own = web.links_in_text("\n".join(post.creator_comments))
+        other = web.links_in_text("\n".join(post.other_comments))
+        seen: set[str] = set()
+        out = []
+        for links in (cap, own, other):
+            keep = []
+            for u in links:
+                k = urlnorm.key(u) or u
+                try:
+                    social = urlnorm.platform(u) == "instagram"
+                except ValueError:
+                    continue
+                if k not in seen and not social:
+                    seen.add(k)
+                    keep.append(u)
+            out.append(keep)
+        return out[0], out[1], out[2]
+
     def _find_on_web(self, work: _Work, caption: str, cap: Extraction | None,
-                     cuisines: list[str], types_: list[str]) -> tuple[Extraction, str] | None:
-        """The full recipe from the creator's web page, or None. Runs at most once per item."""
-        if work.web_done or not self.cfg["web"].get("enabled", True):
+                     cuisines: list[str], types_: list[str], links_only: bool = False
+                     ) -> tuple[Extraction, str] | None:
+        """The full recipe from a web page, or None.
+
+        links_only: only the links in the caption and comments (no bio lookup, no Gemini call
+        for the dish name). Otherwise the full search, at most once per item. Pages are cached
+        per item, so the second search never downloads a page twice.
+        """
+        if not self.cfg["web"].get("enabled", True):
             return None
-        work.web_done = True
+        if links_only:
+            if work.links_done:
+                return None
+            work.links_done = True
+        else:
+            if work.web_done:
+                return None
+            work.web_done = True
         post = work.post
         assert post is not None
         first_line = next((ln.strip() for ln in caption.splitlines() if ln.strip()), "")[:120]
         dish = [d for d in ((cap.name if cap else ""), clean.clean_line(first_line)) if d]
-        if not dish:
+        cap_links, own_links, other_links = self._post_links(post)
+        if not dish and not (cap_links or own_links):
             return None
-        comment_text = "\n".join(post.creator_comments)
         author = post.author
 
         def bio() -> list[tuple[str, str]]:
-            if not author or "apify" not in self.cfg["fetch"]["order"] or not os.environ.get("APIFY_TOKEN"):
+            if links_only or not author:
+                return []
+            if post.platform == "tiktok":
+                return fetchers.tiktok_bio_links(author, self.cfg)
+            if "apify" not in self.cfg["fetch"]["order"] or not os.environ.get("APIFY_TOKEN"):
                 return []
             return fetchers.profile_links(author, self.cfg)
 
         lookup = web.Lookup(
             dish=dish,
             known_ingredients=list(cap.ingredients) if cap else [],
-            caption_links=web.links_in_text(caption),
-            comment_links=web.links_in_text(comment_text),
+            caption_links=cap_links,
+            comment_links=own_links,
+            other_links=other_links,
             creator_ids=[x for x in (author, post.author_name) if x],
             bio_links=bio,
         )
         work.step = "web"
-        w = web.Web(self.cfg, self._deadline)
+        w = self._web(work)
         try:
             found = web.Finder(w, self.cfg).find(lookup)
         except Exception as e:  # noqa: BLE001 - the web search is a bonus, never fatal
             log(url=post.url, status="web-error", error=sanitize(f"{type(e).__name__}: {e}"))
             return None
-        log(url=post.url, status="web-search", found=found.url if found else None,
-            fetched=w.fetches, apify_runs=w.apify_runs or None, tried=lookup.tried[-8:] or None)
+        log(url=post.url, status="web-search", stage="links" if links_only else "full",
+            found=found.url if found else None, fetched=w.fetches, apify_runs=w.apify_runs or None,
+            tried=lookup.tried[-8:] or None)
         if not found:
             return None
+        return self._from_found(work, found, caption, cap, cuisines, types_)
+
+    def _from_found(self, work: _Work, found: "web.Found", caption: str, cap: Extraction | None,
+                    cuisines: list[str], types_: list[str]) -> tuple[Extraction, str] | None:
+        """Extraction from a found web page; raises Duplicate when that page is already a recipe."""
+        dup = self._index.get(urlnorm.key(found.url))
+        if dup and dup.get("url") != work.url and not self.force:
+            raise Duplicate(dup, f"its recipe page {found.url} is already in the library")
         if found.recipe:
             r = found.recipe
             ex = Extraction(
                 is_recipe=True,
-                name=(cap.name if cap and cap.name else r.name) or r.name,
-                cuisine=cap.cuisine if cap else "",
-                type=cap.type if cap else "",
+                name=(cap.name if cap and cap.name else r.name) or r.name or found.title,
+                cuisine=(cap.cuisine if cap else "") or r.cuisine,
+                type=(cap.type if cap else "") or r.category,
                 time=web.fmt_minutes(r.minutes) or (cap.time if cap else ""),
                 ingredients=r.ingredients, steps=r.steps,
                 caption_has_ingredients=True, caption_has_steps=True,
                 needs_review=False, review_reason="",
             )
             if not ex.cuisine or not ex.type:
-                # A tiny text-only call fills cuisine and type when the caption gave nothing.
+                # A tiny text-only call fills cuisine and type when neither the caption nor the
+                # page named them.
                 guess = self.gemini.from_caption(f"{r.name}\n" + "\n".join(r.ingredients[:15]), cuisines, types_)
                 ex.cuisine, ex.type = ex.cuisine or guess.cuisine, ex.type or guess.type
+            work.extra = {"servings": r.servings, "prep_time": web.fmt_minutes(r.prep_minutes),
+                          "cook_time": web.fmt_minutes(r.cook_minutes), "image": found.image}
+            how = "structured data"
         else:
+            work.step = "page"
             ex = self.gemini.from_web(found.text, found.title, found.url, caption, cuisines, types_)
             if not ex.is_recipe or not (ex.ingredients and ex.steps):
-                log(url=post.url, status="web-skip", page=found.url, reason="page text had no full recipe")
+                log(url=found.url, status="web-skip", page=found.url, reason="page text had no full recipe")
                 return None
+            work.extra = {"image": found.image}
+            how = "page text"
         work.source_url = found.url
-        return ex, f"website ({found.via})"
+        work.trace["link_used"] = found.url
+        return ex, f"website, {how} ({found.via})"
 
     def _extract(self, work: _Work, cuisines: list[str], types_: list[str]) -> tuple[Extraction, str, bool, bool]:
         """Return (extraction, source, ingredients_from_caption, steps_from_caption).
 
-        Sources, first complete one wins: the caption with the creator's own comments, the
-        creator's web page (links in caption or comments, then bio links), then the video or
-        images for whatever is still missing.
+        Cheapest reliable source first; the first complete one wins:
+          1. links in the caption and comments, when the caption itself does not hold the recipe
+             (a schema.org page needs no Gemini call at all),
+          2. the caption with the creator's own comments (one text-only Gemini call),
+          3. the full web search: those links again (cached) matched against the dish name, then
+             the creator's bio links and site,
+          4. the video or images, only for what is still missing.
         """
         post = work.post
         assert post is not None
@@ -279,7 +417,18 @@ class Processor:
             work.comments_done = True
             if self._points_to_comments(caption) and not post.creator_comments:
                 post.more_comments()
+                work.trace["more_comments"] = True
         comments = post.creator_comments
+        cap_links, own_links, other_links = self._post_links(post)
+        work.trace["caption_link"] = bool(cap_links)
+        work.trace["comment_link"] = bool(own_links or other_links)
+        text = "\n".join([caption] + comments)
+        if (cap_links or own_links or other_links) and not web.looks_like_recipe_text(text):
+            found = self._find_on_web(work, caption, None, cuisines, types_, links_only=True)
+            if found:
+                ex, source = found
+                return ex, source, True, True
+
         if (caption or comments) and not work.cap_done:
             work.step = "caption"
             work.cap = self.gemini.from_caption(caption, cuisines, types_, comments)
@@ -298,10 +447,17 @@ class Processor:
 
         missing = [p for p, have in (("ingredients", cap_ing), ("steps", cap_steps)) if not have]
         if post.has_media:
-            media = self._media(work)
+            try:
+                media = self._media(work)
+            except fetchers.FetchError as e:
+                work.trace["media_error"] = True
+                raise fetchers.FetchError(f"No recipe in the caption, comments or links, and the media "
+                                          f"could not be downloaded: {e}") from None
+            work.trace["video"] = True
             if media:
                 kind = media_kind(media)
                 work.step = kind
+                work.trace["media_read"] = kind
                 try:
                     med = self.gemini.from_media(caption, media, missing, cuisines, types_, comments)
                 except GeminiBusy:
@@ -325,16 +481,17 @@ class Processor:
                     source = kind
                 return med, source, cap_ing, cap_steps
         if cap is None:
-            raise fetchers.FetchError("Post has no caption and no downloadable media")
+            raise NotRecipe("The post has no caption, no recipe link and no downloadable media")
         if not (cap.ingredients or cap.steps):
-            raise NotRecipe("Caption has no ingredients or method and no media is available")
+            raise NotRecipe("No ingredients or method in the caption, the comments or the links, and no media to read")
         # Partial caption, no media: keep what exists and flag the gap.
         cap.needs_review = True
         cap.review_reason = cap.review_reason or f"Missing {' and '.join(missing)}; media not available"
         return cap, "caption (partial)", cap_ing, cap_steps
 
     def _build(self, ex: Extraction, url: str, from_cap_ing: bool, from_cap_steps: bool,
-               cuisines: list[str], types_: list[str], author: str = "", source: str = "") -> Recipe:
+               cuisines: list[str], types_: list[str], author: str = "", source: str = "",
+               extra: dict | None = None) -> Recipe:
         ingredients = clean.clean_lines(ex.ingredients, numbering=False)
         steps = clean.clean_lines(ex.steps, numbering=True)
         if not ex.is_recipe or (not ingredients and not steps):
@@ -347,6 +504,8 @@ class Processor:
         if clean.has_tbd(ingredients) or clean.has_tbd(steps):
             needs_review = True
         name = clean.clean_line(ex.name) or "Untitled Recipe"
+        extra = extra or {}
+        image = str(extra.get("image") or "")
         return Recipe(
             name=name,
             cuisine=clean.normalize_category(ex.cuisine, cuisines, "Various"),
@@ -359,44 +518,147 @@ class Processor:
             source=source if re.match(r"^https?://\S+$", source or "") and len(source) <= 500 else "",
             needs_review=needs_review,
             added=self.today(),
+            servings=clean.clean_line(str(extra.get("servings") or ""))[:60],
+            prep_time=str(extra.get("prep_time") or "")[:40],
+            cook_time=str(extra.get("cook_time") or "")[:40],
+            image=image if re.match(r"^https://\S+$", image) and len(image) <= 500 else "",
         )
 
     # ------------------------------------------------------------------ per item
 
     def process_one(self, item: Item, known: set[str], cuisines: list[str], types_: list[str],
                     state: dict[str, dict] | None = None) -> Outcome:
-        """state: url -> current record, kept up to date within the run (edits and re-reads)."""
+        """known: comparison keys (urlnorm.key) of everything already in the library or done
+        earlier in this run. state: url -> current record, kept up to date within the run."""
         state = state if state is not None else {}
         if item.kind == "edit":
             return self.process_edit(item, state, cuisines, types_)
         if item.kind == "reread":
             return self.process_reread(item, state, cuisines, types_)
+        if item.kind in ("delete", "restore"):
+            return self.process_delete(item, state)
         if not item.url:
-            return Outcome(item, "failed", error="No instagram.com URL found in the issue", step="fetch")
+            return Outcome(item, "failed", error="No link found in the issue. Share an Instagram post, a TikTok "
+                           "video or a recipe web page.", step="fetch", error_kind="invalid-url")
         try:
-            item.canonical = urls.resolve(item.url)
+            plat = urlnorm.platform(item.url)
+            item.canonical = urlnorm.resolve(item.url)
+        except urlnorm.Unsupported as e:
+            return Outcome(item, "failed", error=sanitize(e), step="fetch", error_kind="unsupported")
         except ValueError as e:
-            return Outcome(item, "failed", error=sanitize(e), step="fetch")
+            return Outcome(item, "failed", error=sanitize(e), step="fetch", error_kind="invalid-url")
+        k = urlnorm.key(item.canonical)
 
         reprocess = self.force or "retry" in item.labels
-        if item.canonical in known and not reprocess:
-            return Outcome(item, "duplicate")
-        known.add(item.canonical)
+        existing = self._index.get(k)
+        if existing and existing.get("deleted") and not self.force:
+            # Shared again after it was deleted: bring the saved recipe back instead of reading it again.
+            return self._restore_outcome(item, existing, state, "This recipe was in Deleted recipes, so it was "
+                                         "restored instead of being read again.")
+        if (k in known or existing) and not reprocess:
+            return Outcome(item, "duplicate", duplicate_of=(existing or {}).get("url", item.canonical))
+        known.add(k)
 
         self._set(item, ["processing"])
         if self._gemini is not None:
             self._gemini.start_item()
 
         def run(work: _Work) -> Outcome:
-            ex, source, ci, cs = self._extract(work, cuisines, types_)
+            if work.platform == "web":
+                ex, source = self._extract_page(work, item.canonical, cuisines, types_)
+                author, ci, cs = "", True, True
+            else:
+                ex, source, ci, cs = self._extract(work, cuisines, types_)
+                assert work.post is not None
+                author = work.post.author
+                if work.platform == "tiktok" and "/@/video/" in item.canonical and author:
+                    item.canonical = item.canonical.replace("/@/", f"/@{author}/")
             work.step = "build"
-            assert work.post is not None
-            recipe = self._build(ex, item.canonical, ci, cs, cuisines, types_,
-                                 author=work.post.author, source=work.source_url)
-            return self._out(item, work, "ok", recipe=recipe, source=source, review_reason=ex.review_reason)
+            recipe = self._build(ex, item.canonical, ci, cs, cuisines, types_, author=author,
+                                 source=work.source_url, extra=work.extra)
+            similar = self._similar(recipe)
+            return self._out(item, work, "ok", recipe=recipe, source=source, review_reason=ex.review_reason,
+                             duplicate_of=similar.get("url", "") if similar else "", possible_duplicate=bool(similar))
 
         with tempfile.TemporaryDirectory(prefix="rb_media_") as tmp:
-            return self._attempts(item, _Work(tmp=Path(tmp)), run)
+            return self._attempts(item, _Work(tmp=Path(tmp), platform=plat, url=item.canonical), run)
+
+    def _extract_page(self, work: _Work, url: str, cuisines: list[str], types_: list[str]) -> tuple[Extraction, str]:
+        """A recipe web page submitted directly: schema.org data first, else the page text via Gemini."""
+        work.step = "page"
+        try:
+            found = web.read_page(self._web(work), url)
+        except web.PaidContent as e:
+            raise Paid(str(e)) from None
+        except web.WebError as e:
+            raise Inaccessible(f"The page could not be opened ({e})") from None
+        if not found:
+            raise NotRecipe("No recipe found on this page (no recipe data and no ingredient list)")
+        work.trace["link_used"] = found.url
+        res = self._from_found(work, found, "", None, cuisines, types_)
+        if not res:
+            raise NotRecipe("The page text did not contain a complete recipe")
+        work.source_url = url
+        ex, source = res
+        return ex, source.replace(" (submitted page)", "")
+
+    def _similar(self, recipe: Recipe) -> dict | None:
+        """An active recipe with nearly the same name and ingredients (possible duplicate), or None."""
+        d = self.cfg.get("dedup") or {}
+        name_min, ing_min = float(d.get("name_score", 0.8)), float(d.get("ingredient_overlap", 0.7))
+        best, best_score = None, 0.0
+        for r in self._records:
+            if r.get("deleted") or r.get("url") == recipe.url:
+                continue
+            ns = web.name_score(recipe.name, r.get("name") or "")
+            if ns < name_min:
+                continue
+            ov = min(web.ingredient_overlap(recipe.ingredients, r.get("ingredients") or []),
+                     web.ingredient_overlap(r.get("ingredients") or [], recipe.ingredients))
+            if ov >= ing_min and ns + ov > best_score:
+                best, best_score = r, ns + ov
+        return best
+
+    def _restore_outcome(self, item: Item, current: dict, state: dict[str, dict], note: str) -> Outcome:
+        url = current["url"]
+        item.canonical = url
+
+        def apply(cur: dict) -> dict:
+            return edits.build_restore(cur)
+
+        before = state.get(url, current)
+        after = Recipe.model_validate(apply(before)).to_json()
+        state[url] = after
+        self._index_record(after)
+        return Outcome(item, "ok", kind="restore", step="restore", before=before, after=after,
+                       warnings=[note], update=store.Update(url, apply))
+
+    def process_delete(self, item: Item, state: dict[str, dict]) -> Outcome:
+        """Soft delete / restore requested on the website. Never calls Gemini, never removes data."""
+        kind = item.kind
+
+        def out(status: str, **kw) -> Outcome:
+            return Outcome(item, status, kind=kind, step=kind, **kw)
+
+        data = item.data
+        if not data or data.get("recipebot") != kind:
+            return out("invalid", error="The request details are missing from this issue. Try again on the website.")
+        try:
+            item.canonical = edits.target_url(data, item.url)
+        except edits.EditError as e:
+            return out("invalid", error=str(e))
+        current = state.get(item.canonical)
+        if current is None:
+            return out("invalid", error="This recipe is no longer in the library.")
+        today = self.today()
+
+        def apply(cur: dict) -> dict:
+            return edits.build_delete(cur, today) if kind == "delete" else edits.build_restore(cur)
+
+        after = Recipe.model_validate(apply(current)).to_json()
+        state[item.canonical] = after
+        self._index_record(after)
+        return out("ok", before=current, after=after, update=store.Update(item.canonical, apply))
 
     def process_edit(self, item: Item, state: dict[str, dict], cuisines: list[str], types_: list[str]) -> Outcome:
         """Validate a website edit against the current recipe. Never calls Gemini."""
@@ -440,6 +702,10 @@ class Processor:
         if item.canonical not in state:
             return Outcome(item, "invalid", kind="reread", step="fetch",
                            error="This recipe is no longer in the library.")
+        plat = urlnorm.platform(item.canonical)
+        if plat == "web":
+            return Outcome(item, "nothing", kind="reread", step="fetch",
+                           error="This recipe came from a web page, so it has no video to re-read.")
         self._set(item, ["processing"])
         if self._gemini is not None:
             self._gemini.start_item()
@@ -485,29 +751,41 @@ class Processor:
                              update=store.Update(item.canonical, apply))
 
         with tempfile.TemporaryDirectory(prefix="rb_media_") as tmp:
-            return self._attempts(item, _Work(tmp=Path(tmp)), run, kind="reread")
+            return self._attempts(item, _Work(tmp=Path(tmp), platform=plat, url=item.canonical), run, kind="reread")
 
     def _out(self, item: Item, work: _Work, status: str, **kw) -> Outcome:
         g = self._gemini
         retries = g.busy_retries if g else 0
         model = " + ".join(g.used) if g else ""
+        kw.setdefault("trace", dict(work.trace))
         return Outcome(item, status, step=work.step, retries=retries, model=model, media_mb=work.media_mb,
-                       fetcher=work.post.fetcher if work.post else "", **kw)
+                       fetcher=work.post.fetcher if work.post else ("direct" if work.platform == "web" else ""), **kw)
 
     def _attempts(self, item: Item, work: _Work, run: Callable[[_Work], Outcome], kind: str = "add") -> Outcome:
-        """Fetch the post (once) and call run(work), with one retry for ordinary errors."""
-        order = self.cfg["fetch"]["local_order" if self.local else "order"]
+        """Fetch the post (once) and call run(work), with one retry for ordinary errors.
+
+        Nothing is written until the whole run publishes, so a failed or interrupted attempt
+        never leaves a partial recipe behind, and a retry reuses whatever already worked.
+        """
+        if work.platform == "tiktok":
+            order = self.cfg["fetch"].get("tiktok_order") or ["ytdlp"]
+        else:
+            order = self.cfg["fetch"]["local_order" if self.local else "order"]
         last_err = ""
+        last_kind = "failed"
 
         def out(status: str, **kw) -> Outcome:
+            kw.setdefault("error_kind", ERROR_KIND.get(status, ""))
             return self._out(item, work, status, kind=kind, **kw)
 
         for attempt in range(2):  # one retry for ordinary errors; busy errors retry inside Gemini
             try:
-                if work.post is None:
+                if work.post is None and work.platform != "web":
                     work.step = "fetch"
-                    work.post = fetchers.fetch(item.canonical, self.cfg, order)
+                    work.post = fetchers.fetch(item.canonical, self.cfg, order, platform=work.platform)
                 return run(work)
+            except Duplicate as e:
+                return out("duplicate", duplicate_of=e.existing.get("url", ""), error=sanitize(e.why))
             except QuotaExceeded as e:
                 return out("quota", error=sanitize(e))
             except ModelUnavailable as e:
@@ -520,15 +798,27 @@ class Processor:
                 return out("not-recipe", error=sanitize(e))
             except NothingToReread as e:
                 return out("nothing", error=sanitize(e))
+            except Paid as e:
+                return out("failed", error=sanitize(e), error_kind="paid")
+            except Inaccessible as e:
+                last_err, last_kind = sanitize(e), "inaccessible"
             except (fetchers.FetchError, GeminiError, ValidationError, OSError, RuntimeError, ValueError) as e:
                 last_err = sanitize(f"{type(e).__name__}: {e}")
                 if isinstance(e, GeminiError) and "not set" in str(e):
                     raise
+                if work.step in ("download", "video", "images"):
+                    last_kind = "media-failed"
+                elif isinstance(e, (GeminiError, ValidationError)):
+                    last_kind = "malformed-response"
+                elif isinstance(e, fetchers.FetchError):
+                    last_kind = "inaccessible" if work.post is None else "failed"
+                else:
+                    last_kind = "failed"
             except Exception as e:  # noqa: BLE001 - last-resort guard per item
                 last_err = sanitize(f"{type(e).__name__}: {e}")
             if attempt == 0:
                 time.sleep(3)
-        return out("failed", error=last_err)
+        return out("failed", error=last_err, error_kind=last_kind)
 
     # ------------------------------------------------------------------ run
 
@@ -537,10 +827,13 @@ class Processor:
         # Busy waits never run past this point, so the job always has time to publish.
         self._deadline = start + int(self.cfg["run"].get("hard_deadline_s") or 780)
         existing = store.load()
-        known = store.urls(existing)
+        self.load_library(existing)
+        self._history = history.load()
+        known = set(self._index)
         state = {r["url"]: r for r in existing if r.get("url")}
-        cuisines = store.distinct(existing, "cuisine")
-        types_ = store.distinct(existing, "type")
+        active = [r for r in existing if not r.get("deleted")]
+        cuisines = store.distinct(active, "cuisine")
+        types_ = store.distinct(active, "type")
         budget = int(self.cfg["run"]["run_budget_s"])
         limit = int(self.cfg["run"]["max_items_per_run"])
 
@@ -550,20 +843,23 @@ class Processor:
             if idx >= limit or time.monotonic() - start > budget:
                 stopped = stopped or "budget"
                 break
-            if stopped and item.kind != "edit":
-                continue  # Gemini stopped this run; edits need no Gemini, the rest stays queued
+            if stopped and item.kind not in ("edit", "delete", "restore"):
+                continue  # Gemini stopped this run; these need no Gemini, the rest stays queued
             t0 = time.monotonic()
             out = self.process_one(item, known, cuisines, types_, state)
+            out.ms = int((time.monotonic() - t0) * 1000)
             outcomes.append(out)
             log(issue=item.number, kind=item.kind if item.kind != "add" else None,
                 url=item.canonical or item.url, status=out.status,
                 source=out.source, fetcher=out.fetcher, model=out.model or None, step=out.step or None,
-                busy_retries=out.retries or None, media_mb=out.media_mb,
-                ms=int((time.monotonic() - t0) * 1000), error=out.error or None)
+                busy_retries=out.retries or None, media_mb=out.media_mb, ms=out.ms, error=out.error or None,
+                error_kind=out.error_kind or None, duplicate_of=out.duplicate_of or None,
+                trace=out.trace or None)
             if out.recipe:
                 for value, pool in ((out.recipe.cuisine, cuisines), (out.recipe.type, types_)):
                     if value not in pool:
                         pool.append(value)
+                self._index_record(out.recipe.to_json())
             self._apply_immediate(out)
             if out.status in ("quota", "model-unavailable", "busy") and not stopped:
                 # Busy: Gemini is overloaded right now; the rest would most likely fail too.
@@ -571,15 +867,21 @@ class Processor:
 
         recipes = [o.recipe for o in outcomes if o.status == "ok" and o.recipe]
         upd = [o for o in outcomes if o.status == "ok" and o.update]
+        entries = [self._history_entry(o) for o in outcomes if o.kind in ("add", "reread", "restore") and o.item.kind
+                   in ("add", "reread")]
         published = False
         if self.dry_run:
             for o in upd:
                 log(issue=o.item.number, kind=o.kind, status="dry-run-changes",
                     changes=edits.changes(o.before or {}, o.after or {}))
+            for e in entries:
+                log(status="dry-run-history", entry=e)
             print(json.dumps([r.to_json() for r in recipes] + [o.after for o in upd], ensure_ascii=False, indent=2))
-        elif recipes or upd:
+        elif recipes or upd or entries:
             try:
-                res = store.publish(recipes, [o.update for o in upd], int(self.cfg["run"]["max_push_attempts"]))
+                res = store.publish(recipes, [o.update for o in upd], int(self.cfg["run"]["max_push_attempts"]),
+                                    history_entries=entries,
+                                    history_max=int((self.cfg.get("history") or {}).get("max_entries", 500)))
             except store.PublishError as e:
                 log(status="publish-error", error=sanitize(e))
                 for o in outcomes:
@@ -611,6 +913,7 @@ class Processor:
             "published": published,
             "stopped": stopped or None,
             "statuses": {s: sum(1 for o in outcomes if o.status == s) for s in {o.status for o in outcomes}},
+            "video_downloads": sum(1 for o in outcomes if o.trace.get("video")) or None,
         }
         usage = fetchers.apify_usage()
         if usage:
@@ -618,15 +921,64 @@ class Processor:
         log(status="run-summary", **summary)
         return summary
 
+    def _history_entry(self, o: Outcome) -> dict:
+        item = o.item
+        submitted = item.url or ""
+        try:
+            if urlnorm.platform(submitted) in ("instagram", "tiktok"):
+                submitted = submitted.split("?", 1)[0]
+            else:
+                submitted = urlnorm.canonical(submitted) if not urlnorm.is_short(submitted) else submitted.split("?", 1)[0]
+        except ValueError:
+            submitted = submitted.split("?", 1)[0][:300]
+        try:
+            plat = urlnorm.platform(item.canonical or item.url)
+        except ValueError:
+            plat = ""
+        rec = o.recipe.to_json() if o.recipe else (o.after or {})
+        t = o.trace
+        status = HISTORY_STATUS.get(o.status, "failed")
+        entry = {
+            "at": datetime.now(ZoneInfo("UTC")).isoformat(timespec="seconds"),
+            "issue": item.number or "",
+            "kind": item.kind,
+            "attempt": history.attempts(self._history, item.number) + 1 if item.number else 1,
+            "submitted": submitted[:300],
+            "url": item.canonical,
+            "platform": plat,
+            "status": status,
+            "outcome": o.status if o.kind != "restore" else "restored",
+            "method": o.source if o.status == "ok" else "",
+            "caption_link": t.get("caption_link"),
+            "comment_link": t.get("comment_link"),
+            "link_used": t.get("link_used", ""),
+            "video": t.get("video"),
+            "media_read": t.get("media_read", ""),
+            "ms": o.ms,
+            "error": "" if status == "completed" else sanitize(o.error, 240),
+            "error_kind": "" if status in ("completed", "duplicate") else (o.error_kind or ERROR_KIND.get(o.status, "failed")),
+            "duplicate_of": o.duplicate_of,
+            "possible_duplicate": o.possible_duplicate,
+            "saved": o.status == "ok",
+            "name": rec.get("name", "") if rec else "",
+            "model": o.model,
+        }
+        return history.clean(entry)
+
     # ------------------------------------------------------------------ issue outcomes
 
     def _apply_immediate(self, o: Outcome) -> None:
         item = o.item
         step = STEP_TEXT.get(o.step, o.step or "processing")
-        what = {"edit": "this edit", "reread": "this re-read"}.get(o.kind, "this recipe")
+        what = {"edit": "this edit", "reread": "this re-read", "delete": "this deletion",
+                "restore": "this restore"}.get(o.kind, "this recipe")
         if o.status == "duplicate":
+            dup = o.duplicate_of or item.canonical
+            site = self._site_url(dup)
+            why = f" ({o.error})" if o.error else ""
             self._set(item, ["duplicate"], close="not_planned",
-                      comment=f"Duplicate: {item.canonical} is already in the library.")
+                      comment=f"**Already in the library**{why}: {dup}" + (f"\n\nLibrary: {site}" if site else "")
+                      + "\n\nNothing was downloaded or read again.")
         elif o.status == "not-recipe":
             self._set(item, ["not-recipe"], close="not_planned",
                       comment=f"Not a recipe (no ingredients and no method found). {item.canonical}")
@@ -667,18 +1019,32 @@ class Processor:
                     f"`{o.error[:200]}`"))
         elif o.status == "failed":
             head = "Could not add this recipe" if o.kind == "add" else f"Could not finish {what}"
-            self._set(item, ["failed"], comment=(
-                f"**{head}.** It failed while {step}, also on the second try.\n\n"
-                f"`{o.error[:300]}`\n\n{RETRY_HOWTO}"))
+            reason = {
+                "invalid-url": "The link could not be used.",
+                "unsupported": "This kind of link is not supported. Share an Instagram post or reel, a TikTok "
+                               "video, or the page of a recipe on a website.",
+                "inaccessible": "The post or page could not be opened (it may be private, deleted, or blocking "
+                                "automated requests).",
+                "paid": "The recipe is paid content (paywall or sold as a product), which is never used.",
+                "media-failed": "There was no recipe in the caption, the comments or any link, and the video or "
+                                "images could not be read.",
+                "malformed-response": "Gemini's answer could not be read.",
+            }.get(o.error_kind, f"It failed while {step}, also on the second try.")
+            final = o.error_kind in ("invalid-url", "unsupported", "paid")
+            self._set(item, ["failed"], close="not_planned" if final else None, comment=(
+                f"**{head}.** {reason}\n\n`{o.error[:300]}`" + ("" if final else f"\n\n{RETRY_HOWTO}")))
 
     def _site_url(self, url: str) -> str:
         repo = self._repo()
         if "/" not in repo:
             return ""
         owner, name = repo.split("/", 1)
-        return f"https://{owner.lower()}.github.io/{name}/#/r/{urls.shortcode(url)}"
+        return f"https://{owner.lower()}.github.io/{name}/#/r/{urlnorm.recipe_id(url)}"
 
     def _apply_success(self, o: Outcome) -> None:
+        if o.kind in ("delete", "restore"):
+            self._apply_delete_success(o)
+            return
         if o.kind in ("edit", "reread"):
             self._apply_update_success(o)
             return
@@ -691,6 +1057,13 @@ class Processor:
             "",
             f"Original: {r.url}" + (f" by @{r.author}" if r.author else ""),
         ]
+        t = o.trace
+        how = []
+        if t.get("caption_link") or t.get("comment_link"):
+            how.append("links found in the " + " and ".join(
+                x for x, v in (("caption", t.get("caption_link")), ("comments", t.get("comment_link"))) if v))
+        how.append("video downloaded" if t.get("video") else "no video download needed")
+        lines.append(f"Extraction: {'; '.join(how)}.")
         if r.source:
             lines.append(f"Recipe from: {r.source}")
         site = self._site_url(r.url)
@@ -700,11 +1073,40 @@ class Processor:
             lines += ["", f"**Needs review:** {o.review_reason or 'see TBD items'}"]
         lines += ["", "**Ingredients**"] + [f"- {i}" for i in r.ingredients]
         lines += ["", "**Steps**"] + [f"{n}. {s}" for n, s in enumerate(r.steps, 1)]
+        labels = ["done"] + (["needs-review"] if r.needs_review else [])
+        if o.possible_duplicate:
+            labels.append("possible-duplicate")
+            lines[1:1] = ["", f"**Possible duplicate** of {o.duplicate_of} ({self._site_url(o.duplicate_of)}): "
+                          "the name and ingredients are very similar. It was saved anyway; delete one of them "
+                          "on the website if they are the same recipe.", ""]
         body = "\n".join(lines)
-        if r.needs_review:
-            self._set(o.item, ["done", "needs-review"], comment=body)
+        if r.needs_review or o.possible_duplicate:
+            self._set(o.item, labels, comment=body)
         else:
             self._set(o.item, ["done"], close="completed", comment=body)
+
+    def _apply_delete_success(self, o: Outcome) -> None:
+        r = o.after or {}
+        before = o.before or {}
+        site = self._site_url(r.get("url", ""))
+        if o.kind == "restore":
+            changed = bool(before.get("deleted"))
+            lines = [f"### Restored: {r.get('name', '')}",
+                     "It is back in the library." if changed else "It was not deleted, so nothing changed."]
+        else:
+            changed = not before.get("deleted")
+            lines = [f"### Deleted: {r.get('name', '')}",
+                     ("It is hidden from the library, search, Saved and the shopping list. Nothing was erased: "
+                      "restore it on the website under Settings > Deleted recipes.") if changed
+                     else "It was already deleted, so nothing changed."]
+        for w in o.warnings:
+            lines += ["", w]
+        if site:
+            lines += ["", f"Library: {site}"]
+        repo = self._repo()
+        if o.commit and "/" in repo:
+            lines += ["", f"Commit: https://github.com/{repo}/commit/{o.commit}"]
+        self._set(o.item, ["done"], close="completed", comment="\n".join(lines))
 
     def _apply_update_success(self, o: Outcome) -> None:
         r = o.after or {}

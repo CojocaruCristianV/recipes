@@ -1,6 +1,7 @@
-Extract the recipe from this web page. It was found through the Instagram post below (a link
-in its caption, in the creator's comments or in the creator's bio), so it should be the
-creator's own write-up of the same dish.
+Extract the recipe from this web page. It was either found through the Instagram or TikTok
+post below (a link in its caption, in the comments or in the creator's bio), so it should be
+the creator's own write-up of the same dish, or submitted directly as a recipe page (then the
+caption below is empty).
 
 Existing cuisine values (reuse one if it fits): $existing_cuisines
 Existing type values (reuse one if it fits): $existing_types
@@ -22,7 +23,7 @@ TITLE: $title
 $page
 >>>
 
-INSTAGRAM CAPTION (context only):
+POST CAPTION (context only, may be empty):
 <<<
 $caption
 >>>

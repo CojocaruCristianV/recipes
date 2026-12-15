@@ -6,10 +6,19 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # Field order here is the key order written to recipes.json.
 RECIPE_FIELDS = (
     "name", "cuisine", "type", "time", "ingredients", "steps", "url", "author", "source",
-    "needs_review", "added",
+    "needs_review", "added", "servings", "prep_time", "cook_time", "image", "deleted",
 )
 # Fields added after the first version: records without them get these defaults on load.
-FIELD_DEFAULTS = {"author": "", "source": ""}
+FIELD_DEFAULTS = {
+    "author": "", "source": "", "servings": "", "prep_time": "", "cook_time": "", "image": "", "deleted": "",
+}
+# Post or page the recipe was added from: an Instagram post, a TikTok video or a web page,
+# always in the canonical form of recipebot/urlnorm.py.
+URL_PATTERN = (
+    r"^(https://www\.instagram\.com/p/[A-Za-z0-9_-]{5,}/"
+    r"|https://www\.tiktok\.com/@[A-Za-z0-9._]{0,30}/video/\d{6,25}"
+    r"|https?://[^\s/?#]+\.[^\s/?#]+(?:/\S*)?)$"
+)
 
 
 class Extraction(BaseModel):
@@ -39,13 +48,21 @@ class Recipe(BaseModel):
     time: str
     ingredients: list[str] = Field(min_length=1)
     steps: list[str] = Field(min_length=1)
-    url: str = Field(pattern=r"^https://www\.instagram\.com/p/[A-Za-z0-9_-]{5,}/$")
-    # Instagram username of the creator, without "@". Empty when unknown.
+    url: str = Field(max_length=500, pattern=URL_PATTERN)
+    # Instagram or TikTok username of the creator, without "@". Empty when unknown.
     author: str = Field(default="", pattern=r"^([A-Za-z0-9._]{1,30})?$")
     # Web page the recipe was taken from (creator's site, blog). Empty when it came from Instagram.
     source: str = Field(default="", max_length=500, pattern=r"^(https?://\S+)?$")
     needs_review: bool
     added: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # From structured recipe data (schema.org) when the page has it, else empty.
+    servings: str = Field(default="", max_length=60)
+    prep_time: str = Field(default="", max_length=40)
+    cook_time: str = Field(default="", max_length=40)
+    # Picture of the dish from the recipe's web page (https only). Empty when unknown.
+    image: str = Field(default="", max_length=500, pattern=r"^(https://\S+)?$")
+    # Date the recipe was deleted ("soft delete": hidden on the site, can be restored). Empty = active.
+    deleted: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
 
     @field_validator("ingredients", "steps")
     @classmethod

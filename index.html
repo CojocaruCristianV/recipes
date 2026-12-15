@@ -406,10 +406,44 @@
   }
   .ing.on .txt { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
   /* Choosing items for the list: round boxes, so they are not mistaken for the "I have this" ticks. */
-  .ing.picking .box { border-radius: 50%; }
-  .ing.picking.on { background: var(--accent-soft); }
-  .ing.picking.on .txt { color: var(--text); text-decoration: none; }
-  .ing.picking.had:not(.on) .txt { color: var(--muted); }
+  .ing.pickable.on { background: var(--accent-soft); }
+  .ing.pickable.on .txt { color: var(--text); text-decoration: none; }
+  .onlist { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 10px; background: var(--chip);
+    color: var(--muted); font-size: 12px; font-weight: 600; vertical-align: 1px; white-space: nowrap; }
+  .trip { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--accent-soft); font-size: 15px; }
+  .trip.stale { background: var(--warn-soft); color: var(--warn); }
+  .trip .btn { height: 36px; padding: 0 14px; font-size: 14px; margin-top: 8px; }
+  .btn.danger { background: transparent; color: #b3261e; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .btn.danger.solid { background: #b3261e; color: #fff; box-shadow: none; }
+  @media (prefers-color-scheme: dark) { .btn.danger { color: #ff8a80; } .btn.danger.solid { background: #c62828; color: #fff; } }
+  .more-item.danger, .more-item.danger b { color: #b3261e; }
+  @media (prefers-color-scheme: dark) { .more-item.danger, .more-item.danger b { color: #ff8a80; } }
+  .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cover.mini { width: 56px; height: 56px; flex: none; border-radius: var(--radius-s); }
+  .cover.mini .cover-ic { width: 26px; height: 26px; }
+  .cover.mini .badge-time, .cover.mini .cover-cuisine { display: none; }
+  .del-what { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+  .del-what b { display: block; font: 700 18px/1.25 var(--serif); }
+  .del-what span, .del-list span { display: block; color: var(--muted); font-size: 14px; }
+  .del-list { list-style: none; margin: 0; padding: 0; }
+  .del-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .del-list .btn { height: 38px; padding: 0 14px; font-size: 14px; flex: none; }
+  .r-times { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+  .hist { list-style: none; margin: 0; padding: 0; }
+  .hist li { padding: 12px 0; border-top: 1px solid var(--line); }
+  .hist .h-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .hist .h-name { font-weight: 600; overflow-wrap: anywhere; }
+  .hist .h-meta { color: var(--muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+  .hist .h-err { margin-top: 6px; font-size: 14px; color: var(--warn); }
+  .hist .btn { height: 34px; padding: 0 12px; font-size: 14px; margin-top: 8px; }
+  .st { flex: none; padding: 1px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--chip); color: var(--muted); }
+  .st.completed { background: #dcefdc; color: #24632a; }
+  .st.failed { background: #f8dcd8; color: #9a2a1e; }
+  .st.waiting-for-retry, .st.waiting { background: var(--warn-soft); color: var(--warn); }
+  @media (prefers-color-scheme: dark) { .st.completed { background: #1f3a22; color: #a5d6a7; } .st.failed { background: #45201b; color: #ffab91; } }
+  .hist-filter { display: flex; gap: 8px; margin: 0 0 12px; }
+  .toast.has-act { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
+  .toast .toast-act { color: var(--chip-on-text); font-weight: 700; text-decoration: underline; padding: 4px 0; }
   .pick-note { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
   .step .num {
     flex: 0 0 28px; height: 28px; margin-top: -2px; border-radius: 14px; background: var(--chip);
@@ -578,7 +612,30 @@
   const str = (v) => (typeof v === "string" ? v.trim() : "");
   const arr = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
   const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
-  const igCode = (url) => (String(url || "").match(/\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/) || [])[1] || "";
+  const igCode = (url) => (String(url || "").match(/instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i) || [])[1] || "";
+  const ttId = (url) => (String(url || "").match(/tiktok\.com\/(?:@[A-Za-z0-9._]{0,30}\/(?:video|photo)|v|embed(?:\/v2)?)\/(\d{6,25})/i) || [])[1] || "";
+  // Platform of a recipe link: "instagram", "tiktok" or "web".
+  function platformOf(url) {
+    const m = String(url || "").match(/^https?:\/\/([^/?#]+)/i);
+    const h = m ? m[1].toLowerCase().replace(/:\d+$/, "").replace(/^www\./, "") : "";
+    if (h === "instagram.com" || h.endsWith(".instagram.com")) return "instagram";
+    if (h === "tiktok.com" || h.endsWith(".tiktok.com")) return "tiktok";
+    return "web";
+  }
+  // Site id of a recipe (#/r/<id>, saved data keys). Same as recipe_id() in recipebot/urlnorm.py:
+  // the Instagram code, "tt" + the TikTok video id, or "w" + an FNV-1a hash of the page's key.
+  function recipeId(url) {
+    const p = platformOf(url);
+    if (p === "instagram" && igCode(url)) return igCode(url);
+    if (p === "tiktok" && ttId(url)) return "tt" + ttId(url);
+    const m = String(url || "").match(/^https?:\/\/([^/?#]+)([^?#]*)(?:\?([^#]*))?/i);
+    if (!m) return "";
+    const key = "web:" + m[1].toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "").replace(/^www\./, "") +
+      m[2].replace(/\/+$/, "") + (m[3] ? "?" + m[3] : "");
+    let h = 0x811c9dc5;
+    for (const b of new TextEncoder().encode(key)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+    return "w" + h.toString(36);
+  }
   const safeDecode = (s) => { try { return decodeURIComponent(s); } catch (_) { return s; } };
 
   /* ================= icons (inline SVG, drawn in code) ================= */
@@ -642,6 +699,8 @@
     trash: '<path d="M4.5 7h15M10 11v6M14 11v6"/><path d="M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5l1-12"/><path d="M9.5 7V4.5h5V7"/>',
     reread: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
     more: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
+    tiktok: '<path d="M14 3.5v11.2a3.8 3.8 0 1 1-3.8-3.8"/><path d="M14 3.5c.4 2.6 2.3 4.4 5 4.6"/>',
+    history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.5h3.5"/><path d="M12 8v4.2l2.8 1.8"/>',
     awake: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   });
   const icon = (name, cls, sw) => '<svg class="ic' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -887,8 +946,68 @@
     sync() { if (this.wanted()) this.acquire(false); else this.release(); },
   };
 
+  /* ---- shopping list: items and trips (start) ---- */
+  // Pure list logic (no storage, no DOM), so scripts/check-list.mjs can test it. Only uses fold().
+  // groups: [{ id: <recipe id>, name, items: [{ t: text, c: ticked }] }]
+  // trip:   { start: ms, last: ms } while a shopping trip is going on, else null.
+  // A trip starts with the first tick and keeps every tick until it is finished. A trip with no
+  // tick for TRIP_IDLE_MS is over: the next tick starts a new trip and unticks the old ticks first.
+  const LIST = (() => {
+    const TRIP_IDLE_MS = 6 * 3600000;
+    const key = (t) => fold(t).replace(/\s+/g, " ").trim();
+    // Adds texts under the recipe's group. Lines already on the list are not added twice; a line
+    // that was ticked off is unticked instead (you need it again). Returns the counts.
+    function add(groups, id, name, texts) {
+      let g = groups.find((x) => x.id === id);
+      if (!g) { g = { id, name, items: [] }; groups.unshift(g); }
+      if (name) g.name = name;
+      const res = { added: 0, unticked: 0, already: 0 };
+      texts.forEach((t) => {
+        t = String(t || "").trim();
+        if (!t) return;
+        const ex = g.items.find((it) => key(it.t) === key(t));
+        if (!ex) { g.items.push({ t, c: false }); res.added++; }
+        else if (ex.c) { ex.c = false; res.unticked++; }
+        else res.already++;
+      });
+      return res;
+    }
+    // "open" when the line is on the list still to buy, "done" when it is ticked off, else "".
+    function status(groups, id, text) {
+      const g = groups.find((x) => x.id === id);
+      const it = g && g.items.find((x) => key(x.t) === key(text));
+      return it ? (it.c ? "done" : "open") : "";
+    }
+    const ticked = (groups) => groups.reduce((n, g) => n + g.items.filter((it) => it.c).length, 0);
+    const total = (groups) => groups.reduce((n, g) => n + g.items.length, 0);
+    const active = (trip, now) => !!(trip && typeof trip.last === "number" && now - trip.last < TRIP_IDLE_MS);
+    // Unticks every item; returns how many were ticked.
+    function untickAll(groups) {
+      let n = 0;
+      groups.forEach((g) => g.items.forEach((it) => { if (it.c) { it.c = false; n++; } }));
+      return n;
+    }
+    // Removes ticked items (and groups left empty); returns how many were removed.
+    function removeTicked(groups) {
+      let n = 0;
+      groups.forEach((g) => { const before = g.items.length; g.items = g.items.filter((it) => !it.c); n += before - g.items.length; });
+      for (let i = groups.length - 1; i >= 0; i--) if (!groups[i].items.length) groups.splice(i, 1);
+      return n;
+    }
+    // Call before applying a tick. Returns { trip, reset }: the trip to keep, and how many old
+    // ticks were cleared because the previous trip was over.
+    function beginTick(groups, trip, now) {
+      if (active(trip, now)) return { trip: { start: trip.start, last: now }, reset: 0 };
+      const reset = untickAll(groups);
+      return { trip: { start: now, last: now }, reset };
+    }
+    return { TRIP_IDLE_MS, add, status, ticked, total, active, untickAll, removeTicked, beginTick };
+  })();
+  /* ---- shopping list: items and trips (end) ---- */
+
   // Shopping list, grouped by recipe: [{ id: <code>, name, items: [{ t: text, c: checked }] }].
   // The recipe name is stored too, so a group still has a title if the recipe is later removed.
+  // Stored on this device only (localStorage), like the rest of your saved data.
   const shop = {
     groups: (() => {
       const g = store.get("list", []);
@@ -900,35 +1019,44 @@
         }))
         .filter((x) => x.items.length);
     })(),
+    trip: (() => { const t = store.get("trip", null); return t && typeof t.start === "number" && typeof t.last === "number" ? t : null; })(),
     save() {
       this.groups = this.groups.filter((g) => g.items.length);
+      if (!LIST.ticked(this.groups)) this.trip = null; // nothing ticked: no trip to keep
       store.set("list", this.groups);
+      store.set("trip", this.trip);
     },
     open() { let n = 0; this.groups.forEach((g) => g.items.forEach((it) => { if (!it.c) n++; })); return n; },
     anyChecked() { return this.groups.some((g) => g.items.some((it) => it.c)); },
-    // Adds items under the recipe's group. An item already on the list is not added again; if it
-    // was ticked off it is unticked instead. Returns how many items were added or unticked.
-    add(r, texts) {
-      let g = this.groups.find((x) => x.id === r._id);
-      if (!g) { g = { id: r._id, name: r.name, items: [] }; this.groups.unshift(g); }
-      g.name = r.name;
-      let n = 0;
-      texts.forEach((t) => {
-        const f = fold(t);
-        const ex = g.items.find((it) => fold(it.t) === f);
-        if (!ex) { g.items.push({ t, c: false }); n++; } else if (ex.c) { ex.c = false; n++; }
-      });
+    add(r, texts) { const res = LIST.add(this.groups, r._id, r.name, texts); this.save(); return res; },
+    status(r, text) { return LIST.status(this.groups, r._id, text); },
+    // Runs fn(items) as one tick inside the current trip (a new trip if the last one is over).
+    tick(fn) {
+      const snap = this.snapshot();
+      const b = LIST.beginTick(this.groups, this.trip, Date.now());
+      this.trip = b.trip;
+      fn();
       this.save();
-      return n;
+      return { reset: b.reset, snap };
     },
+    snapshot() { return JSON.stringify({ g: this.groups, t: this.trip }); },
+    restore(snap) { const o = JSON.parse(snap); this.groups = o.g; this.trip = o.t; this.save(); },
   };
-  // Ingredients of r not ticked on its recipe page (ticks for removed lines are ignored).
-  const untickedCount = (r, t) => r.ingredients.length - t.i.filter((i) => i < r.ingredients.length).length;
+  // Selected ingredients on recipe pages, waiting to be added to the list: { <recipe id>: [indexes] }.
+  // Memory only: selecting is one step of adding, so nothing stays selected after a reload.
+  const sel = {
+    map: {},
+    get(id) { return this.map[id] || []; },
+    toggle(id, i) {
+      const l = this.get(id).slice(), k = l.indexOf(i);
+      if (k >= 0) l.splice(k, 1); else l.push(i);
+      if (l.length) this.map[id] = l; else delete this.map[id];
+      return k < 0;
+    },
+    clear(id) { delete this.map[id]; },
+  };
   // Shopping list view: "recipe" (grouped by recipe) or "combined" (one flat list, same ingredients added up).
   let listView = store.get("listView", "recipe") === "combined" ? "combined" : "recipe";
-  // Choosing ingredients to add on a recipe page: { id: <code>, sel: [indexes] }. Kept in memory only,
-  // separate from the ticks; leaving the recipe ends it.
-  let pick = null;
 
   /* ---- shopping list: combined view (start) ---- */
   // Reads ingredient lines ("1 1/4 cups light cream", "Salt, to taste", "juice of 1 lemon") into a base
@@ -1233,8 +1361,10 @@
   }
 
   /* ================= data ================= */
-  let recipes = [];          // newest first
-  let byId = new Map();      // Instagram code -> recipe
+  let recipes = [];          // newest first, active only (deleted recipes are left out everywhere)
+  let byId = new Map();      // recipe id -> active recipe
+  let allRecipes = [];       // every recipe in recipes.json, deleted ones included
+  let deletedById = new Map(); // recipe id -> deleted recipe (Settings > Deleted recipes)
   let rawText = null;        // last recipes.json text, to skip re-renders when nothing changed
   let loadError = "";
 
@@ -1243,7 +1373,7 @@
     const out = [];
     (Array.isArray(data) ? data : []).forEach((r, i) => {
       if (!r || !str(r.name) || !str(r.url)) return;
-      const id = igCode(r.url) || "x" + i;
+      const id = recipeId(r.url) || "x" + i;
       if (seen.has(id)) return;
       seen.add(id);
       out.push({
@@ -1252,7 +1382,10 @@
         author: /^[A-Za-z0-9._]{1,30}$/.test(str(r.author)) ? str(r.author) : "",
         source: /^https?:\/\/\S+$/i.test(str(r.source)) ? str(r.source) : "",
         needs_review: r.needs_review === true, added: str(r.added),
-        _i: i, _id: id, _min: parseMinutes(r.time),
+        servings: str(r.servings), prep_time: str(r.prep_time), cook_time: str(r.cook_time),
+        image: /^https:\/\/\S+$/i.test(str(r.image)) ? str(r.image) : "",
+        deleted: /^\d{4}-\d{2}-\d{2}$/.test(str(r.deleted)) ? str(r.deleted) : "",
+        _i: i, _id: id, _min: parseMinutes(r.time), _plat: platformOf(r.url),
       });
     });
     // Newest first by "added"; the file itself is newest first, so file order breaks ties.
@@ -1382,6 +1515,18 @@
   }
 
   // Returns true when the data changed (or the first load failed) and the view must re-render.
+  // Splits the library into active and deleted recipes. A delete or restore sent from this device
+  // shows straight away, before the bot has applied it (localDel, cleared once recipes.json agrees).
+  function applyDeletes() {
+    const isDeleted = (r) => {
+      const p = localDel.get(r._id);
+      return p ? p.kind === "delete" : !!r.deleted;
+    };
+    recipes = allRecipes.filter((r) => !isDeleted(r));
+    byId = new Map(recipes.map((r) => [r._id, r]));
+    deletedById = new Map(allRecipes.filter(isDeleted).map((r) => [r._id, r]));
+  }
+
   async function load() {
     try {
       const res = await fetch("recipes.json?t=" + Date.now(), { cache: "no-store" });
@@ -1391,8 +1536,8 @@
       const data = JSON.parse(text);
       rawText = text;
       loadError = "";
-      recipes = prepare(data);
-      byId = new Map(recipes.map((r) => [r._id, r]));
+      allRecipes = prepare(data);
+      applyDeletes();
       checkPending();
       return true;
     } catch (e) {
@@ -1404,12 +1549,21 @@
 
   /* ================= toast ================= */
   let toastTimer = 0;
-  function toast(msg) {
+  // act: optional { label, fn } shown as a button in the toast (e.g. Undo, View list).
+  let toastAct = null;
+  function toast(msg, act) {
     const t = $("#toast");
+    toastAct = act || null;
     t.textContent = msg;
+    t.classList.toggle("has-act", !!act);
+    if (act) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "toast-act"; b.dataset.act = "toastAct"; b.textContent = act.label;
+      t.appendChild(b);
+    }
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+    toastTimer = setTimeout(() => { t.classList.remove("show", "has-act"); toastAct = null; }, act ? 5000 : 2200);
   }
 
   /* ================= sheet (bottom sheet on phones, dialog on wide screens) ================= */
@@ -1489,8 +1643,12 @@
 
   function cover(r, cls) {
     const [c1, c2, ic] = coverStyle(r);
+    // Recipes from a web page may have a photo of the dish (shown on the recipe page only; if it
+    // fails to load, the generated cover stays).
+    const img = cls === "hero" && r.image ? '<img class="cover-img" src="' + esc(r.image) + '" alt="" loading="lazy" ' +
+      'referrerpolicy="no-referrer" onerror="this.remove()">' : "";
     return '<div class="cover' + (cls ? " " + cls : "") + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
-      icon(ic, "cover-ic", 1.6) +
+      icon(ic, "cover-ic", 1.6) + img +
       (r._min != null ? '<span class="badge-time" title="Estimated time">' + icon("clock") + esc(timeEst(r)) + "</span>" : "") +
       (r.cuisine ? '<span class="cover-cuisine">' + esc(r.cuisine) + "</span>" : "") + "</div>";
   }
@@ -1703,6 +1861,27 @@
   }
 
   /* ----- shopping list ----- */
+  // Shopping trip status above the list. Ticks are kept during a trip; once a trip is over
+  // (no tick for a few hours), the next tick starts a new trip and clears the old ticks.
+  function tripNote() {
+    const done = LIST.ticked(shop.groups), all = LIST.total(shop.groups);
+    if (!done) return "";
+    const when = (ms) => {
+      const d = new Date(ms), today = new Date().toDateString() === d.toDateString();
+      return (today ? "today " : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + ", ") +
+        d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    };
+    if (LIST.active(shop.trip, Date.now())) {
+      return '<div class="trip" role="status"><b>Shopping trip in progress</b> · ' + done + " of " + all + " ticked" +
+        (shop.trip ? " · started " + esc(when(shop.trip.start)) : "") +
+        '<br><small>Your ticks are kept until you reset them or the trip ends (' + Math.round(LIST.TRIP_IDLE_MS / 3600000) +
+        " hours without a tick).</small></div>";
+    }
+    return '<div class="trip stale" role="status"><b>' + plural(done, "item") + " still ticked from your last trip</b>" +
+      (shop.trip ? " (" + esc(when(shop.trip.last)) + ")" : "") +
+      ". They are unticked when you start ticking again.<br>" +
+      '<button class="btn ghost" type="button" data-act="newTrip">Start a new trip now</button></div>';
+  }
   function viewList() {
     if (!shop.groups.length) {
       return head("Shopping list") + '<div class="state"><b>Your list is empty</b>Open a recipe and tap Add all to list.</div>';
@@ -1711,10 +1890,12 @@
     const sw = '<div class="lview" role="tablist" aria-label="List view">' +
       '<button type="button" role="tab" data-act="listView" data-v="recipe" aria-selected="' + (listView === "recipe") + '">By recipe</button>' +
       '<button type="button" role="tab" data-act="listView" data-v="combined" aria-selected="' + (listView === "combined") + '">Combined</button></div>';
+    const any = shop.anyChecked();
     const actions = '<div class="list-actions">' +
         '<button class="btn ghost" type="button" data-act="shareList">' + icon("share") + "Copy / Share</button>" +
-        '<button class="btn ghost" type="button" data-act="clearChecked"' + (shop.anyChecked() ? "" : " disabled") + ">Clear checked</button>" +
-      "</div>";
+        '<button class="btn ghost" type="button" data-act="untickAll"' + (any ? "" : " disabled") + ">Untick all</button>" +
+        '<button class="btn ghost" type="button" data-act="removeTicked"' + (any ? "" : " disabled") + ">Remove bought</button>" +
+      "</div>" + tripNote();
     if (listView === "combined") {
       // One flat list: the same ingredient from several recipes is one entry with the amounts added up.
       // Ticking an entry ticks every list line behind it.
@@ -1733,7 +1914,8 @@
     }
     const groups = shop.groups.map((g, gi) => {
       const name = esc(g.name || "Recipe");
-      const title = byId.has(g.id) ? '<a class="gname" href="#/r/' + encodeURIComponent(g.id) + '">' + name + "</a>" : '<span class="gname">' + name + "</span>";
+      const title = byId.has(g.id) ? '<a class="gname" href="#/r/' + encodeURIComponent(g.id) + '">' + name + "</a>"
+        : '<span class="gname">' + name + (deletedById.has(g.id) ? ' <span class="onlist">Recipe deleted</span>' : "") + "</span>";
       return '<section class="lgroup"><div class="lgroup-head">' + title +
         '<button class="icon-btn" type="button" data-act="rmGroup" data-g="' + gi + '" aria-label="Remove ' + name + ' from the list">' + icon("x") + "</button></div>" +
         '<ul class="ings">' + g.items.map((it, ii) =>
@@ -1750,6 +1932,10 @@
     return '<section class="fgroup"><h3>Backup</h3><div class="set-btns">' +
       '<button class="btn ghost" type="button" data-act="exportData">Export</button>' +
       '<label class="btn ghost">Import<input class="sr" type="file" id="importFile" accept="application/json,.json"></label>' +
+      "</div></section>" +
+      '<section class="fgroup"><h3>Recipes</h3><div class="set-btns">' +
+        '<button class="btn ghost" type="button" data-act="openDeleted">Deleted recipes' + (deletedById.size ? " (" + deletedById.size + ")" : "") + "</button>" +
+        '<button class="btn ghost" type="button" data-act="openHistory">Extraction history</button>' +
       "</div></section>" +
       '<section class="fgroup"><h3>Editing</h3><p class="set-note">' +
         (has ? "A GitHub token is saved on this device, so edits and re-reads can be sent. It is never part of a backup."
@@ -1816,9 +2002,10 @@
   function credit(r) {
     const parts = [];
     if (r.author) {
-      parts.push('by <a href="https://www.instagram.com/' + esc(r.author) + '/" target="_blank" rel="noopener">@' + esc(r.author) + "</a>");
+      const prof = r._plat === "tiktok" ? "https://www.tiktok.com/@" + esc(r.author) : "https://www.instagram.com/" + esc(r.author) + "/";
+      parts.push('by <a href="' + prof + '" target="_blank" rel="noopener">@' + esc(r.author) + "</a>");
     }
-    if (r.source) {
+    if (r.source && r.source !== r.url) {
       let host = "";
       try { host = new URL(r.source).hostname.replace(/^www\./i, ""); } catch (_) {}
       if (host) parts.push('Recipe from <a href="' + esc(r.source) + '" target="_blank" rel="noopener">' + esc(host) + "</a>");
@@ -1826,10 +2013,40 @@
     return parts.length ? '<div class="credit">' + parts.join(" \u00b7 ") + "</div>" : "";
   }
 
+  // One ingredient row on a recipe page: a checkbox that selects the line for the shopping list,
+  // plus a small note when the line is already on the list.
+  function ingRow(r, s, i, on) {
+    const st = shop.status(r, s);
+    return '<button class="ing pickable' + (on ? " on" : "") + '" type="button" role="checkbox" aria-checked="' + on +
+      '" data-act="selIng" data-i="' + i + '"><span class="box" aria-hidden="true"></span><span class="txt">' + fmtItem(s) +
+      (st === "open" ? ' <span class="onlist">On list</span>' : "") + "</span></button>";
+  }
+  // The add button under the ingredients: "Add N selected" while something is selected, else "Add all".
+  function addRowInner(r) {
+    const n = sel.get(r._id).length;
+    return n
+      ? '<button class="btn" type="button" data-act="addList" data-m="sel">' + icon("plus") + "Add " + plural(n, "item") + " to shopping list</button>"
+      : '<button class="btn ghost" type="button" data-act="addList" data-m="all">' + icon("plus") + "Add all to shopping list</button>";
+  }
+
+  // Label and icon of the button that opens the original post or page.
+  function sourceLink(r) {
+    if (!/^https?:\/\//i.test(r.url)) return null;
+    return r._plat === "instagram" ? ["Instagram", "insta"] : r._plat === "tiktok" ? ["TikTok", "tiktok"] : ["Website", "globe"];
+  }
+
   function viewRecipe(id) {
     const r = byId.get(id);
     const backBtn = '<button class="back" type="button" data-act="back">' + icon("back") + "Back</button>";
     if (!r) {
+      const d = deletedById.get(id);
+      if (d) {
+        const p = localDel.get(id);
+        return '<div class="backbar">' + backBtn + "</div>" +
+          '<div class="state"><b>' + esc(d.name) + " was deleted</b>" +
+          (p ? "The deletion is being applied (#" + esc(p.n) + ")." : "Deleted " + esc(d.deleted) + ". It is hidden from your recipes.") +
+          '<div class="state-act"><button class="btn" type="button" data-act="restore" data-id="' + esc(id) + '">Restore recipe</button></div></div>';
+      }
       return '<div class="backbar">' + backBtn + "</div>" +
         '<div class="state"><b>Recipe not found</b>It may have been removed or its link changed.' +
         '<br><a class="btn" href="#/">Go to Home</a></div>';
@@ -1843,41 +2060,27 @@
       '<button class="icon-btn more" type="button" data-act="moreOpen" aria-haspopup="dialog" aria-label="More actions">' + icon("more") + "</button>" +
       "</div></div>";
     const t = ticks.get(id);
-    const picking = !!(pick && pick.id === id);
     const tab = rtabs[id] || "ing";
     const nI = r.ingredients.length, nS = r.steps.length;
     const facts = [
       r._min != null ? [timeEst(r), "Time, about"] : null,
+      r.servings ? [r.servings, "Servings"] : null,
       [String(nI), nI === 1 ? "Ingredient" : "Ingredients"],
       [String(nS), nS === 1 ? "Step" : "Steps"],
     ].filter(Boolean);
-    // While choosing items for the list the rows select instead of tick; ticked ("have it") rows are greyed.
-    const ings = r.ingredients.map((s, i) => {
-      if (picking) {
-        const sel = pick.sel.includes(i);
-        return '<li><button class="ing picking' + (sel ? " on" : "") + (t.i.includes(i) ? " had" : "") + '" type="button" role="checkbox" aria-checked="' + sel +
-          '" data-act="pickIng" data-i="' + i + '"><span class="box" aria-hidden="true"></span><span class="txt">' + fmtItem(s) + "</span></button></li>";
-      }
-      const on = t.i.includes(i);
-      return '<li><button class="ing' + (on ? " on" : "") + '" type="button" role="checkbox" aria-checked="' + on +
-        '" data-act="tickIng" data-i="' + i + '"><span class="box" aria-hidden="true"></span><span class="txt">' + fmtItem(s) + "</span></button></li>";
-    }).join("");
-    const addRow = picking
-      ? '<div class="add-row"><button class="btn" id="pickAdd" type="button" data-act="addList" data-m="picked"' + (pick.sel.length ? "" : " disabled") + ">" +
-          icon("plus") + 'Add selected (<span id="pickN">' + pick.sel.length + "</span>)</button>" +
-        '<button class="btn ghost" type="button" data-act="pickCancel">Cancel</button></div>'
-      : '<div class="add-row"><button class="btn ghost" type="button" data-act="addList" data-m="all">' + icon("plus") + "Add all to list</button>" +
-        '<button class="btn ghost" id="addUnticked" type="button" data-act="addList" data-m="unticked"' +
-          (untickedCount(r, t) > 0 && untickedCount(r, t) < nI ? "" : " hidden") + ">" + icon("plus") +
-          'Add unticked (<span id="untickedN">' + untickedCount(r, t) + "</span>)</button>" +
-        (nI > 1 ? '<button class="btn ghost" type="button" data-act="pickStart">' + icon("list") + "Choose items</button>" : "") + "</div>";
+    const times = [r.prep_time && "Prep " + r.prep_time, r.cook_time && "Cook " + r.cook_time].filter(Boolean).join(" \u00b7 ");
+    // Tapping an ingredient selects it; the button under the list adds the selection (or, with
+    // nothing selected, every ingredient) to the shopping list in one go.
+    const chosen = sel.get(id);
+    const ings = r.ingredients.map((s, i) => '<li>' + ingRow(r, s, i, chosen.includes(i)) + "</li>").join("");
+    const addRow = '<div class="add-row" id="addRow">' + addRowInner(r) + "</div>";
     const steps = r.steps.map((s, i) => {
       const on = t.s === i;
       return '<li><button class="step' + (on ? " on" : "") + '" type="button" aria-pressed="' + on + '" data-act="tickStep" data-i="' + i +
         '"><span class="num" aria-hidden="true">' + (i + 1) + '</span><span class="txt"><span class="sr">Step ' + (i + 1) + ": </span>" +
         fmtItem(s) + "</span></button></li>";
     }).join("");
-    const igOk = /^https:\/\//i.test(r.url);
+    const link = sourceLink(r);
     return bar + '<article class="recipe">' + cover(r, "hero") +
       '<h1 class="r-title">' + esc(r.name) + "</h1>" +
       '<div class="sub">' + esc([r.cuisine, r.type].filter(Boolean).join(" \u00b7 ")) +
@@ -1888,8 +2091,8 @@
         '<button class="act-btn" type="button" data-act="save" data-id="' + esc(r._id) + '" aria-pressed="' + saved.has(r._id) + '">' +
           icon("heart") + '<span class="when-off">Save</span><span class="when-on">Saved</span></button>' +
         '<button class="act-btn" type="button" data-act="share">' + icon("share") + "Share</button>" +
-        (igOk ? '<a class="act-btn" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + icon("insta") + "Instagram</a>" : "") +
-      "</div>" +
+        (link ? '<a class="act-btn" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + icon(link[1]) + esc(link[0]) + "</a>" : "") +
+      "</div>" + (times ? '<p class="r-times">' + esc(times) + "</p>" : "") +
       pendingNote(r) +
       (r.needs_review ? '<div class="note-review">This recipe needs review: some amounts or steps may be missing. Gaps are marked TBD.</div>' : "") +
       '<div class="seg" role="tablist" aria-label="Recipe sections">' +
@@ -1898,8 +2101,8 @@
       "</div>" +
       '<div class="r-cols" data-tab="' + tab + '">' +
         '<section class="p-ing"><div class="panel-head"><h2>Ingredients</h2>' +
-          '<button class="link-btn" id="resetTicks" type="button" data-act="resetTicks"' + (t.i.length && !picking ? "" : " hidden") + ">Untick all</button></div>" +
-          (picking ? '<p class="pick-note">Tap the ingredients to add to the shopping list. Your ticks stay as they are.</p>' : "") +
+          '<button class="link-btn" id="clearSel" type="button" data-act="clearSel"' + (chosen.length ? "" : " hidden") + ">Clear selection</button></div>" +
+          '<p class="pick-note">Tap ingredients to select them for your shopping list.</p>' +
           '<ul class="ings">' + ings + "</ul>" + addRow + "</section>" +
         '<section class="p-steps"><div class="panel-head"><h2>Steps</h2></div><ol class="steps">' + steps + "</ol></section>" +
       "</div>" +
@@ -2176,8 +2379,34 @@
       if (ch) this.save();
     },
   };
+  // Deletes and restores sent from this device and not applied yet: { <id>: { kind, n: issue, at: ms } }.
+  // Stored on this device (own key, not part of a backup) so the recipe stays hidden after a reload.
+  const DELS_KEY = "recipes-dels";
+  const localDel = {
+    map: (() => { try { const m = JSON.parse(localStorage.getItem(DELS_KEY) || "{}"); return m && typeof m === "object" ? m : {}; } catch (_) { return {}; } })(),
+    save() { try { localStorage.setItem(DELS_KEY, JSON.stringify(this.map)); } catch (_) {} },
+    add(id, kind, n) { this.map[id] = { kind, n, at: Date.now() }; this.save(); watchPending(); },
+    get(id) { const p = this.map[id]; return p && Date.now() - p.at < PENDING_MS ? p : null; },
+    any() { return Object.keys(this.map).some((id) => this.get(id)); },
+    prune() {
+      let ch = false;
+      Object.keys(this.map).forEach((id) => { if (!this.get(id)) { delete this.map[id]; ch = true; } });
+      if (ch) this.save();
+    },
+  };
+  // Called whenever recipes.json changed: a delete or restore is done once the file agrees with it.
+  function checkDeletes() {
+    let ch = false;
+    allRecipes.forEach((r) => {
+      const p = localDel.map[r._id];
+      if (p && (p.kind === "delete") === !!r.deleted) { delete localDel.map[r._id]; ch = true; }
+    });
+    if (ch) { localDel.save(); applyDeletes(); }
+  }
+
   // Called whenever recipes.json changed: a recipe that now differs from the sent version has its change live.
   function checkPending() {
+    checkDeletes();
     let ch = false;
     Object.keys(pending.map).forEach((id) => {
       const p = pending.map[id], r = byId.get(id);
@@ -2196,7 +2425,8 @@
     clearTimeout(pendingTimer);
     pending.prune();
     adds.prune();
-    if (!Object.keys(pending.map).length && !adds.recent()) return;
+    localDel.prune();
+    if (!Object.keys(pending.map).length && !adds.recent() && !localDel.any()) return;
     pendingTimer = setTimeout(async () => {
       if (document.visibilityState === "visible" && !edit && await load()) refresh();
       watchPending();
@@ -2281,7 +2511,14 @@
     sending = true;
     if (sheet) renderSheet(); else toast("Sending...");
     try {
-      return await ghApi("POST", "/issues", { title: title.slice(0, 200), body, labels });
+      try {
+        return await ghApi("POST", "/issues", { title: title.slice(0, 200), body, labels });
+      } catch (e) {
+        // 422 usually means a label is missing in the repository. The bot also reads the request
+        // block and picks up issues without labels, so send it once more without them.
+        if (e.status !== 422 || !labels.length) throw e;
+        return await ghApi("POST", "/issues", { title: title.slice(0, 200), body, labels: [] });
+      }
     } catch (e) {
       if (e.status === 401) {
         token.clear();
@@ -2327,23 +2564,100 @@
     toast("Re-read requested");
   }
 
+  let deleteTarget = null;
+  /* ----- deleting and restoring (soft delete, sent as GitHub issues like edits) ----- */
+  // The bot marks the recipe as deleted in recipes.json; nothing is erased, so it can be restored.
+  function deleteBody(r) {
+    const g = shop.groups.find((x) => x.id === r._id);
+    const n = g ? g.items.length : 0;
+    return '<div class="del-what">' + cover(r, "mini") + "<div><b>" + esc(r.name) + "</b><span>" +
+        esc([r.cuisine, r.type].filter(Boolean).join(" \u00b7 ")) + (r.added ? " \u00b7 added " + esc(r.added) : "") + "</span></div></div>" +
+      '<p class="sum-intro">It disappears from your recipes, search and Saved on every device once the bot has applied it ' +
+      "(about a minute). Nothing is erased: you can restore it from <b>Settings \u203a Deleted recipes</b>.</p>" +
+      (n ? '<p class="sum-intro">Its ' + plural(n, "item") + " on this device's shopping list will be removed.</p>" : "");
+  }
+  async function sendDelete(r) {
+    if (sending) return;
+    const body = issueBody("Delete this recipe (soft delete, it can be restored): " + r.name + "\n" + r.url, [],
+      { recipebot: "delete", v: 1, url: r.url, name: r.name });
+    const sent = await postIssue("Delete: " + r.name, body, ["delete", "queued"], () => sendDelete(r));
+    if (!sent) return;
+    localDel.add(r._id, "delete", sent.number);
+    const gi = shop.groups.findIndex((x) => x.id === r._id);
+    if (gi >= 0) { shop.groups.splice(gi, 1); shop.save(); }
+    sel.clear(r._id);
+    applyDeletes();
+    closeSheet(true);
+    if (current.name === "r" && current.arg === r._id) go("#/browse", true); else refresh();
+    toast("Deleted \u201c" + r.name + "\u201d", { label: "Undo", fn: () => withToken(() => sendRestore(r)) });
+  }
+  async function sendRestore(r) {
+    if (sending) return;
+    const body = issueBody("Restore this deleted recipe: " + r.name + "\n" + r.url, [],
+      { recipebot: "restore", v: 1, url: r.url });
+    const sent = await postIssue("Restore: " + r.name, body, ["restore", "queued"], () => sendRestore(r));
+    if (!sent) return;
+    localDel.add(r._id, "restore", sent.number);
+    applyDeletes();
+    refresh();
+    toast("Restored \u201c" + r.name + "\u201d");
+  }
+  function deletedBody() {
+    const list = [...deletedById.values()].sort((a, b) => (b.deleted || "").localeCompare(a.deleted || ""));
+    if (!list.length) return '<p class="sum-intro">No deleted recipes.</p>';
+    return '<p class="sum-intro">Deleted recipes are hidden from the library. Restoring one brings it back with its ' +
+      "ingredients, steps and your saved heart.</p>" + '<ul class="del-list">' + list.map((r) => {
+        const p = localDel.get(r._id);
+        return '<li><div><b>' + esc(r.name) + "</b><span>" + (p ? "Deleting (#" + esc(p.n) + ")..." : "Deleted " + esc(r.deleted || "")) +
+          '</span></div><button class="btn ghost" type="button" data-act="restore" data-id="' + esc(r._id) + '">Restore</button></li>';
+      }).join("") + "</ul>";
+  }
+
   /* ================= adding a recipe from the site ================= */
-  // Same rules as recipebot/urls.py: the first instagram.com link in the text; /p/, /reel/, /reels/
-  // and /tv/ links (optionally after a username) become https://www.instagram.com/p/<code>/.
-  // instagram.com/share/ links cannot be resolved in the browser, so they are sent as they are
-  // and the bot resolves them.
-  const IG_URL = /https?:\/\/(?:[a-z0-9-]+\.)?instagram\.com\/[^\s<>"')\]]+/i;
+  // Accepts an Instagram post or reel, a TikTok video or a recipe web page. The bot does the real
+  // checks (recipebot/urlnorm.py); this only gives quick feedback and catches obvious duplicates.
+  // Instagram links become https://www.instagram.com/p/<code>/ as before. Short links
+  // (instagram.com/share/..., vm.tiktok.com/...) cannot be followed in the browser, so they are
+  // sent as they are and the bot resolves them.
   const IG_CODE = /instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{5,})/i;
-  // Returns { url, code } (code is "" for share links), or null when the text has no usable link.
-  function parseIg(text) {
-    const m = String(text || "").match(IG_URL);
-    if (!m) return null;
-    let host = "", proto = "";
-    try { const u = new URL(m[0]); host = u.hostname.toLowerCase(); proto = u.protocol; } catch (_) { return null; }
-    if (proto !== "https:" || !(host === "instagram.com" || host.endsWith(".instagram.com"))) return null;
-    if (/instagram\.com\/share\//i.test(m[0])) return { url: m[0], code: "" };
-    const c = m[0].match(IG_CODE);
-    return c ? { url: "https://www.instagram.com/p/" + c[1] + "/", code: c[1] } : null;
+  const TRACKING = /^(utm_.*|mc_.*|fbclid|gclid|dclid|msclkid|igsh|igshid|si|ref|ref_src|_ga|_gl|spm|share_.*|is_from_webapp|sender_device|srsltid|mibextid)$/i;
+  // Returns { url, code, plat } (code is "" for short links), or { error } / null.
+  function parseLink(text) {
+    const all = String(text || "").match(/https?:\/\/[^\s<>"'`]+/gi) || [];
+    const cands = all.map((u) => u.replace(/[.,!?;:)\]}'"’”]+$/, ""));
+    if (!cands.length) return null;
+    const pick = cands.find((u) => platformOf(u) !== "web") || cands[0];
+    let u;
+    try { u = new URL(pick); } catch (_) { return null; }
+    if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+    const plat = platformOf(pick);
+    if (plat === "instagram") {
+      if (u.protocol !== "https:") return null;
+      if (/instagram\.com\/share\//i.test(pick)) return { url: pick, code: "", plat };
+      const c = pick.match(IG_CODE);
+      return c ? { url: "https://www.instagram.com/p/" + c[1] + "/", code: c[1], plat }
+        : { error: "That Instagram link is not a post or reel (profile and story links don't work)." };
+    }
+    if (plat === "tiktok") {
+      const id = ttId(pick);
+      if (id) {
+        const user = (pick.match(/tiktok\.com\/@([A-Za-z0-9._]{0,30})\//i) || [])[1] || "";
+        return { url: "https://www.tiktok.com/@" + user + "/video/" + id, code: "tt" + id, plat };
+      }
+      if (/^https?:\/\/(vm|vt)\.tiktok\.com\/|tiktok\.com\/t\//i.test(pick)) return { url: pick, code: "", plat };
+      return { error: "That TikTok link is not a video (profile and search links don't work)." };
+    }
+    u.hash = "";
+    [...u.searchParams.keys()].forEach((k) => { if (TRACKING.test(k)) u.searchParams.delete(k); });
+    u.searchParams.sort();
+    const url = u.toString();
+    return { url, code: recipeId(url), plat };
+  }
+  // Recipe already in the library for a pasted link: same post or page, or the page an existing
+  // recipe was taken from.
+  function libraryMatch(code) {
+    if (!code) return null;
+    return byId.get(code) || recipes.find((r) => r.source && recipeId(r.source) === code) || null;
   }
 
   // Links sent from this device that are not in recipes.json yet: [{ code, n: issue, at: ms }].
@@ -2359,7 +2673,7 @@
       } catch (_) { return []; }
     })(),
     save() { try { localStorage.setItem(ADDS_KEY, JSON.stringify(this.list)); } catch (_) {} },
-    add(code, n) { this.list.push({ code, n, at: Date.now() }); this.save(); watchPending(); },
+    add(code, n, label) { this.list.push({ code, n, at: Date.now(), label: label || "" }); this.save(); watchPending(); },
     find(code) { return code ? this.list.find((x) => x.code === code) : null; },
     prune() {
       const keep = this.list.filter((x) => Date.now() - x.at < ADD_KEEP_MS);
@@ -2388,21 +2702,26 @@
     if (el && !matchMedia("(pointer: coarse)").matches) el.focus();
   }
   function addBody() {
-    const dup = addDup && byId.get(addDup);
+    const dup = addDup && libraryMatch(addDup);
     const issue = (n) => '<a href="https://github.com/' + esc(REPO) + "/issues/" + n + '" target="_blank" rel="noopener">#' + n + "</a>";
-    return '<p class="sum-intro">Paste an Instagram post or reel link. The bot reads the recipe and adds it here, ' +
-        "usually within a few minutes.</p>" +
-      '<label class="ed-field tok"><span>Instagram link</span><input class="ed-in" id="addIn" type="url" inputmode="url" ' +
+    const del = addDup && !dup && deletedById.get(addDup);
+    return '<p class="sum-intro">Paste a link to an Instagram post or reel, a TikTok video or a recipe on any website. ' +
+        "The bot reads the recipe and adds it here, usually within a few minutes. If the post links to the recipe, " +
+        "that page is used and the video is not downloaded.</p>" +
+      '<label class="ed-field tok"><span>Recipe link</span><input class="ed-in" id="addIn" type="url" inputmode="url" ' +
         'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" ' +
-        'placeholder="https://www.instagram.com/reel/..." value="' + esc(addDraft) + '"></label>' +
+        'placeholder="Instagram, TikTok or recipe website link" value="' + esc(addDraft) + '"></label>' +
       (navigator.clipboard && navigator.clipboard.readText
         ? '<div class="set-btns"><button class="btn ghost" type="button" data-act="addPaste">Paste</button></div>' : "") +
       (dup ? '<div class="note-pending" role="status">Already in your recipes: <a href="#/r/' + encodeURIComponent(dup._id) + '">' +
         esc(dup.name) + "</a></div>" : "") +
+      (del ? '<div class="note-pending" role="status">This recipe is in Deleted recipes: <b>' + esc(del.name) + "</b>. " +
+        '<button class="link-btn" type="button" data-act="restore" data-id="' + esc(del._id) + '">Restore it</button></div>' : "") +
       (addErr ? '<div class="note-review" role="alert">' + esc(addErr) + "</div>" : "") +
       (adds.list.length ? '<section class="fgroup"><h3>Waiting for the bot</h3><ul class="add-wait">' +
-        adds.list.map((x) => "<li>" + esc(x.code || "Shared link") + " (" + issue(x.n) + ")</li>").join("") +
-        "</ul></section>" : "");
+        adds.list.map((x) => "<li>" + esc(x.label || x.code || "Shared link") + " (" + issue(x.n) + ")</li>").join("") +
+        "</ul></section>" : "") +
+      '<div class="set-btns"><button class="btn ghost" type="button" data-act="openHistory">' + icon("history") + "Extraction history</button></div>";
   }
   const addFoot = () => '<button class="btn ghost" type="button" data-act="closeSheet">Cancel</button>' +
     '<button class="btn" type="button" data-act="addSend"' + (sending ? " disabled" : "") + ">" + (sending ? "Sending..." : "Send") + "</button>";
@@ -2412,9 +2731,10 @@
     addErr = "";
     addDup = "";
     if (!addDraft.trim()) { addErr = "Paste a link first."; return null; }
-    const p = parseIg(addDraft);
-    if (!p) { addErr = "That isn't an Instagram post or reel link."; return null; }
-    if (p.code && byId.has(p.code)) { addDup = p.code; return null; }
+    const p = parseLink(addDraft);
+    if (!p) { addErr = "That isn't a link. Paste a link to an Instagram post, a TikTok video or a recipe page."; return null; }
+    if (p.error) { addErr = p.error; return null; }
+    if (p.code && (libraryMatch(p.code) || deletedById.has(p.code))) { addDup = p.code; return null; }
     const w = adds.find(p.code);
     if (w) { addErr = "This link was already sent (#" + w.n + ") and is waiting for the bot."; return null; }
     return p;
@@ -2422,15 +2742,108 @@
   async function sendAdd(p) {
     if (sending) return;
     const body = p.url + "\n\nAdded from the website.";
-    const sent = await postIssue("Recipe: " + (p.code || "shared link"), body, ["recipe", "queued"], () => sendAdd(p));
+    const sent = await postIssue("Recipe: " + p.url.slice(0, 150), body, ["recipe", "queued"], () => sendAdd(p));
     if (!sent) return;
-    adds.add(p.code, sent.number);
+    adds.add(p.code, sent.number, p.plat === "web" ? new URL(p.url).hostname.replace(/^www\./, "") : "");
     addDraft = "";
     closeSheet(true);
     toast("Sent as #" + sent.number + ". The bot usually adds it within a few minutes.");
   }
 
-  const VIEWS = { "": viewHome, browse: viewBrowse, saved: viewSaved, list: viewList, r: viewRecipe };
+  /* ================= extraction history (history.json, written by the bot) ================= */
+  // One entry per attempt to add or re-read a recipe: how it was read, how long it took, and why it
+  // failed. Loaded when the page opens. Failed attempts with an issue can be retried from here.
+  let hist = null, histErr = "", histFailed = false, histLoading = false;
+  const retried = new Set(); // issues retried from this page (the button is disabled afterwards)
+  async function loadHistory() {
+    if (histLoading) return;
+    histLoading = true;
+    try {
+      const res = await fetch("history.json?t=" + Date.now(), { cache: "no-store" });
+      if (res.status === 404) hist = [];
+      else if (!res.ok) throw new Error("HTTP " + res.status);
+      else { const d = await res.json(); hist = Array.isArray(d) ? d.filter((e) => e && typeof e === "object") : []; }
+      histErr = "";
+    } catch (e) {
+      histErr = (e && e.message) || String(e);
+    }
+    histLoading = false;
+    if (current.name === "history") refresh();
+  }
+  const PLAT = { instagram: "Instagram", tiktok: "TikTok", web: "Website" };
+  const STATUS_TEXT = { completed: "Added", duplicate: "Duplicate", failed: "Failed", "waiting-for-retry": "Waiting to retry" };
+  function histRow(e) {
+    const issue = Number.isInteger(e.issue) ? e.issue : 0;
+    const r = e.url ? (byId.get(recipeId(e.url)) || null) : null;
+    const name = e.name || (r && r.name) || e.submitted || e.url || "Link";
+    const when = (() => { const d = new Date(e.at); return isNaN(d) ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); })();
+    const facts = [
+      PLAT[e.platform] || "",
+      e.kind === "reread" ? "re-read" : "",
+      e.attempt > 1 ? "attempt " + e.attempt : "",
+      e.method ? "read from: " + e.method : "",
+      e.caption_link ? "link in caption" : "",
+      e.comment_link ? "link in comments" : "",
+      e.video ? (e.media_read ? e.media_read + " downloaded and read" : "video downloaded") : (e.status === "completed" ? "no video download" : ""),
+      typeof e.ms === "number" ? Math.max(1, Math.round(e.ms / 1000)) + " s" : "",
+    ].filter(Boolean);
+    const dupR = e.duplicate_of ? byId.get(recipeId(e.duplicate_of)) : null;
+    const canRetry = issue && (e.status === "failed" || e.status === "waiting-for-retry");
+    return '<li><div class="h-top"><span class="h-name">' +
+        (r ? '<a href="#/r/' + encodeURIComponent(r._id) + '">' + esc(name) + "</a>" : esc(name)) + "</span>" +
+        '<span class="st ' + esc(e.status) + '">' + esc(STATUS_TEXT[e.status] || e.status || "") + "</span></div>" +
+      '<div class="h-meta">' + esc(when) + (issue ? ' · <a href="https://github.com/' + esc(REPO) + "/issues/" + issue +
+        '" target="_blank" rel="noopener">#' + issue + "</a>" : "") + "</div>" +
+      '<div class="h-meta">' + esc(facts.join(" · ")) + "</div>" +
+      (e.link_used ? '<div class="h-meta">Recipe page: <a href="' + esc(e.link_used) + '" target="_blank" rel="noopener">' +
+        esc(e.link_used.replace(/^https?:\/\/(www\.)?/, "").slice(0, 80)) + "</a></div>" : "") +
+      (e.duplicate_of ? '<div class="h-meta">' + (e.possible_duplicate ? "Possible duplicate of " : "Already in the library as ") +
+        (dupR ? '<a href="#/r/' + encodeURIComponent(dupR._id) + '">' + esc(dupR.name) + "</a>" : esc(e.duplicate_of)) + "</div>" : "") +
+      (e.error ? '<div class="h-err">' + esc(e.error) + "</div>" : "") +
+      (canRetry ? '<button class="btn ghost" type="button" data-act="histRetry" data-n="' + issue + '"' + (retried.has(issue) ? " disabled" : "") +
+        ">" + (retried.has(issue) ? "Retry requested" : "Retry") + "</button>" : "") +
+      "</li>";
+  }
+  function viewHistory() {
+    const bar = '<div class="backbar"><button class="back" type="button" data-act="back">' + icon("back") + "Back</button></div>";
+    return bar + historyBody();
+  }
+  function historyBody() {
+    if (hist == null && !histErr) { loadHistory(); return head("Extraction history") + '<div class="state"><div class="spinner"></div>Loading...</div>'; }
+    if (histErr) {
+      return head("Extraction history") + '<div class="state"><b>Could not load the history</b>' + esc(histErr) +
+        '<br><button class="btn" type="button" data-act="histReload">Try again</button></div>';
+    }
+    // Links sent from this device that the bot has not finished yet come first.
+    const waiting = adds.list.map((x) => '<li><div class="h-top"><span class="h-name">' + esc(x.label || x.code || "Shared link") +
+      '</span><span class="st waiting">Waiting</span></div><div class="h-meta">Sent ' +
+      esc(new Date(x.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })) +
+      ' · <a href="https://github.com/' + esc(REPO) + "/issues/" + x.n + '" target="_blank" rel="noopener">#' + x.n + "</a></div></li>").join("");
+    const list = hist.filter((e) => !histFailed || e.status === "failed");
+    const nFail = hist.filter((e) => e.status === "failed").length;
+    return head("Extraction history", esc(plural(hist.length, "attempt")), '<button class="icon-btn" type="button" data-act="histReload" aria-label="Reload">' + icon("reread") + "</button>") +
+      '<div class="hist-filter"><button class="chip" type="button" data-act="histFilter" aria-pressed="' + histFailed + '">Failed only (' + nFail + ")</button></div>" +
+      (waiting || list.length ? '<ul class="hist">' + waiting + list.map(histRow).join("") + "</ul>"
+        : '<div class="state"><b>' + (histFailed ? "No failed attempts" : "No attempts yet") + "</b>Recipes you add show up here with how they were read.</div>");
+  }
+  async function retryIssue(n) {
+    if (sending || retried.has(n)) return;
+    sending = true;
+    try {
+      await ghApi("PATCH", "/issues/" + n, { state: "open" });
+      await ghApi("POST", "/issues/" + n + "/labels", { labels: ["retry"] });
+      retried.add(n);
+      toast("Retry requested (#" + n + "). It usually runs within a minute.");
+    } catch (e) {
+      if (e.status === 401) { token.clear(); openTokenSheet(() => retryIssue(n), e.message); }
+      else msgSheet("Not sent", e.message);
+    } finally {
+      sending = false;
+      refresh();
+    }
+  }
+
+  const VIEWS = { "": viewHome, browse: viewBrowse, saved: viewSaved, list: viewList, r: viewRecipe, history: viewHistory };
   const TABS = [["", "Home", "home"], ["browse", "Browse", "browse"], ["saved", "Saved", "heart"], ["list", "List", "list"]];
 
   function renderTabs() {
@@ -2445,6 +2858,7 @@
 
   function titleFor() {
     if (current.name === "r") { const r = byId.get(current.arg); return r ? r.name + " \u00b7 Recipes" : "Recipes"; }
+    if (current.name === "history") return "Extraction history \u00b7 Recipes";
     const t = TABS.find(([n]) => n === current.name);
     return t && t[0] ? t[1] + " \u00b7 Recipes" : "Recipes";
   }
@@ -2514,21 +2928,27 @@
     }
     current = r.name in VIEWS ? r : { name: "", arg: "", key: "" };
     if (current.name === "r" && byId.has(current.arg)) noteRecent(current.arg);
-    if (pick && !(current.name === "r" && current.arg === pick.id)) pick = null; // leaving the recipe ends choosing
     render();
     window.scrollTo(0, scrolls[current.key] || 0);
     wake.sync(); // takes the screen lock on a recipe page, releases it everywhere else
   }
 
-  // Shows or hides "Add unticked (n)" on the recipe page after a tick changes.
-  function syncUnticked() {
-    const r = byId.get(current.arg), b = $("#addUnticked");
-    if (!r || !b) return;
-    const n = untickedCount(r, ticks.get(r._id));
-    b.hidden = !(n > 0 && n < r.ingredients.length);
-    $("#untickedN").textContent = String(n);
+  // Updates the add button and "Clear selection" on the recipe page after the selection changed.
+  function syncSel(r) {
+    const row = $("#addRow"), c = $("#clearSel");
+    if (row) row.innerHTML = addRowInner(r);
+    if (c) c.hidden = !sel.get(r._id).length;
   }
-
+  // Applies a tick on the List tab inside the current shopping trip. When the last trip is over
+  // (no tick for a few hours) its ticks are cleared first and a toast offers Undo.
+  function tickWithTrip(fn) {
+    const res = shop.tick(fn);
+    refresh();
+    if (res.reset) {
+      toast("New shopping trip: unticked " + plural(res.reset, "item") + " from your last trip",
+        { label: "Undo", fn: () => { shop.restore(res.snap); refresh(); } });
+    }
+  }
   // Opens Browse with a fresh search and filters, e.g. from a Home tile or "See all".
   function browseWith(patch) {
     clearTimeout(qTimer);
@@ -2620,17 +3040,26 @@
       afterFilter();
     },
     // Recipe page. These update the page in place so the scroll position does not move.
-    tickIng(el) {
-      const id = current.arg, i = +el.dataset.i;
-      const t = ticks.get(id);
-      const k = t.i.indexOf(i);
-      if (k >= 0) t.i.splice(k, 1); else t.i.push(i);
-      ticks.set(id, t);
-      el.classList.toggle("on", k < 0);
-      el.setAttribute("aria-checked", String(k < 0));
-      const rb = $("#resetTicks");
-      if (rb) rb.hidden = !t.i.length;
-      syncUnticked();
+    selIng(el) {
+      const r = byId.get(current.arg);
+      if (!r) return;
+      const i = +el.dataset.i, on = sel.toggle(r._id, i);
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-checked", String(on));
+      syncSel(r);
+    },
+    clearSel() {
+      const r = byId.get(current.arg);
+      if (!r) return;
+      sel.clear(r._id);
+      document.querySelectorAll(".ing.pickable.on").forEach((b) => { b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
+      syncSel(r);
+    },
+    toastAct() {
+      const a = toastAct;
+      $("#toast").classList.remove("show", "has-act");
+      toastAct = null;
+      if (a) a.fn();
     },
     tickStep(el) {
       const id = current.arg, i = +el.dataset.i;
@@ -2642,16 +3071,6 @@
         b.classList.toggle("on", on);
         b.setAttribute("aria-pressed", String(on));
       });
-    },
-    resetTicks() {
-      const id = current.arg;
-      const t = ticks.get(id);
-      t.i = [];
-      ticks.set(id, t);
-      document.querySelectorAll(".ing.on").forEach((b) => { b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
-      const rb = $("#resetTicks");
-      if (rb) rb.hidden = true;
-      syncUnticked();
     },
     rtab(el) {
       const t = el.dataset.t === "steps" ? "steps" : "ing";
@@ -2673,38 +3092,21 @@
       try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch (_) { toast("Could not copy the link"); }
     },
     // Shopping list.
+    // Adds the selected ingredients (or all of them when none is selected) in one go.
     addList(el) {
       const r = byId.get(current.arg);
       if (!r) return;
-      const t = ticks.get(r._id);
-      const m = el.dataset.m;
-      let texts = r.ingredients;
-      if (m === "unticked") texts = r.ingredients.filter((_, i) => !t.i.includes(i));
-      else if (m === "picked") {
-        if (!pick || pick.id !== r._id || !pick.sel.length) return;
-        texts = r.ingredients.filter((_, i) => pick.sel.includes(i));
-      }
-      const n = shop.add(r, texts);
-      if (m === "picked") { pick = null; refresh(); } else renderTabs();
-      toast(n ? "Added " + plural(n, "item") + " to the list" : "Already on the list");
-    },
-    // Choosing any ingredients (ticked or not) to add, without changing the ticks.
-    pickStart() {
-      const r = byId.get(current.arg);
-      if (!r) return;
-      pick = { id: r._id, sel: [] };
+      const chosen = sel.get(r._id);
+      const texts = el.dataset.m === "sel" ? r.ingredients.filter((_, i) => chosen.includes(i)) : r.ingredients;
+      if (!texts.length) return;
+      const res = shop.add(r, texts);
+      sel.clear(r._id);
       refresh();
-    },
-    pickCancel() { pick = null; refresh(); },
-    pickIng(el) {
-      if (!pick || pick.id !== current.arg) return;
-      const i = +el.dataset.i, k = pick.sel.indexOf(i);
-      if (k >= 0) pick.sel.splice(k, 1); else pick.sel.push(i);
-      el.classList.toggle("on", k < 0);
-      el.setAttribute("aria-checked", String(k < 0));
-      const b = $("#pickAdd"), c = $("#pickN");
-      if (b) b.disabled = !pick.sel.length;
-      if (c) c.textContent = String(pick.sel.length);
+      const n = res.added + res.unticked;
+      const msg = n
+        ? "Added " + plural(n, "item") + " to the shopping list" + (res.already ? " (" + res.already + " already there)" : "")
+        : (texts.length === 1 ? "Already on the shopping list" : "All already on the shopping list");
+      toast(msg, { label: "View list", fn: () => go("#/list") });
     },
     listView(el) {
       listView = el.dataset.v === "combined" ? "combined" : "recipe";
@@ -2717,17 +3119,15 @@
       const items = refs.map(([g, i]) => shop.groups[g] && shop.groups[g].items[i]).filter(Boolean);
       if (!items.length) return;
       const to = !items.every((it) => it.c);
-      items.forEach((it) => { it.c = to; });
-      shop.save();
-      refresh();
+      // The refs point into the list as drawn; a new trip unticks first, so read the targets before.
+      tickWithTrip(() => items.forEach((it) => { it.c = to; }));
     },
     tickList(el) {
       const g = shop.groups[+el.dataset.g];
       const it = g && g.items[+el.dataset.i];
       if (!it) return;
-      it.c = !it.c;
-      shop.save();
-      refresh();
+      const to = !it.c;
+      tickWithTrip(() => { it.c = to; });
     },
     rmGroup(el) {
       const g = shop.groups[+el.dataset.g];
@@ -2737,10 +3137,32 @@
       refresh();
       toast("Removed " + (g.name || "recipe") + " from the list");
     },
-    clearChecked() {
-      shop.groups.forEach((g) => { g.items = g.items.filter((it) => !it.c); });
+    // Reset completed items: everything is to buy again; the trip ends. Undo restores the ticks.
+    untickAll() {
+      const snap = shop.snapshot();
+      const n = LIST.untickAll(shop.groups);
+      shop.trip = null;
       shop.save();
       refresh();
+      toast("Unticked " + plural(n, "item"), { label: "Undo", fn: () => { shop.restore(snap); refresh(); } });
+    },
+    // Removes the ticked (bought) items from the list; the trip ends. Undo puts them back.
+    removeTicked() {
+      const snap = shop.snapshot();
+      const n = LIST.removeTicked(shop.groups);
+      shop.trip = null;
+      shop.save();
+      refresh();
+      toast("Removed " + plural(n, "bought item"), { label: "Undo", fn: () => { shop.restore(snap); refresh(); } });
+    },
+    // Starts a new trip now: the ticks of the last trip are cleared.
+    newTrip() {
+      const snap = shop.snapshot();
+      const n = LIST.untickAll(shop.groups);
+      shop.trip = null;
+      shop.save();
+      refresh();
+      toast("New trip: unticked " + plural(n, "item"), { label: "Undo", fn: () => { shop.restore(snap); refresh(); } });
     },
     // Share sheet on phones (Notes, Messages, Reminders...), clipboard elsewhere.
     async shareList() {
@@ -2796,7 +3218,7 @@
     moreOpen() {
       const r = byId.get(current.arg);
       if (!r) return;
-      const igOk = /^https:\/\//i.test(r.url);
+      const igOk = r._plat !== "web";
       const item = (act, ic, title, note) => '<button class="more-item" type="button" data-act="' + act + '">' + icon(ic) +
         "<div><b>" + title + "</b><span>" + note + "</span></div></button>";
       openSheet({
@@ -2806,9 +3228,35 @@
           item("editStart", "edit", "Edit recipe", "Change the name, cuisine, type, time, ingredients or steps.") +
           (igOk ? item("reread", "reread", "Re-read from video",
             "Read the post again and replace the ingredients and steps. Asks before sending.") : "") +
+          '<button class="more-item danger" type="button" data-act="deleteAsk">' + icon("trash") +
+            "<div><b>Delete recipe</b><span>Hide it from your recipes. You can restore it later in Settings.</span></div></button>" +
           "</div>",
       });
     },
+    histReload() { hist = null; histErr = ""; refresh(); },
+    histFilter() { histFailed = !histFailed; refresh(); },
+    histRetry(el) { const n = +el.dataset.n; if (n) withToken(() => retryIssue(n)); },
+    // Deleting (soft delete) and restoring.
+    deleteAsk() {
+      const r = byId.get(current.arg);
+      if (!r) return;
+      closeSheet(true);
+      openSheet({
+        title: "Delete this recipe?", body: () => deleteBody(r),
+        foot: () => '<button class="btn ghost" type="button" data-act="closeSheet">Cancel</button>' +
+          '<button class="btn danger solid" type="button" data-act="deleteSend"' + (sending ? " disabled" : "") + ">" +
+          (sending ? "Deleting..." : "Delete recipe") + "</button>",
+      });
+      deleteTarget = r;
+    },
+    deleteSend() { const r = deleteTarget; if (r) withToken(() => sendDelete(r)); },
+    restore(el) {
+      const r = deletedById.get(el.dataset.id);
+      if (!r) { toast("This recipe is not deleted"); return; }
+      withToken(() => sendRestore(r));
+    },
+    openDeleted() { openSheet({ title: "Deleted recipes", body: deletedBody }); },
+    openHistory() { closeSheet(true); go("#/history"); },
     // Editing.
     editStart() {
       closeSheet(true);

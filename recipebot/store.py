@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import history
 from .config import ROOT
 from .models import FIELD_DEFAULTS, RECIPE_FIELDS, Recipe
 
@@ -157,13 +158,16 @@ def commit_message(current: list[dict], merged: list[dict], new: list[Recipe], a
     if added:
         return f"Add {added} recipe{'s' if added != 1 else ''}"
     if n == 1:
-        return f"Update: {changed[0]['name']}"
+        b, a = next((b, a) for b, a in (x for x in applied if x) if a != b)
+        verb = ("Delete" if a.get("deleted") and not b.get("deleted")
+                else "Restore" if b.get("deleted") and not a.get("deleted") else "Update")
+        return f"{verb}: {a['name']}"
     return f"Update {n} recipes"
 
 
-def write_atomic(data: list[dict], path: Path | None = None) -> None:
+def write_atomic(data: list[dict], path: Path | None = None, payload: str | None = None) -> None:
     path = path or RECIPES
-    payload = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    payload = payload if payload is not None else json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     fd, tmp = tempfile.mkstemp(prefix=".recipes.json.", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
@@ -183,16 +187,20 @@ def _git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     return r
 
 
-def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts: int = 5) -> Published:
-    """Merge new recipes and apply updates to recipes.json, commit and push.
+def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts: int = 5,
+            history_entries: list[dict] | None = None, history_max: int = 500) -> Published:
+    """Merge new recipes and apply updates to recipes.json, add the extraction history
+    entries to history.json, then commit and push (one commit for both files).
 
-    Every attempt starts from the freshly pulled file, so updates are re-applied (and
+    Every attempt starts from the freshly pulled files, so updates are re-applied (and
     re-checked) against whatever is on the remote at that moment.
     """
     updates = list(updates or [])
-    if not new and not updates:
+    entries = list(history_entries or [])
+    if not new and not updates and not entries:
         return Published()
     rel = RECIPES.relative_to(ROOT).as_posix()
+    hrel = history.HISTORY.relative_to(ROOT).as_posix()
     for attempt in range(max_attempts):
         _git("pull", "--rebase", "--autostash", "-q")
         try:
@@ -203,17 +211,32 @@ def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts
             # caller put every item back to "queued" instead of losing it.
             raise PublishError(f"recipes.json could not be read or merged: {e}") from None
         res = Published(applied=applied, errors=errors)
-        if merged == current:
+        if merged == current and not entries:
             return res
-        write_atomic(merged)
-        _git("add", rel)
-        _git("commit", "-q", "-m", commit_message(current, merged, new, applied))
+        paths = []
+        if merged != current:
+            write_atomic(merged)
+            paths.append(rel)
+            msg = commit_message(current, merged, new, applied)
+        else:
+            msg = f"Log {len(entries)} extraction attempt{'s' if len(entries) != 1 else ''}"
+        if entries:
+            write_atomic([], history.HISTORY,
+                         history.dumps(history.merged(history.load(), entries, history_max)))
+            paths.append(hrel)
+        _git("add", *paths)
+        _git("commit", "-q", "-m", msg)
         if _git("push", "-q", check=False).returncode == 0:
             res.pushed = True
             res.commit = _git("rev-parse", "HEAD").stdout.strip()
             return res
         # Rejected (someone pushed meanwhile): undo our commit, restore the file, re-merge.
         _git("reset", "-q", "--soft", "HEAD~1")
-        _git("restore", "--staged", "--worktree", "--source=HEAD", rel)
+        for path in paths:
+            if _git("cat-file", "-e", f"HEAD:{path}", check=False).returncode == 0:
+                _git("restore", "--staged", "--worktree", "--source=HEAD", path)
+            else:  # a file this commit created
+                _git("rm", "-q", "--cached", "-f", path, check=False)
+                (ROOT / path).unlink(missing_ok=True)
         time.sleep(2 * attempt + 1)
     raise PublishError(f"Push rejected {max_attempts} times")

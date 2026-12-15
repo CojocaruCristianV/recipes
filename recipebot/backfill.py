@@ -13,6 +13,7 @@ from __future__ import annotations
 from . import fetchers, store
 from .fetchers import USERNAME_RE
 from .processor import log, sanitize
+from . import urlnorm
 from .urls import shortcode
 
 
@@ -33,7 +34,9 @@ def _owners(urls: list[str], cfg: dict) -> dict[str, str]:
 
 def backfill_authors(cfg: dict, dry_run: bool = False) -> int:
     records = store.load()
-    todo = [r for r in records if isinstance(r, dict) and r.get("url") and not r.get("author")]
+    # Only Instagram posts: the Apify posts actor cannot look up TikTok videos or websites.
+    todo = [r for r in records if isinstance(r, dict) and r.get("url") and not r.get("author")
+            and urlnorm.platform(str(r["url"])) == "instagram"]
     if not todo:
         log(status="backfill", msg="every recipe already has an author", recipes=len(records))
         return 0

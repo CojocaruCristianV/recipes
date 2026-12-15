@@ -6,6 +6,11 @@ The site opens an issue whose body ends with a ```json block:
            "base": {<recipe as shown when editing started>},
            "new":  {"name", "cuisine", "type", "time", "ingredients", "steps", "reviewed"}}
   reread: {"recipebot": "reread", "v": 1, "url": "<canonical url>"}
+  delete: {"recipebot": "delete", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
+  restore: {"recipebot": "restore", "v": 1, "url": "<canonical url>"}
+
+Deleting is a soft delete: the record stays in recipes.json with a "deleted" date, the website
+hides it everywhere, and a restore request clears the date again. Nothing else is removed.
 
 This module parses and validates that block, checks that the recipe did not change since
 the edit started, builds the updated record and describes the changes for the issue comment.
@@ -18,10 +23,10 @@ import json
 import re
 from collections import Counter
 
-from . import clean, urls
+from . import clean, urlnorm
 from .models import RECIPE_FIELDS
 
-KINDS = ("edit", "reread")
+KINDS = ("edit", "reread", "delete", "restore")
 # Fields compared by the conflict check and shown in change summaries.
 EDITABLE = ("name", "cuisine", "type", "time", "ingredients", "steps", "needs_review")
 MAX_ITEMS = 100
@@ -61,7 +66,7 @@ def target_url(data: dict | None, fallback: str = "") -> str:
     """Canonical URL of the recipe the request is about."""
     raw = (data or {}).get("url") or fallback
     try:
-        return urls.canonical(str(raw or ""))
+        return urlnorm.canonical(str(raw or ""))
     except ValueError:
         raise EditError("The request does not name a valid recipe link") from None
 
@@ -159,6 +164,19 @@ def build_edit(current: dict, data: dict, cuisines: list[str], types_: list[str]
         needs_review=needs_review,
     )
     return record, warnings
+
+
+def build_delete(current: dict, today: str) -> dict:
+    """The record marked as deleted (soft delete). Already deleted records keep their date."""
+    rec = {k: current.get(k) for k in RECIPE_FIELDS}
+    rec["deleted"] = current.get("deleted") or today
+    return rec
+
+
+def build_restore(current: dict) -> dict:
+    rec = {k: current.get(k) for k in RECIPE_FIELDS}
+    rec["deleted"] = ""
+    return rec
 
 
 # ---------------------------------------------------------------------- describing

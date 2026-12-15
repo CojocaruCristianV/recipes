@@ -42,6 +42,11 @@ rpm_waits_s = [20, 40]
 order = ["apify", "ytdlp"]
 # Fetcher chain for the optional self-hosted runner (needs-local issues).
 local_order = ["ytdlp"]
+# Fetcher chain for TikTok links (yt-dlp only: free; no Apify actor is used for TikTok).
+tiktok_order = ["ytdlp"]
+# Comments read by the extra Apify comments run (only made when the caption points to the
+# comments). Apify bills per result, so keep this small; the creator's comment is usually near the top.
+comments_limit = 30
 # CONFIG VALUE: Apify actor used to scrape a single post/reel.
 apify_actor = "apify/instagram-scraper"
 apify_timeout_s = 180
@@ -72,6 +77,8 @@ max_page_mb = 3
 max_text_chars = 12000
 # How closely a page's recipe name must match the post's dish (0-1).
 min_name_score = 0.7
+# Looser match for a link the creator put in the caption or in their own comment of this post.
+min_link_score = 0.4
 # Link-in-bio services: their pages are lists of links, never the recipe itself.
 link_pages = [
   "linktr.ee", "beacons.ai", "stan.store", "linkin.bio", "lnk.bio", "campsite.bio", "hoo.be",
@@ -83,11 +90,24 @@ skip_hosts = [
   "instagram.com", "facebook.com", "fb.com", "tiktok.com", "youtube.com", "youtu.be", "x.com",
   "twitter.com", "threads.net", "pinterest.com", "pin.it", "snapchat.com", "linkedin.com",
   "spotify.com", "apple.com", "amazon.*", "amzn.to", "a.co", "amzlink.to", "liketk.it", "ltk.app",
-  "shopltk.com", "shopmy.us", "taap.it", "tapthe.link", "geni.us", "bit.ly", "tinyurl.com",
+  "shopltk.com", "shopmy.us", "taap.it", "tapthe.link", "geni.us",
   "gotourl.es", "lnk.to", "teachable.com", "gumroad.com", "patreon.com", "kit.com", "convertkit.com",
   "substack.com", "etsy.com", "ebay.*", "walmart.com", "target.com", "givebrite.com", "gofundme.com",
-  "google.com", "goo.gl", "wa.me", "t.me", "discord.gg", "onlyfans.com",
+  "google.com", "wa.me", "t.me", "discord.gg", "onlyfans.com",
 ]
+
+# Short links (bit.ly, tinyurl, tr.ee...) are followed first, and the page they lead to is
+# checked against link_pages and skip_hosts (the list is in recipebot/urlnorm.py: SHORTENERS).
+
+[dedup]
+# A new recipe whose name and ingredients are this close to an existing one is saved, but
+# flagged as a possible duplicate in the issue and the extraction history (never dropped).
+name_score = 0.8
+ingredient_overlap = 0.7
+
+[history]
+# Extraction attempts kept in history.json (oldest dropped first).
+max_entries = 500
 
 [run]
 # Upper bound of items per run and a time budget that keeps the job under its 15 min timeout.

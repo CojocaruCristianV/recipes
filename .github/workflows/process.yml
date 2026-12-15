@@ -117,6 +117,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html recipes.json _site/
+          if [ -f history.json ]; then cp history.json _site/; fi
 
       # Artifacts are shared by all attempts of a run, so a re-run would add a second
       # "github-pages" artifact and deploy-pages would refuse. Name it per attempt.

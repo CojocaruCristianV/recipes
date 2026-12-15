@@ -26,6 +26,8 @@ DEFAULTS: dict = {
     "fetch": {
         "order": ["apify", "ytdlp"],
         "local_order": ["ytdlp"],
+        "tiktok_order": ["ytdlp"],
+        "comments_limit": 30,
         "apify_actor": "apify/instagram-scraper",
         "apify_timeout_s": 180,
         "max_media_mb": 200,
@@ -46,9 +48,12 @@ DEFAULTS: dict = {
         "max_page_mb": 3,
         "max_text_chars": 12000,
         "min_name_score": 0.7,
+        "min_link_score": 0.4,
         "link_pages": [],
         "skip_hosts": [],
     },
+    "dedup": {"name_score": 0.8, "ingredient_overlap": 0.7},
+    "history": {"max_entries": 500},
     "run": {
         "max_items_per_run": 15,
         "run_budget_s": 660,
