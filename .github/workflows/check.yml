@@ -8,13 +8,18 @@ on:
     paths:
       - index.html
       - recipes.json
-      - scripts/check-site.mjs
+      - history.json
+      - scripts/**
+      - recipebot/**
+      - tests/**
       - .github/workflows/check.yml
   pull_request:
     paths:
       - index.html
       - recipes.json
-      - scripts/check-site.mjs
+      - scripts/**
+      - recipebot/**
+      - tests/**
   workflow_dispatch:
 
 permissions:
@@ -28,3 +33,16 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check site files
         run: node scripts/check-site.mjs index.html recipes.json
+      - name: Shopping list tests
+        run: |
+          node scripts/check-list.mjs index.html
+          node scripts/check-shopping.mjs index.html recipes.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Bot tests (no network, no API keys)
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests -t . -v

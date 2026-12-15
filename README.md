@@ -1,6 +1,6 @@
-# Recipes: Instagram to a searchable recipe site
+# Recipes: Instagram, TikTok and recipe websites to a searchable recipe site
 
-Share a reel or post from your iPhone and the recipe shows up on
+Share an Instagram reel or post, a TikTok video or a recipe web page from your iPhone and the recipe shows up on
 **https://cojocarucristianv.github.io/recipes/** about 1-2 minutes later.
 
 ```
@@ -8,25 +8,59 @@ iOS Share Sheet -> GitHub Issue (queue) -> Actions: Apify / yt-dlp -> Gemini
   -> recipes.json commit -> Pages deploy -> issue comment + label + close
 ```
 
-Edits and "Re-read from video" on the site use the same queue: the site opens an `edit` or
-`reread` issue, and the bot updates the recipe in place.
+Edits, "Re-read from video", deletes and restores on the site use the same queue: the site opens
+an `edit`, `reread`, `delete` or `restore` issue, and the bot updates the recipe in place.
 
 ## Where a recipe comes from
 
-The bot tries these sources in order and stops at the first one that gives a complete recipe:
+Before anything is fetched, the link is **normalised**: tracking parameters (`utm_*`, `igsh`, `fbclid`, ...) are
+removed, short links (bit.ly, tr.ee, vm.tiktok.com, ...) are followed, and the result is compared with the library.
+A link that is already there (same post, same TikTok video, or same web page, also when that page was the source
+of an Instagram recipe) is answered with **duplicate** and a link to the existing recipe, without any Apify or
+Gemini call. Deleted recipes count too: sending one again restores it.
 
-1. **Caption and the creator's own comments.** Many creators put the recipe in a comment ("recipe in the comments"). The post's first comments come with the post for free. When the caption points to the comments, one more Apify run reads up to 50 of them. Only comments written by the post's owner are used.
-2. **The creator's website.** Links are tried in this order:
+**Recipe websites** (any https link that is not Instagram or TikTok) are read directly: schema.org/JSON-LD
+recipe data when the page has it (name, ingredients, steps, prep/cook time, servings, image; no Gemini call),
+otherwise Gemini reads the page text. Paid pages are refused.
+
+For **Instagram and TikTok** the bot prefers a written recipe over the video. It tries these sources in order
+and stops at the first one that gives a complete recipe:
+
+1. **Links first.** When the caption itself doesn't look like a recipe, links in the caption and in comments
+   are collected, short links are expanded, duplicates removed, and they are tried in this order: caption links,
+   links in the creator's comments, links in other people's comments. A page is used only when it matches the dish
+   (or, for a caption/creator link, when it is a recipe page at all). The video is **not** downloaded in this case.
+2. **Caption and the creator's own comments.** Many creators put the recipe in a comment ("recipe in the comments"). The post's first comments come with the post for free. When the caption points to the comments, one more Apify run reads up to 50 of them. Only comments written by the post's owner are used.
+3. **The creator's website.** Links are tried in this order:
    - links in the caption or the creator's comments;
-   - the link(s) in the creator's **Instagram bio**, including link pages such as Linktree or Beacons;
+   - the link(s) in the creator's **Instagram or TikTok bio**, including link pages such as Linktree or Beacons (also the short `tr.ee` form);
    - the creator's own site. That site is searched for the dish through the WordPress search API, then its sitemap.
 
    A page counts only when its name matches the dish. Pages with schema.org recipe data are read directly, with no Gemini call. Other pages are read by Gemini, quoting the page text.
-3. **The video or images**, read by Gemini. Amounts that are only seen or heard are marked `~`.
+4. **The video or images**, read by Gemini, only when nothing above worked. Amounts that are only seen or heard are marked `~`.
+
+**TikTok limits:** TikTok has no free comment API (yt-dlp cannot read comments), so for TikTok only the
+description, the creator's bio link and the video are used.
+
+**Possible duplicates.** A new recipe whose name and ingredients closely match an existing one from another
+platform is still added, but gets the `possible-duplicate` label and a comment naming the other recipe, so you can
+delete one of them. Nothing is merged automatically.
 
 **Paid content is never used.** Paywalled articles, members-only posts and recipes sold as products (ebooks, Shopify/Gumroad/Patreon/Substack paywalls) are detected and skipped. The bot then falls back to the next source.
 
-Each recipe stores the **creator** (`author`, the Instagram username) and, when it came from a web page, that page (`source`). The site shows them under the title as *by @username* and *Recipe from site.com*.
+Each recipe stores the **creator** (`author`, the Instagram or TikTok username) and, when it came from a web page, that page (`source`). The site shows them under the title as *by @username* and *Recipe from site.com*. When available, `servings`, `prep_time`, `cook_time` and `image` are stored too.
+
+### Processing states and extraction history
+
+Each request is a GitHub issue whose label is its state: `queued` (waiting), `processing`, `done`, `failed`,
+`needs-review`, `needs-local`, and `retry` (waiting for retry). The workflow runs one batch at a time and an
+issue is claimed before it is processed, so a link sent twice is processed once.
+
+Every attempt, successful or not, is appended to **`history.json`** in the same commit as `recipes.json`: time,
+issue, platform, status, the method that worked (caption, website, structured data, video...), whether a link from
+the caption or comments was used, whether the video was downloaded, duration and the error. Query strings of social
+links are not stored, and nothing else about the post is kept. The newest 500 entries are kept
+(`[history] max_entries`). On the site: **Settings → Extraction history**.
 
 ## Folder structure
 
@@ -45,15 +79,20 @@ recipebot/                      Python package (python -m recipebot)
   models.py     pydantic: model output + strict recipes.json record
   clean.py      emoji/bullet/hashtag/numbering cleanup, cuisine/type normalization
   store.py      merge, in-place updates, atomic write, git commit/push with conflict retry
-  urls.py       URL extraction + canonicalization (/reel/, /reels/, /p/ -> /p/<code>/)
+  urls.py       Instagram URL extraction + canonicalization (/reel/, /reels/, /p/ -> /p/<code>/)
+  urlnorm.py    all platforms: tracking-param removal, short-link following, canonical keys, recipe ids
+  history.py    history.json (extraction log): load, merge, cap
   gh.py         GitHub REST helpers
   prompts/      system.txt, caption.txt, media.txt, web.txt, reread.txt  (edit freely; $vars are substituted)
 config.toml     model, fetcher order, Apify actors, web lookup, limits
 index.html      the website (static, no dependencies)
 recipes.json    the data (starts as [])
+history.json    extraction log, written by the bot (created on the first run)
+tests/          Python tests: python -m unittest discover -s tests -t . -v
 scripts/create-labels.ps1
 scripts/check-site.mjs       checks the index.html script and recipes.json before publishing
 scripts/check-shopping.mjs   examples for the combined shopping list (node scripts/check-shopping.mjs)
+scripts/check-list.mjs       shopping list add / dedup / trip tests (node scripts/check-list.mjs)
 ```
 
 ## Setup (one time, about 20 minutes)
@@ -69,7 +108,7 @@ scripts/check-shopping.mjs   examples for the combined shopping list (node scrip
    - Workflow permissions: **Read repository contents** (each workflow grants its own permissions).
    - Fork pull request workflows: **Require approval for all outside collaborators**.
    - Actions permissions: **Allow actions created by GitHub** only. All actions used are `actions/*`.
-4. **Labels.** Run `gh auth login`, then `.\scripts\create-labels.ps1`. If you set this up before editing existed, run it again: it adds the `edit` and `reread` labels. It is safe to re-run, since existing labels are only updated, never deleted.
+4. **Labels.** Run `gh auth login`, then `.\scripts\create-labels.ps1`. If you set this up before editing existed, run it again: it adds the `edit`, `reread`, `delete`, `restore` and `possible-duplicate` labels. It is safe to re-run, since existing labels are only updated, never deleted.
 5. **Gemini key.** Go to https://aistudio.google.com/apikey → Create API key. The free tier is enough. Confirm the model ID with `python -m recipebot --list-models` (see "Changing the Gemini model" below).
 6. **Apify.** Sign up at https://apify.com. Then go to Console → Settings → API & Integrations and copy the **Personal API token**.
    - **Cost:** an Instagram run costs about $0.003, so the free $5/month covers roughly 1,500 runs. A recipe takes 1 run if the caption has it, and up to 3 if the bot also reads more comments and the creator's bio. A website fetch through `apify/cheerio-scraper` is about $0.001. Every run summary logs the month's usage (`apify_usd`).
@@ -89,10 +128,10 @@ scripts/check-shopping.mjs   examples for the combined shopping list (node scrip
 9. **iOS Shortcut** (Shortcuts app → + → name it **Save Recipe**):
    1. Tap **ⓘ** → turn on **Show in Share Sheet**. Receive: **URLs** and **Text** only. If there's no input: **Stop and Respond**.
    2. **Text** action, containing the **Shortcut Input** variable.
-   3. **Match Text**: pattern `https?://(www\.)?instagram\.com/[^\s]+` in **Text**.
+   3. **Match Text**: pattern `https?://[^\s]+` in **Text** (any link: Instagram, TikTok or a recipe website; the bot normalises it). The older pattern `https?://(www\.)?instagram\.com/[^\s]+` still works for Instagram only.
    4. **Get Item from List**: **First Item** from **Matches**.
    5. **If** *Item from List* **does not have any value**:
-      - **Show Notification** "No Instagram link found"
+      - **Show Notification** "No link found"
       - **Stop This Shortcut**
       - **End If**
    6. **Get Contents of URL**:
@@ -215,10 +254,11 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 - Under the title: *by @creator* (opens their Instagram profile) and, when the recipe was taken from a website, *Recipe from site.com* (opens that page).
 - The facts row shows the estimated time (`~1 h 15 min`), number of ingredients and number of steps. Times come from captions or are guessed from the video, so they are shown with `~`.
 - On a phone, Ingredients and Steps are two tabs; on a wide screen they sit side by side.
-- Tap an ingredient to tick it; **Untick all** clears the ticks. Tap a step to highlight where you are. Ticks are kept until you clear them, even after closing the app.
+- Tap ingredients to **select** them for the shopping list (see below). Tap a step to highlight where you are; that is kept until you clear it, even after closing the app.
 - Amounts starting with `~` are estimates (usually read from a video) and are shown in grey. `TBD:` marks a missing detail and is highlighted; recipes with gaps also get a *Review* tag.
-- **Save**, **Share** (the iOS share sheet; on a computer the link is copied) and **Instagram** (opens the original post).
-- **Keep screen on**, **Edit** and **Re-read from video** are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
+- Servings and prep / cook time are shown when the source had them; a photo is shown when a recipe website provided one.
+- **Save**, **Share** (the iOS share sheet; on a computer the link is copied) and **Instagram** / **TikTok** / **Website** (opens the original).
+- **Keep screen on**, **Edit**, **Re-read from video** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
 - Each recipe has its own link (`…/recipes/#/r/<code>`), so a shared link opens straight on that recipe.
 - You come back to the same scroll position and tab when you return to a page.
 
@@ -233,8 +273,8 @@ The **Keep screen on** switch in the recipe page's **More** (⋯) menu stops the
 
 ### Shopping list
 
-- On a recipe page, **Add all to list** adds every ingredient. After ticking what you already have, **Add unticked (n)** adds only the rest.
-- **Choose items** lets you pick any ingredients, ticked or not: tap the ones you want (they get a round mark, so they don't look like your ticks), then **Add selected (n)**. **Cancel**, or leaving the recipe, stops choosing. Your ticks never change.
+- On a recipe page, tap the ingredients you need: each one gets a mark, and the button changes to **Add N items to shopping list**. One tap adds them; there is no second selection step. With nothing selected the button is **Add all to shopping list**. **Clear selection** unselects everything.
+- A toast confirms *Added N items* (with **View list**), and the added rows show **On list**. Items already on the list are never added twice: adding one again only unticks it if you had ticked it off.
 - The List tab has two views and remembers which one you used last:
   - **By recipe**: items grouped by recipe. Adding the same recipe again does not create duplicates; an item you had ticked off is unticked instead. The × next to a recipe removes its whole group.
   - **Combined**: one flat list, A-Z. The same ingredient from different recipes is one entry with the amounts added up (`Eggs — 5`). The recipes it comes from are shown under it in grey.
@@ -243,7 +283,9 @@ The **Keep screen on** switch in the recipe page's **More** (⋯) menu stops the
   - Volumes (tsp, tbsp, cup, ml, l) and weights (g, kg, oz, lb) are converted and added; volume and weight are never mixed. Counted units (cloves, bunches, pinches, cans...) are added per unit, and vague amounts (to taste, for serving) come last: `Parsley — 1 cup + 1 tbsp + 1 bunch`, `Salt — 2 pinches + to taste`.
   - Ranges count the larger number (`4-5 carrots` is 5). If any part is an estimate (`~`), the total is shown with `~`.
   - `salt and pepper` becomes two entries. Lines it cannot read, such as `TBD:` lines, are listed as they are.
-- Tap an item to tick it off. In Combined, ticking an entry ticks every line behind it. **Clear checked** removes ticked items.
+- Tap an item to tick it off. In Combined, ticking an entry ticks every line behind it.
+- **Shopping trips.** Ticks belong to a trip. While you shop, a banner shows *Shopping trip in progress · X of Y ticked*; ticks survive closing the app. A trip ends when you tap **Untick all** (keeps the items, unticks them), **Remove bought** (deletes ticked items) or **Start a new trip now**. If ticks are more than 6 hours old, the banner says they are from your last trip, and the first tick of the next trip unticks the old ones automatically. Each of these actions has an **Undo** in its toast.
+- Recipes you delete are marked *Recipe deleted* on the list rather than removed silently; tap × to remove them.
 - **Copy / Share** sends the items still to buy, in the view on screen, as plain text: the share sheet on a phone (Notes, Messages, Reminders), the clipboard on a computer.
 
 ### Adding a recipe from the site
@@ -251,10 +293,10 @@ The **Keep screen on** switch in the recipe page's **More** (⋯) menu stops the
 Useful on a computer, or on a phone without the Shortcut.
 
 1. Tap **+** on Home or Browse.
-2. Paste an Instagram post or reel link (or tap **Paste**). A whole shared message works too; the first instagram.com link in it is used.
+2. Paste a recipe link (or tap **Paste**): an Instagram post or reel, a TikTok video, or a recipe website. A whole shared message works too; the first link in it is used.
 3. Tap **Send**. The first time, the site asks for the GitHub token (see "The GitHub token" below).
 
-The site checks the link before sending: it must be an https instagram.com post, reel or tv link, or an `instagram.com/share/...` link. Post, reel and tv links are sent in the canonical `https://www.instagram.com/p/<code>/` form. If the recipe is already in the library, nothing is sent and the sheet links to it. Share links are sent unchanged, since only the bot can follow them; its own duplicate check covers them.
+The site checks the link before sending: Instagram profile and story links are refused, tracking parameters are removed, and Instagram post, reel and tv links are sent in the canonical `https://www.instagram.com/p/<code>/` form. If the recipe is already in the library, nothing is sent and the sheet links to it; if it is in **Deleted recipes**, the sheet offers to restore it instead. Share and short links are sent unchanged, since only the bot can follow them; its own duplicate check covers them.
 
 Send creates a `recipe` + `queued` issue, the same as the Shortcut, so the bot starts within a minute. The toast shows the issue number. The **+** sheet lists links sent from this device that haven't arrived yet; while one is fresh, the site checks for new recipes every 20 seconds and shows **Added: name** when it lands. The list is kept on this device only (not in backups) and entries are dropped after a day.
 
@@ -290,6 +332,18 @@ The site checks the token once with GitHub and saves it **on this device only**.
 
 **About the shared address:** every GitHub Pages site on your account lives at `cojocarucristianv.github.io`, so any other Pages site you publish there could read the token. The token can only create issues in `recipes`, so the worst case is spam issues. If you publish other Pages sites, consider a separate token just for the site.
 
+### Deleting a recipe
+
+**More** (⋯) → **Delete recipe** asks for confirmation, then hides the recipe straight away and sends a `delete` issue. The bot marks it with a `deleted` date in `recipes.json`. **Nothing is erased**: the recipe disappears from Home, Browse, search, Saved and the shopping list on every device, and is no longer counted for filters.
+
+- The toast has **Undo**. Later: **Settings → Deleted recipes** lists them with **Restore**; opening a deleted recipe's link also offers **Restore**.
+- Sending a deleted recipe's link again restores it instead of creating a duplicate.
+- Only the repo owner can delete: the bot ignores delete issues from anyone else, the same rule as for new recipes and edits.
+
+### Extraction history
+
+**Settings → Extraction history** (or the button in the **+** sheet) shows the latest attempts from `history.json`: recipe or link, date, issue, platform, how it was read, and the status (*Added*, *Failed*, *Waiting to retry*, *Duplicate*...). Links you sent from this device that haven't been processed yet appear on top as *Waiting*. **Failed only** filters the list; **Retry** on a failed entry reopens its issue with the `retry` label (needs the GitHub token).
+
 ### Re-read from video
 
 **More** (⋯) → **Re-read from video** on a recipe page asks the bot to read the post again: the caption and the video (or images) together, asking for the *complete* ingredient and step lists.
@@ -305,7 +359,9 @@ The site checks the token once with GitHub and saves it **on this device only**.
 
 Saved recipes, ticks, the shopping list, recently opened recipes and your Browse settings are stored **only on the device and browser you use**, in `localStorage`. Nothing is sent to GitHub, and nothing syncs between devices.
 
-The only exception is what you send yourself with **Edit** or **Re-read from video**: those create issues in the repo. The GitHub token they use is stored under its own key (`recipes-token`), separate from the rest, and it is never exported.
+Because the site has no server of its own, **the shopping list and its trip are per device**: there is no cross-device sync. Use **Copy / Share** to send the list to another device, or Export/Import below.
+
+The only exception is what you send yourself with **Edit**, **Re-read from video**, **Delete** / **Restore** or **+**: those create issues in the repo. The GitHub token they use is stored under its own key (`recipes-token`), separate from the rest, and it is never exported.
 
 - Data is stored under each recipe's Instagram code, so it survives new recipes being added and `recipes.json` being reordered. If a recipe is removed from `recipes.json`, its saved entry is simply skipped.
 - The site asks the browser to keep this data permanently (`navigator.storage.persist()`). Whether that is granted is up to the browser; it never shows you a prompt, and Safari decides on its own.
@@ -343,7 +399,10 @@ To move from Safari to the Home Screen app, or to a new phone: Export on the old
 | **Site: "GitHub did not accept the token"** (401) | The token expired, was revoked or was pasted wrong. The site forgets it and asks again; your edit is kept. Paste the current token (the same one as in your Shortcut, if you rotated it there). |
 | **Site: "The token cannot create issues"** (403 / 404) | The token isn't scoped to `recipes`, or Issues isn't set to Read and write. A 404 also happens if Issues is disabled in repo Settings. |
 | **Site: "GitHub refused the request"** (422) | Usually the `recipe` / `edit` / `reread` / `queued` labels don't exist yet. Run `create-labels.ps1` again. |
-| **Site: "That isn't an Instagram post or reel link"** | The pasted text has no https instagram.com `/p/`, `/reel/`, `/reels/`, `/tv/` or `/share/` link (profile and story links don't work). Copy the link from the post's share menu. |
+| **Site: link refused in the + sheet** | The pasted text has no https link, or it is an Instagram profile or story link. Copy the link from the post's share menu. |
+| **`duplicate` on a link you think is new** | The link (after removing tracking parameters and following short links) matches a recipe in the library, possibly one that came from another platform's link to the same web page. The comment links the existing recipe. Use `--force` locally to process it anyway. |
+| **`possible-duplicate` label** | The new recipe's name and ingredients closely match another one. Both are kept; delete the one you don't want. Thresholds: `[dedup]` in `config.toml`. |
+| **"Delete" sent, but the recipe came back** | Open the issue from Settings → Extraction history. A delete that the bot could not apply (for example the recipe had already been removed from `recipes.json`) is reported there and the recipe reappears after 30 minutes. |
 | **Added a link from the site, but it never shows up** | Open the issue from the **+** sheet to see what the bot said (failed, duplicate, needs-local...). Entries leave the waiting list after a day. |
 | **Site: "Not sent"** | The message says why (offline, GitHub error). Your changes are kept, so tap Send again. |
 | **"Edit not applied: changed since you started editing"** | Someone (or a re-read) changed the recipe after you opened Edit. Nothing was overwritten. Reload the recipe and make the edit again. |
@@ -373,4 +432,4 @@ Plan the cooking as a schedule rather than a plain step list: which steps can ru
 
 ### More sources
 
-TikTok and YouTube Shorts links, using the same pipeline with other fetchers.
+YouTube Shorts links, using the same pipeline with yt-dlp (`FETCHERS` in `fetchers.py`, `urlnorm.platform`).

@@ -1,7 +1,8 @@
 """Find the full recipe on the web when the post itself does not contain it.
 
 Where it looks, in order:
-  1. links in the caption or in the creator's own comments,
+  1. links in the caption, then in the creator's own comments, then in other people's comments
+     (short links such as bit.ly or tr.ee are followed first, so the real page is judged),
   2. the creator's bio links: link pages (Linktree and similar, or a "/links" page on the
      creator's site) and the creator's own website, searched for the dish through the
      WordPress search API or the sitemap.
@@ -21,11 +22,9 @@ Rules:
 from __future__ import annotations
 
 import html as htmllib
-import ipaddress
 import json
 import os
 import re
-import socket
 import sys
 import time
 import unicodedata
@@ -35,6 +34,8 @@ from typing import Callable
 from urllib.parse import quote_plus, urljoin, urlparse
 
 import requests
+
+from . import urlnorm
 
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -81,19 +82,10 @@ def _host_in(host: str, names: list[str]) -> bool:
 
 def _check_public(url: str) -> None:
     """Raise WebError unless url is http(s) on a public host (no private, loopback or link-local IPs)."""
-    p = urlparse(url)
-    if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
-        raise WebError(f"not a public web link: {url[:120]}")
-    if p.port not in (None, 80, 443):
-        raise WebError(f"unusual port in {url[:120]}")
     try:
-        infos = socket.getaddrinfo(p.hostname, None)
-    except OSError:
-        raise WebError(f"host not found: {p.hostname}") from None
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global or ip.is_multicast:
-            raise WebError(f"{p.hostname} is not a public host")
+        urlnorm.check_public(url)
+    except urlnorm.InvalidUrl as e:
+        raise WebError(str(e)) from None
 
 
 # Links in text: full URLs, "www." links and bare domains with a path ("site.com/recipe").
@@ -364,6 +356,24 @@ class WebRecipe:
     steps: list[str]
     minutes: int | None = None
     servings: str = ""
+    prep_minutes: int | None = None
+    cook_minutes: int | None = None
+    image: str = ""
+    cuisine: str = ""
+    category: str = ""
+
+
+def _first_str(v) -> str:
+    """First usable string of a schema.org value that may be a string, list or object."""
+    if isinstance(v, list):
+        for x in v:
+            s = _first_str(x)
+            if s:
+                return s
+        return ""
+    if isinstance(v, dict):
+        return _first_str(v.get("url") or v.get("contentUrl") or v.get("name") or "")
+    return clean_text(v) if v else ""
 
 
 def ld_recipe(html: str) -> WebRecipe | None:
@@ -382,8 +392,28 @@ def ld_recipe(html: str) -> WebRecipe | None:
             minutes = sum(p for p in parts if p) or None
         y = o.get("recipeYield")
         servings = clean_text(y[0] if isinstance(y, list) and y else y) if y else ""
-        return WebRecipe(clean_text(o.get("name")), ings, steps, minutes, servings)
+        image = _first_str(o.get("image"))
+        return WebRecipe(clean_text(o.get("name")), ings, steps, minutes, servings[:60],
+                         iso_minutes(o.get("prepTime")), iso_minutes(o.get("cookTime")),
+                         image if image.startswith("https://") and len(image) <= 500 else "",
+                         _first_str(o.get("recipeCuisine"))[:40], _first_str(o.get("recipeCategory"))[:40])
     return None
+
+
+def og_image(page: "Page") -> str:
+    m = re.search(r"<meta[^>]+property=[\"']og:image(?::secure_url)?[\"'][^>]+content=[\"'](https://[^\"']+)", page.text, re.I)
+    u = htmllib.unescape(m.group(1)) if m else ""
+    return u if len(u) <= 500 and " " not in u else ""
+
+
+def canonical_link(page: "Page") -> str:
+    """The page's own <link rel="canonical"> (absolute), or ""."""
+    m = (re.search(r"<link[^>]+rel=[\"']canonical[\"'][^>]+href=[\"']([^\"']+)", page.text, re.I)
+         or re.search(r"<link[^>]+href=[\"']([^\"']+)[\"'][^>]+rel=[\"']canonical[\"']", page.text, re.I))
+    if not m:
+        return ""
+    u = urljoin(page.url, htmllib.unescape(m.group(1).strip()))
+    return u if u.startswith(("http://", "https://")) else ""
 
 
 _PAYWALL_RE = re.compile(
@@ -523,9 +553,14 @@ def _slug_text(url: str) -> str:
 class Found:
     url: str
     title: str
-    via: str  # "caption link" | "comment link" | "bio link"
+    via: str  # "caption link" | "comment link" | "other comment link" | "bio link" | "submitted page"
     recipe: WebRecipe | None = None  # schema.org data, used word for word
     text: str = ""  # readable page text, for Gemini, when there is no schema.org data
+    image: str = ""  # og:image when the schema.org data has none
+
+# Links the creator gave for this very post: a page there with recipe data needs a looser
+# name match than a page found by searching the creator's site.
+EXPLICIT = ("caption link", "comment link")
 
 
 @dataclass
@@ -537,6 +572,7 @@ class Lookup:
     comment_links: list[str]
     creator_ids: list[str]  # username, full name: used to recognise the creator's own site
     bio_links: Callable[[], list[tuple[str, str]]]  # loaded only when needed (costs an Apify run)
+    other_links: list[str] = field(default_factory=list)  # links in other people's comments
     tried: list[str] = field(default_factory=list)
 
 
@@ -554,6 +590,22 @@ class Finder:
         self.skip = list(self.wcfg.get("skip_hosts") or [])
         self.hubs = list(self.wcfg.get("link_pages") or [])
         self.min_score = float(self.wcfg.get("min_name_score", 0.7))
+        self.min_link_score = float(self.wcfg.get("min_link_score", 0.4))
+
+    def expand(self, url: str) -> str:
+        """Follows short links (bit.ly, tr.ee...) to the page they point to; "" if that fails."""
+        if host_of(url) not in urlnorm.SHORTENERS:
+            return url
+        if self.web.fetches >= int(self.wcfg.get("max_fetches", 15)) or self.web.time_left() < 15:
+            return ""
+        self.web.fetches += 1
+        try:
+            final = urlnorm.follow(url, timeout=float(self.wcfg.get("timeout_s", 12)), session=self.web.session)
+        except (urlnorm.InvalidUrl, ValueError):
+            return ""
+        if final != url:
+            _log(status="web-short-link", url=url[:120], to=final[:200])
+        return "" if host_of(final) in urlnorm.SHORTENERS else final
 
     # ---- helpers
 
@@ -645,16 +697,17 @@ class Finder:
         rec = ld_recipe(page.text)
         if rec:
             s = self.score(lk, rec.name, title)
-            ok = s >= self.min_score or (
+            ok = (not lk.dish and via in EXPLICIT + ("submitted page",)) or s >= self.min_score or (via in EXPLICIT and s >= self.min_link_score) or (
                 s >= 0.4 and lk.known_ingredients
                 and ingredient_overlap(lk.known_ingredients, rec.ingredients) >= 0.6)
             if ok:
-                return Found(page.url, rec.name or title, via, recipe=rec)
+                return Found(page.url, rec.name or title, via, recipe=rec, image=rec.image or og_image(page))
             _log(status="web-skip", url=page.url[:200], reason=f"other dish ({rec.name[:60]!r}, score {s:.2f})")
             return None
         text = readable_text(page.text, int(self.wcfg.get("max_text_chars", 12000)))
-        if self.score(lk, title) >= self.min_score and looks_like_recipe_text(text):
-            return Found(page.url, title, via, text=text)
+        need = self.min_link_score if via in EXPLICIT else self.min_score
+        if ((not lk.dish and via in EXPLICIT) or self.score(lk, title) >= need) and looks_like_recipe_text(text):
+            return Found(page.url, title, via, text=text, image=og_image(page))
         return None
 
     # ---- main
@@ -663,18 +716,29 @@ class Finder:
         # (score, url, via): links the creator gave for this post come first.
         cands: list[tuple[float, str, str]] = []
         hubs: list[tuple[str, str]] = []
-        for via, links in (("caption link", lk.caption_links), ("comment link", lk.comment_links)):
+        sources = (("caption link", lk.caption_links, 3.0), ("comment link", lk.comment_links, 2.5),
+                   ("other comment link", lk.other_links, 1.0))
+        seen: set[str] = set()
+        for via, links, prio in sources:
             for u in links:
-                if not self.usable(u):
+                u = self.expand(u)
+                k = urlnorm.key(u) if u else ""
+                if not u or k in seen:
                     continue
-                (hubs.append((u, via)) if self.is_hub(u) else cands.append((2.0, u, via)))
+                seen.add(k)
+                if self.is_hub(u):
+                    if via != "other comment link":  # someone else's link page is not the creator's
+                        hubs.append((u, via))
+                elif self.usable(u):
+                    cands.append((prio, u, via))
         found = self._try(lk, cands)
         if found:
             return found
 
         if not hubs and self.wcfg.get("follow_bio_links", True):
             for _, u in lk.bio_links():
-                if self.usable(u) or self.is_hub(u):
+                u = self.expand(u)
+                if u and (self.usable(u) or self.is_hub(u)):
                     hubs.append((u, "bio link"))
         roots: list[tuple[str, str]] = []
         cands = []
@@ -726,3 +790,29 @@ class Finder:
                 if found:
                     return found
         return None
+
+
+def read_page(web: Web, url: str) -> Found | None:
+    """A recipe page submitted directly. Raises WebError when the page cannot be fetched.
+
+    Returns Found with schema.org data (used word for word) or with the readable text (for
+    Gemini) when the page looks like a recipe, else None. Paid pages are refused.
+    """
+    page = web.fetch(url)
+    if isinstance(page, Exception):
+        raise page if isinstance(page, WebError) else WebError(str(page))
+    paid = paid_reason(page)
+    if paid:
+        raise PaidContent(f"This page is {paid}, so it is not used")
+    rec = ld_recipe(page.text)
+    title = page_title(page)
+    if rec:
+        return Found(page.url, rec.name or title, "submitted page", recipe=rec, image=rec.image or og_image(page))
+    text = readable_text(page.text, int(web.wcfg.get("max_text_chars", 12000)))
+    if looks_like_recipe_text(text):
+        return Found(page.url, title, "submitted page", text=text, image=og_image(page))
+    return None
+
+
+class PaidContent(WebError):
+    """A paywalled page or a recipe sold as a product: never used."""

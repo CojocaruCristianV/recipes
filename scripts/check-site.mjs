@@ -9,7 +9,7 @@
 // Exits with 1 and prints the file line of the problem when something is wrong.
 // No dependencies: it only uses Node's built-in parser (vm.Script compiles without running).
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const htmlPath = process.argv[2] || "index.html";
@@ -52,7 +52,10 @@ if (!count) fail(htmlPath + ": no inline <script> found");
 
 // ----- recipes.json -----
 // Same rules as recipebot/models.py (Recipe). Keep the two in step.
-const URL_RE = /^https:\/\/www\.instagram\.com\/p\/[A-Za-z0-9_-]{5,}\/$/;
+// Instagram post, TikTok video or web page, in the canonical form of recipebot/urlnorm.py.
+const URL_RE = /^(https:\/\/www\.instagram\.com\/p\/[A-Za-z0-9_-]{5,}\/|https:\/\/www\.tiktok\.com\/@[A-Za-z0-9._]{0,30}\/video\/\d{6,25}|https?:\/\/[^\s\/?#]+\.[^\s\/?#]+(?:\/\S*)?)$/;
+const IMAGE_RE = /^(https:\/\/\S+)?$/;
+const OPT_DATE_RE = /^(\d{4}-\d{2}-\d{2})?$/;
 const AUTHOR_RE = /^([A-Za-z0-9._]{1,30})?$/;
 const SOURCE_RE = /^(https?:\/\/\S+)?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -67,11 +70,16 @@ function entryProblems(r) {
   ["name", "cuisine", "type"].forEach((k) => { if (!filled(r[k])) out.push(k + " must be a non-empty string"); });
   if (!isStr(r.time)) out.push("time must be a string");
   ["ingredients", "steps"].forEach((k) => { if (!strList(r[k])) out.push(k + " must be a non-empty list of non-empty strings"); });
-  if (!isStr(r.url) || !URL_RE.test(r.url)) out.push("url must look like https://www.instagram.com/p/<code>/");
+  if (!isStr(r.url) || r.url.length > 500 || !URL_RE.test(r.url)) out.push("url must be a canonical Instagram post, TikTok video or web page link");
   if (r.author !== undefined && !(isStr(r.author) && AUTHOR_RE.test(r.author))) out.push("author must be an Instagram username (or empty)");
   if (r.source !== undefined && !(isStr(r.source) && r.source.length <= 500 && SOURCE_RE.test(r.source))) out.push("source must be an http(s) link (or empty)");
   if (typeof r.needs_review !== "boolean") out.push("needs_review must be true or false");
   if (!isStr(r.added) || !DATE_RE.test(r.added)) out.push("added must be a date like 2026-01-31");
+  [["servings", 60], ["prep_time", 40], ["cook_time", 40]].forEach(([k, n]) => {
+    if (r[k] !== undefined && !(isStr(r[k]) && r[k].length <= n)) out.push(k + " must be text of at most " + n + " characters");
+  });
+  if (r.image !== undefined && !(isStr(r.image) && r.image.length <= 500 && IMAGE_RE.test(r.image))) out.push("image must be an https link (or empty)");
+  if (r.deleted !== undefined && !(isStr(r.deleted) && OPT_DATE_RE.test(r.deleted))) out.push("deleted must be a date like 2026-01-31 (or empty)");
   return out;
 }
 
@@ -94,6 +102,22 @@ try {
   }
 } catch (e) {
   fail(jsonPath + ": " + e.message);
+}
+
+// ----- history.json (optional; written by the bot) -----
+const histPath = process.argv[4] || jsonPath.replace(/recipes\.json$/, "history.json");
+if (histPath !== jsonPath && existsSync(histPath)) {
+  try {
+    const h = JSON.parse(readFileSync(histPath, "utf8"));
+    if (!Array.isArray(h)) fail(histPath + ": expected a JSON array");
+    else {
+      const bad = h.findIndex((e) => !e || typeof e !== "object" || !isStr(e.at) || !isStr(e.status));
+      if (bad >= 0) fail(histPath + ": entry " + (bad + 1) + " needs at least 'at' and 'status'");
+      else console.log("OK    " + histPath + ": valid JSON, " + h.length + " entries");
+    }
+  } catch (e) {
+    fail(histPath + ": " + e.message);
+  }
 }
 
 process.exit(failed ? 1 : 0);

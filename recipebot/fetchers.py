@@ -1,4 +1,4 @@
-"""Fetch Instagram post data through a configurable fetcher chain.
+"""Fetch Instagram and TikTok post data through a configurable fetcher chain.
 
 Each fetcher returns a Post (caption + media references). Media bytes are only
 downloaded later, on demand, via Post.download(dir).
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -92,6 +92,10 @@ class Post:
     creator_comments: list[str] = field(default_factory=list)
     # Loads more comments (a separate Apify run); only used when the caption points to them.
     _more_comments: Callable[[], list[str]] | None = field(default=None, repr=False)
+    # "instagram" | "tiktok"
+    platform: str = "instagram"
+    # Comments by other people (only their links are used, and only after the creator's own).
+    other_comments: list[str] = field(default_factory=list)
 
     def more_comments(self) -> list[str]:
         """The creator's comments from a deeper comments fetch ([] if not available)."""
@@ -144,10 +148,21 @@ def download_cdn(urls: list[str], dest: Path, default_mime: str, max_mb: int) ->
         ext = ".mp4" if default_mime.startswith("video/") else ".jpg"
         path = dest / f"media_{i}{ext}"
         try:
-            with requests.get(url, headers={"User-Agent": UA}, stream=True, timeout=60,
-                              allow_redirects=False) as r:
-                if r.status_code in (301, 302, 303, 307, 308):
+            # Instagram's CDN redirects between its own hosts (e.g. to another edge server).
+            # Those hops are followed; a redirect to any other host is refused.
+            r = None
+            for _ in range(4):
+                r = requests.get(url, headers={"User-Agent": UA}, stream=True, timeout=60, allow_redirects=False)
+                if r.status_code not in (301, 302, 303, 307, 308):
+                    break
+                nxt = urljoin(url, r.headers.get("Location") or "")
+                r.close()
+                if not _is_cdn(nxt):
                     raise FetchError("Media download was redirected away from the CDN")
+                url = nxt
+            else:
+                raise FetchError("Media download was redirected too many times")
+            with r:
                 if r.status_code in (401, 403, 429):
                     raise Blocked(f"CDN returned {r.status_code}")
                 r.raise_for_status()
@@ -215,9 +230,19 @@ def _owner_texts(comments: list, owner: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def _other_texts(comments: list, owner: str) -> list[str]:
+    """Texts of top-level comments written by anyone but the post owner."""
+    out = []
+    for c in comments or []:
+        if isinstance(c, dict) and c.get("text") and str(c.get("ownerUsername") or "").lower() != (owner or "").lower():
+            out.append(str(c["text"]))
+    return list(dict.fromkeys(out))
+
+
 def fetch_comments(url: str, owner: str, cfg: dict) -> list[str]:
     """The creator's comments on a post, from a separate comments run (up to 50 comments)."""
-    items = _apify_run({"directUrls": [url], "resultsType": "comments", "resultsLimit": 50}, cfg, limit=60)
+    n = int(cfg["fetch"].get("comments_limit", 30))
+    items = _apify_run({"directUrls": [url], "resultsType": "comments", "resultsLimit": n}, cfg, limit=n + 10)
     return _owner_texts(items, owner)
 
 
@@ -327,7 +352,7 @@ def fetch_apify(url: str, cfg: dict) -> Post:
     return Post(url, caption, kind, "apify", videos, images, _dl if (videos or images) else None,
                 author=owner, author_name=str(item.get("ownerFullName") or ""),
                 creator_comments=_owner_texts(item.get("latestComments") or [], owner),
-                _more_comments=more)
+                _more_comments=more, other_comments=_other_texts(item.get("latestComments") or [], owner))
 
 
 # --------------------------------------------------------------------------- yt-dlp
@@ -373,7 +398,7 @@ def _cookiefile() -> str | None:
     return path
 
 
-def fetch_ytdlp(url: str, cfg: dict) -> Post:
+def fetch_ytdlp(url: str, cfg: dict, platform: str = "instagram") -> Post:
     try:
         import yt_dlp
         from yt_dlp.utils import DownloadError
@@ -429,25 +454,53 @@ def fetch_ytdlp(url: str, cfg: dict) -> Post:
         files = sorted(p for p in dest.iterdir() if p.is_file() and not p.name.endswith(".part"))
         return [MediaFile(p, _guess_mime(p, None, "video/mp4")) for p in files]
 
+    if platform == "tiktok":
+        # yt-dlp cannot read TikTok comments; the description, the bio link and the video are used.
+        return Post(url, caption, kind, "ytdlp", _downloader=_dl if has_video else None, author=owner,
+                    author_name=str(info.get("channel") or ""), platform="tiktok")
     return Post(url, caption, kind, "ytdlp", _downloader=_dl if has_video else None, author=owner,
                 _more_comments=(lambda: fetch_comments(url, owner, cfg)) if owner else None)
 
 
 # --------------------------------------------------------------------------- chain
 
-FETCHERS: dict[str, Callable[[str, dict], Post]] = {
-    "apify": fetch_apify,
-    "ytdlp": fetch_ytdlp,
+_TT_BIO_RE = re.compile(r'"bioLink"\s*:\s*\{[^{}]*?"link"\s*:\s*"([^"]+)"')
+
+
+def tiktok_bio_links(username: str, cfg: dict) -> list[tuple[str, str]]:
+    """The link in a TikTok creator's bio, read from their public profile page ([] if not found).
+
+    Free (a plain page request). TikTok often serves a page without it to scripts; that is fine.
+    """
+    key = "tt:" + username.lower()
+    if key in _PROFILE_CACHE:
+        return _PROFILE_CACHE[key]
+    links: list[tuple[str, str]] = []
+    try:
+        r = requests.get(f"https://www.tiktok.com/@{username}", headers={"User-Agent": UA}, timeout=15)
+        if r.ok:
+            for u in _TT_BIO_RE.findall(r.text[:3_000_000]):
+                u = u.encode().decode("unicode_escape") if "\\u" in u else u
+                links.append(("", u if u.startswith("http") else "https://" + u))
+    except requests.RequestException as e:
+        _log(status="profile-error", author=username, platform="tiktok", error=type(e).__name__)
+    _PROFILE_CACHE[key] = links
+    return links
+
+
+FETCHERS: dict[str, dict[str, Callable[[str, dict], Post]]] = {
+    "instagram": {"apify": fetch_apify, "ytdlp": fetch_ytdlp},
+    "tiktok": {"ytdlp": lambda url, cfg: fetch_ytdlp(url, cfg, platform="tiktok")},
 }
 
 
-def fetch(url: str, cfg: dict, order: list[str]) -> Post:
+def fetch(url: str, cfg: dict, order: list[str], platform: str = "instagram") -> Post:
     """Try fetchers in order. Raises AllBlocked or FetchError if none succeeds."""
     errors: list[FetchError] = []
     for name in order:
-        fn = FETCHERS.get(name)
+        fn = FETCHERS.get(platform, {}).get(name)
         if fn is None:
-            errors.append(FetchError(f"Unknown fetcher {name!r}"))
+            errors.append(FetchError(f"No fetcher {name!r} for {platform}"))
             continue
         try:
             return fn(url, cfg)
