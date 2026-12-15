@@ -109,7 +109,7 @@
   /* ===== page header ===== */
   .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 10px 0 18px; }
   .head-btns { display: flex; gap: 6px; flex: none; }
-  .state-act { margin-top: 16px; }
+  .state-act { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
   .add-wait { margin: 0; padding-left: 18px; }
   .add-wait li { margin: 4px 0; }
   .page-head .titles { min-width: 0; }
@@ -2041,11 +2041,13 @@
     if (!r) {
       const d = deletedById.get(id);
       if (d) {
-        const p = localDel.get(id);
+        const p = localDel.get(id), w = adds.find(id);
         return '<div class="backbar">' + backBtn + "</div>" +
           '<div class="state"><b>' + esc(d.name) + " was deleted</b>" +
-          (p ? "The deletion is being applied (#" + esc(p.n) + ")." : "Deleted " + esc(d.deleted) + ". It is hidden from your recipes.") +
-          '<div class="state-act"><button class="btn" type="button" data-act="restore" data-id="' + esc(id) + '">Restore recipe</button></div></div>';
+          (w ? "It is being read again from scratch (#" + esc(w.n) + "). The new version shows here when it is ready."
+            : p ? "The deletion is being applied (#" + esc(p.n) + ")." : "Deleted " + esc(d.deleted) + ". It is hidden from your recipes.") +
+          (w ? "" : '<div class="state-act"><button class="btn" type="button" data-act="restore" data-id="' + esc(id) + '">Restore recipe</button>' +
+            '<button class="btn ghost" type="button" data-act="readAgain" data-id="' + esc(id) + '">Read again from scratch</button></div>') + "</div>";
       }
       return '<div class="backbar">' + backBtn + "</div>" +
         '<div class="state"><b>Recipe not found</b>It may have been removed or its link changed.' +
@@ -2379,13 +2381,21 @@
       if (ch) this.save();
     },
   };
-  // Deletes and restores sent from this device and not applied yet: { <id>: { kind, n: issue, at: ms } }.
-  // Stored on this device (own key, not part of a backup) so the recipe stays hidden after a reload.
+  // Deletes and restores sent from this device and not applied yet: { <id>: { kind, n: issue, at: ms, was } }.
+  // `was` is the recipe's "deleted" value in recipes.json when it was sent. Stored on this device
+  // (own key, not part of a backup) so the recipe stays hidden after a reload.
   const DELS_KEY = "recipes-dels";
   const localDel = {
     map: (() => { try { const m = JSON.parse(localStorage.getItem(DELS_KEY) || "{}"); return m && typeof m === "object" ? m : {}; } catch (_) { return {}; } })(),
     save() { try { localStorage.setItem(DELS_KEY, JSON.stringify(this.map)); } catch (_) {} },
-    add(id, kind, n) { this.map[id] = { kind, n, at: Date.now() }; this.save(); watchPending(); },
+    add(id, kind, n) {
+      const r = allRecipes.find((x) => x._id === id);
+      this.map[id] = { kind, n, at: Date.now(), was: (r && r.deleted) || "" };
+      this.save();
+      checkDeletes(); // recipes.json may already agree (e.g. a delete right after an Undo)
+      watchPending();
+    },
+    drop(id) { if (this.map[id]) { delete this.map[id]; this.save(); applyDeletes(); } },
     get(id) { const p = this.map[id]; return p && Date.now() - p.at < PENDING_MS ? p : null; },
     any() { return Object.keys(this.map).some((id) => this.get(id)); },
     prune() {
@@ -2394,12 +2404,17 @@
       if (ch) this.save();
     },
   };
-  // Called whenever recipes.json changed: a delete or restore is done once the file agrees with it.
+  // Called whenever recipes.json changed. The local mark goes once the file agrees with it, or as
+  // soon as the recipe's "deleted" value changed in any way since it was sent: from then on the bot
+  // has acted on it (or on a later request, such as sharing the link again), so the file decides.
+  // Without the second rule a stale mark could hide a recipe the bot had just brought back.
   function checkDeletes() {
     let ch = false;
     allRecipes.forEach((r) => {
       const p = localDel.map[r._id];
-      if (p && (p.kind === "delete") === !!r.deleted) { delete localDel.map[r._id]; ch = true; }
+      if (!p) return;
+      const now = r.deleted || "";
+      if ((p.kind === "delete") === !!now || (typeof p.was === "string" && now !== p.was)) { delete localDel.map[r._id]; ch = true; }
     });
     if (ch) { localDel.save(); applyDeletes(); }
   }
@@ -2692,10 +2707,12 @@
   }
 
   // The "Add a recipe" sheet. addDup holds the code of a recipe already in the library.
-  let addDraft = "", addErr = "", addDup = "";
+  // addRedo: the deleted recipe the sheet has offered to read again (the next Send does it).
+  let addDraft = "", addErr = "", addDup = "", addRedo = "";
   function openAddSheet() {
     addErr = "";
     addDup = "";
+    addRedo = "";
     adds.prune();
     openSheet({ title: "Add a recipe", body: addBody, foot: addFoot });
     const el = $("#addIn");
@@ -2716,7 +2733,8 @@
       (dup ? '<div class="note-pending" role="status">Already in your recipes: <a href="#/r/' + encodeURIComponent(dup._id) + '">' +
         esc(dup.name) + "</a></div>" : "") +
       (del ? '<div class="note-pending" role="status">This recipe is in Deleted recipes: <b>' + esc(del.name) + "</b>. " +
-        '<button class="link-btn" type="button" data-act="restore" data-id="' + esc(del._id) + '">Restore it</button></div>' : "") +
+        "Tap <b>Read again</b> to read it from scratch; the new version replaces the deleted one. Or " +
+        '<button class="link-btn" type="button" data-act="restore" data-id="' + esc(del._id) + '">restore the old version</button>.</div>' : "") +
       (addErr ? '<div class="note-review" role="alert">' + esc(addErr) + "</div>" : "") +
       (adds.list.length ? '<section class="fgroup"><h3>Waiting for the bot</h3><ul class="add-wait">' +
         adds.list.map((x) => "<li>" + esc(x.label || x.code || "Shared link") + " (" + issue(x.n) + ")</li>").join("") +
@@ -2724,7 +2742,8 @@
       '<div class="set-btns"><button class="btn ghost" type="button" data-act="openHistory">' + icon("history") + "Extraction history</button></div>";
   }
   const addFoot = () => '<button class="btn ghost" type="button" data-act="closeSheet">Cancel</button>' +
-    '<button class="btn" type="button" data-act="addSend"' + (sending ? " disabled" : "") + ">" + (sending ? "Sending..." : "Send") + "</button>";
+    '<button class="btn" type="button" data-act="addSend"' + (sending ? " disabled" : "") + ">" +
+      (sending ? "Sending..." : addDup && addRedo === addDup && !libraryMatch(addDup) ? "Read again" : "Send") + "</button>";
 
   // Checks the pasted text; returns the link to send, or null after setting why not.
   function addCheck() {
@@ -2734,7 +2753,9 @@
     const p = parseLink(addDraft);
     if (!p) { addErr = "That isn't a link. Paste a link to an Instagram post, a TikTok video or a recipe page."; return null; }
     if (p.error) { addErr = p.error; return null; }
-    if (p.code && (libraryMatch(p.code) || deletedById.has(p.code))) { addDup = p.code; return null; }
+    if (p.code && libraryMatch(p.code)) { addDup = p.code; return null; }
+    // A deleted recipe: the first Send explains the choice, the second one reads it again.
+    if (p.code && deletedById.has(p.code) && addRedo !== p.code) { addDup = addRedo = p.code; return null; }
     const w = adds.find(p.code);
     if (w) { addErr = "This link was already sent (#" + w.n + ") and is waiting for the bot."; return null; }
     return p;
@@ -2744,6 +2765,8 @@
     const body = p.url + "\n\nAdded from the website.";
     const sent = await postIssue("Recipe: " + p.url.slice(0, 150), body, ["recipe", "queued"], () => sendAdd(p));
     if (!sent) return;
+    // Reading a deleted recipe again replaces it: a pending local delete must not hide the new version.
+    if (p.code) localDel.drop(p.code);
     adds.add(p.code, sent.number, p.plat === "web" ? new URL(p.url).hostname.replace(/^www\./, "") : "");
     addDraft = "";
     closeSheet(true);
@@ -3250,6 +3273,13 @@
       deleteTarget = r;
     },
     deleteSend() { const r = deleteTarget; if (r) withToken(() => sendDelete(r)); },
+    // A deleted recipe that was read wrong: send its link again; the bot reads it from scratch.
+    readAgain(el) {
+      const d = deletedById.get(el.dataset.id);
+      if (!d) { toast("This recipe is not deleted"); return; }
+      if (adds.find(d._id)) { toast("Already sent; waiting for the bot"); return; }
+      withToken(async () => { await sendAdd({ url: d.url, code: d._id, plat: d._plat }); refresh(); });
+    },
     restore(el) {
       const r = deletedById.get(el.dataset.id);
       if (!r) { toast("This recipe is not deleted"); return; }
