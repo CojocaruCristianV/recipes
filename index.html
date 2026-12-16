@@ -2207,7 +2207,7 @@
     }
     if (s === 422) {
       throw new GhError(s, "GitHub refused the request" + (detail ? " (" + detail + ")" : "") +
-        ". If the recipe, edit, reread or queued labels are missing, run scripts/create-labels.ps1.");
+        ". If the recipe, edit, reread or queued labels are missing, run scripts/create-labels.py (or create-labels.ps1).");
     }
     throw new GhError(s, "GitHub error " + s + (detail ? ": " + detail : "") + ". Try again in a moment.");
   }
