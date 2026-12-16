@@ -105,7 +105,7 @@ history.json    extraction log, written by the bot (created on the first run)
 migration/      manifest.json: the bulk import's list of links and what happened to each
 tests/          Python tests: python -m unittest discover -s tests -t . -v
 scripts/check-site.mjs       checks the index.html script and recipes.json before publishing
-scripts/check-shopping.mjs   examples for the combined shopping list (node scripts/check-shopping.mjs)
+scripts/check-shopping.mjs   examples for the combined shopping list and the recipe page's 2x / metric / US amounts (node scripts/check-shopping.mjs)
 scripts/check-list.mjs       shopping list add / dedup / trip tests (node scripts/check-list.mjs)
 ```
 
@@ -250,6 +250,7 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 - The facts row shows the estimated time (`~1 h 15 min`), number of ingredients and number of steps. Times come from captions or are guessed from the video, so they are shown with `~`.
 - On a phone, Ingredients and Steps are two tabs; on a wide screen they sit side by side.
 - Tap ingredients to **select** them for the shopping list (see below). Tap a step to highlight where you are; that is kept until you clear it, even after closing the app.
+- **½× 1× 2× 3×** above the ingredients multiply the amounts (and the servings, when known). The units menu shows them **as written**, in **metric** (cups and ounces to ml and g) or in **US** units (ml and g to cups, spoons, oz and lb); teaspoons and tablespoons are kept in both. Oven temperatures in the steps are converted too (180 °C = 350 °F). Only amounts are changed; the rest of each line stays as written, and amounts inside the steps are not multiplied. **Add to shopping list** adds the amounts as shown. The multiplier is kept per recipe while the app is open; the units choice is remembered.
 - Amounts starting with `~` are estimates (usually read from a video) and are shown in grey. `TBD:` marks a missing detail and is highlighted; recipes with gaps also get a *Review* tag.
 - Servings and prep / cook time are shown when the source had them; a photo is shown when a recipe website provided one.
 - **Save**, **Share** (the iOS share sheet; on a computer the link is copied) and **Instagram** / **TikTok** / **Website** (opens the original).

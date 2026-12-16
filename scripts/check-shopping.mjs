@@ -1,9 +1,12 @@
-// Checks the combined shopping list (the SHOP block in index.html).
+// Checks the combined shopping list (the SHOP block in index.html), and the recipe page's
+// amounts: multiplied (1/2x, 2x, 3x) and converted to metric or US units.
 //
 // - Runs the ingredient matching on fixed examples (same ingredient written in different ways,
 //   amounts added up, unit conversions, vague amounts) and fails when a result changes.
 // - Reads every ingredient in recipes.json and lists the lines it could not read, so new
 //   recipe formats can be handled. Those lines are still shown on the list, unchanged.
+// - Multiplies and converts fixed example lines and temperatures, and checks that every line in
+//   recipes.json is shown unchanged as written and gives clean text in every other setting.
 //
 // Usage: node scripts/check-shopping.mjs [index.html] [recipes.json] [--all]
 //   --all  also prints how every ingredient in recipes.json was read.
@@ -94,6 +97,61 @@ expectList("ticked lines are not counted until every line is ticked",
   if (got === want) passed++; else { failed++; console.log("FAIL fmtNum(" + x + ") = " + got + ", want " + want); }
 });
 
+// ----- recipe page: amounts multiplied and converted -----
+function expectLine(line, f, sys, want) {
+  const got = SHOP.scaleLine(line, f, sys);
+  if (got === want) { passed++; return; }
+  failed++;
+  console.log("FAIL scaleLine(" + JSON.stringify(line) + ", " + f + ", " + JSON.stringify(sys) + ")\n  want: " + want + "\n  got:  " + got);
+}
+// Multiplied, units as written.
+expectLine("2 tbsp soy sauce", 0.5, "", "1 tbsp soy sauce");
+expectLine("1 1/2 cups flour", 0.5, "", "3/4 cup flour");
+expectLine("\u00bd cup sugar", 3, "", "1 1/2 cups sugar");
+expectLine("1/3 cup oil", 0.5, "", "1/6 cup oil");
+expectLine("200g flour", 2, "", "400g flour");
+expectLine("~1/4 tsp white pepper", 2, "", "~1/2 tsp white pepper");
+expectLine("2-3 cloves garlic", 2, "", "4-6 cloves garlic");
+expectLine("1 clove garlic", 3, "", "3 cloves garlic");
+expectLine("1 tablespoon butter", 2, "", "2 tablespoons butter");
+expectLine("1/2 cup + 2 tbsp milk", 2, "", "1 cup + 4 tbsp milk");
+expectLine("1 egg, beaten", 2, "", "2 eggs, beaten");
+expectLine("2 eggs", 0.5, "", "1 egg");
+expectLine("1 egg yolk", 2, "", "2 egg yolk");
+expectLine("~1 can (400 ml) coconut milk", 2, "", "~2 cans (400 ml) coconut milk");
+expectLine("1 (28 oz) can diced tomatoes", 2, "", "2 (28 oz) can diced tomatoes");
+expectLine("1 pound (500 grams) ground sirloin", 2, "", "2 pounds (1000 grams) ground sirloin");
+expectLine("2 x 400g tins tomatoes", 0.5, "", "1 x 400g tins tomatoes");
+// Not amounts: left alone.
+["18% cream", "5-spice powder", "00 flour", "9 inch pie crust", "Salt, to taste", "TBD: amount of rice"].forEach((l) => expectLine(l, 2, "", l));
+// Converted.
+expectLine("1 cup (120 g) flour", 1, "metric", "120 g flour");
+expectLine("1 cup (120 g) flour", 1, "us", "1 cup flour");
+expectLine("16 ounces (500 milliliters) beef broth", 1, "metric", "500 milliliters beef broth");
+expectLine("1/2 cup dashi broth", 1, "metric", "120 ml dashi broth");
+expectLine("8 oz cream cheese", 2, "metric", "450 g cream cheese");
+expectLine("3 lbs beef", 1, "metric", "1.36 kg beef");
+expectLine("2 tbsp soy sauce", 1, "metric", "2 tbsp soy sauce");
+expectLine("200g flour", 1, "us", "7 oz flour");
+expectLine("250 ml stock", 1, "us", "1 cup stock");
+expectLine("100-150 ml water", 2, "us", "3/4-1 1/4 cups water");
+expectLine("1 kg potatoes", 1, "us", "2 1/4 lb potatoes");
+expectLine("30ml hot water (80 degrees C)", 1, "us", "2 tbsp hot water (176\u00b0F)");
+expectLine("~1 can (400 ml) coconut milk", 1, "us", "~1 can (1 2/3 cups) coconut milk");
+expectLine("200 g flour", 1, "metric", "200 g flour");
+// Temperatures in steps.
+[["Bake at 180\u00b0C for 20 min", "us", "Bake at 350\u00b0F for 20 min"],
+  ["Preheat oven to 350\u00b0F/180\u00b0C.", "us", "Preheat oven to 350\u00b0F/180\u00b0C."],
+  ["Heat oven to 400F", "metric", "Heat oven to 200\u00b0C"],
+  ["Bake at 200-220\u00b0C", "us", "Bake at 400-425\u00b0F"],
+  ["Cook until it reaches 63\u00b0C", "us", "Cook until it reaches 145\u00b0F"],
+  ["Add 2 c water", "us", "Add 2 c water"],
+  ["Bake at 180\u00b0C", "", "Bake at 180\u00b0C"],
+].forEach(([t, sys, want]) => {
+  const got = SHOP.convertTemps(t, sys);
+  if (got === want) passed++; else { failed++; console.log("FAIL convertTemps(" + JSON.stringify(t) + ", " + sys + ") = " + got + ", want " + want); }
+});
+
 console.log(passed + " passed, " + failed + " failed");
 
 // ----- every ingredient in recipes.json -----
@@ -115,6 +173,28 @@ if (Array.isArray(recipes) && recipes.length) {
     shared.length + " used by more than one recipe, " + unread.length + " kept as is");
   shared.forEach((e) => console.log("  " + e.text + "   (" + e.sources.length + " recipes)"));
   unread.forEach((l) => console.log("  kept as is: " + l));
+
+  // Recipe page: shown exactly as written at 1x, and clean text in every other setting.
+  const settings = [[0.5, ""], [2, ""], [3, ""], [1, "metric"], [2, "metric"], [1, "us"], [0.5, "us"]];
+  let bad = 0;
+  lines.forEach((l) => {
+    if (SHOP.scaleLine(l, 1, "") !== l) { bad++; console.log("FAIL changed at 1x as written: " + JSON.stringify(l)); }
+    settings.forEach(([f, sys]) => {
+      const o = SHOP.scaleLine(l, f, sys);
+      if (typeof o !== "string" || !o.trim() || /NaN|undefined|Infinity/.test(o) || (/ {2}/.test(o) && !/ {2}/.test(l))) {
+        bad++;
+        console.log("FAIL scaleLine(" + JSON.stringify(l) + ", " + f + ", " + JSON.stringify(sys) + ") = " + JSON.stringify(o));
+      }
+    });
+  });
+  const steps = recipes.flatMap((r) => (Array.isArray(r.steps) ? r.steps : []));
+  steps.forEach((t) => ["us", "metric"].forEach((sys) => {
+    if (/NaN|undefined/.test(SHOP.convertTemps(t, sys))) { bad++; console.log("FAIL convertTemps(" + JSON.stringify(t) + ", " + sys + ")"); }
+  }));
+  const changed = (f, sys) => lines.filter((l) => SHOP.scaleLine(l, f, sys) !== l).length;
+  console.log("Recipe page: " + changed(2, "") + " of " + lines.length + " lines change at 2x, " + changed(1, "metric") + " in metric, " +
+    changed(1, "us") + " in US units; " + bad + " problems");
+  if (bad) failed += bad;
 }
 
 process.exit(failed ? 1 : 0);
