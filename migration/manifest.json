@@ -2,7 +2,7 @@
  "version": 1,
  "source": "instagram-links.txt",
  "created": "2026-12-16T09:37:08+00:00",
- "updated": "2026-12-16T09:48:08+00:00",
+ "updated": "2026-12-16T09:48:10+00:00",
  "paused": "",
  "entries": [
   {"id": 1, "url": "https://www.instagram.com/reel/Deezy8NBmzK/", "canonical": "https://www.instagram.com/p/Deezy8NBmzK/", "platform": "instagram", "status": "imported", "name": "One Pan Peanut Chili Oil Noodles", "method": "caption + video", "attempts": 1, "updated": "2026-12-16T09:42:18+00:00", "fetcher": "apify", "video": true, "recipe_url": "https://www.instagram.com/p/Deezy8NBmzK/"},
