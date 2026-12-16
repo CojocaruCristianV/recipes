@@ -166,9 +166,9 @@ def processor(gemini: FakeGemini, records: list[dict] | None = None, **kw) -> Pr
     return p
 
 
-def record(url, name="Old Recipe", ingredients=("1 cup oil",), source="", deleted="") -> dict:
+def record(url, name="Old Recipe", ingredients=("1 cup oil",), source="", deleted="", author="") -> dict:
     return {"name": name, "cuisine": "Asian", "type": "Main", "time": "10 min", "ingredients": list(ingredients),
-            "steps": ["Cook."], "url": url, "author": "", "source": source, "needs_review": False,
+            "steps": ["Cook."], "url": url, "author": author, "source": source, "needs_review": False,
             "added": "2026-12-01", "servings": "", "prep_time": "", "cook_time": "", "image": "", "deleted": deleted}
 
 

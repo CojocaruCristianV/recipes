@@ -9,8 +9,8 @@ Every link of the list is one entry of migration/manifest.json, with a status:
   pending          not processed yet
   imported         in recipes.json (needs_review=true when a part is missing / TBD)
   duplicate        already in the library (same link) or earlier in the list: skipped
-  likely-duplicate read, but looks like a recipe already in the library (similar name and
-                   ingredients): NOT imported, the extracted recipe is kept in the entry
+  likely-duplicate read, but looks like a recipe already in the library (same creator, similar
+                   name and ingredients): NOT imported, the extracted recipe is kept in the entry
                    ("candidate") for you to decide
   not-recipe       the post has no recipe (nothing to import)
   failed           could not be read after max_attempts tries (error says why)
@@ -43,6 +43,7 @@ from zoneinfo import ZoneInfo
 
 from . import fetchers, store, urlnorm
 from .config import ROOT
+from .models import Recipe
 from .processor import Item, Processor, log, sanitize
 
 MANIFEST = ROOT / "migration" / "manifest.json"
@@ -170,7 +171,7 @@ def _mark(e: dict, out) -> None:
         e["name"] = r.name
         if out.possible_duplicate:
             e.update(status="likely-duplicate", duplicate_of=out.duplicate_of, candidate=r.to_json(),
-                     error="Similar name and ingredients to a recipe already in the library; not imported")
+                     error="Same creator, similar name and ingredients to a recipe already in the library; not imported")
         else:
             e.update(status="imported", recipe_url=r.url)
             if r.needs_review:
@@ -192,6 +193,36 @@ def spread(entries: list[dict], n: int) -> list[dict]:
         return list(entries)
     step = len(entries) / n
     return [entries[int(i * step)] for i in range(n)]
+
+
+def recheck_duplicates(m: dict, p: Processor, state: dict) -> list[Recipe]:
+    """Entries held as likely-duplicate under an earlier, looser rule (e.g. the same dish by another
+    creator): those that are not duplicates under the current rule become imported, from the
+    recipe saved in the entry. Nothing is fetched and Gemini is not called. Returns the new recipes."""
+    added = []
+    for e in m["entries"]:
+        if e["status"] != "likely-duplicate" or not e.get("candidate"):
+            continue
+        try:
+            r = Recipe(**e["candidate"])
+        except Exception as ex:  # noqa: BLE001 - a bad saved recipe stays held, with the reason
+            log(status="import-recheck-invalid", id=e["id"], error=sanitize(ex))
+            continue
+        if r.url in state or p._similar(r):
+            continue
+        was = e.get("duplicate_of", "")
+        for k in ("candidate", "duplicate_of", "error", "needs_review"):
+            e.pop(k, None)
+        e.update(status="imported", recipe_url=r.url, name=r.name, updated=now(),
+                 note=f"Held as a likely duplicate of {was}, but a different creator: imported")
+        if r.needs_review:
+            e["needs_review"] = True
+            e["error"] = "Some parts are missing (TBD)"
+        p._index_record(r.to_json())
+        state[r.url] = r.to_json()
+        added.append(r)
+        log(status="import-recheck", id=e["id"], url=e["canonical"], result="imported", was_duplicate_of=was)
+    return added
 
 
 def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sample: bool = False) -> dict:
@@ -227,6 +258,8 @@ def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sam
     use.setdefault("gemini_usd", 0.0)
     seen = {"in": 0, "out": 0, "calls": 0}  # this run's tokens already added to the manifest
     gemini_budget = float(mcfg["gemini_budget_usd"])
+    rechecked = recheck_duplicates(m, p, state)
+    new_recipes.extend(rechecked)
 
     def fold() -> None:
         """Add the Gemini tokens used since the last fold to the manifest's running total."""
@@ -245,7 +278,7 @@ def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sam
     def commit(final: bool = False) -> None:
         nonlocal new_recipes, pending_commit
         fold()
-        if final and not done and m.get("paused", "") == paused_before:
+        if final and not done and not rechecked and m.get("paused", "") == paused_before:
             return  # nothing happened (e.g. an hourly run with nothing left): no commit
         m["updated"] = now()
         if dry_run:
@@ -334,6 +367,7 @@ def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sam
         "processed": len(done),
         "this_run": dict(Counter(e["status"] for e, _ in done)),
         "videos": sum(1 for e, _ in done if e.get("video")),
+        "rechecked_imported": len(rechecked),
         "stopped": stopped or None,
         "paused": m.get("paused") or None,
         "totals": dict(c),
