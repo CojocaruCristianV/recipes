@@ -148,7 +148,55 @@ def _is_cdn(url: str) -> bool:
     return p.scheme == "https" and any(host == h or host.endswith("." + h) for h in _CDN_HOSTS)
 
 
+# A dropped or timed-out connection to the CDN (or a 5xx from it) is tried again this many times
+# in total, a few seconds apart, before the post fails. Nothing else is retried.
+DOWNLOAD_TRIES = 3
+DOWNLOAD_BACKOFF_S = (2, 5)
+
+
+class _Transient(Exception):
+    """A CDN download failure worth trying again (connection dropped, timeout, 5xx)."""
+
+
+def _download_one(url: str, path: Path, default_mime: str, limit: int, max_mb: int) -> MediaFile:
+    try:
+        # Instagram's CDN redirects between its own hosts (e.g. to another edge server).
+        # Those hops are followed; a redirect to any other host is refused.
+        r = None
+        for _ in range(4):
+            r = requests.get(url, headers={"User-Agent": UA}, stream=True, timeout=60, allow_redirects=False)
+            if r.status_code not in (301, 302, 303, 307, 308):
+                break
+            nxt = urljoin(url, r.headers.get("Location") or "")
+            r.close()
+            if not _is_cdn(nxt):
+                raise FetchError("Media download was redirected away from the CDN")
+            url = nxt
+        else:
+            raise FetchError("Media download was redirected too many times")
+        with r:
+            if r.status_code in (401, 403, 429):
+                raise Blocked(f"CDN returned {r.status_code}")
+            if r.status_code >= 500:
+                raise _Transient(f"HTTPError {r.status_code}")
+            r.raise_for_status()
+            size = 0
+            with path.open("wb") as fh:
+                for chunk in r.iter_content(1024 * 256):
+                    size += len(chunk)
+                    if size > limit:
+                        raise FetchError(f"Media larger than {max_mb} MB")
+                    fh.write(chunk)
+            return MediaFile(path, _guess_mime(path, r.headers.get("Content-Type"), default_mime))
+    except (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError) as e:
+        raise _Transient(type(e).__name__) from None
+    except requests.RequestException as e:
+        raise FetchError(f"Media download failed: {type(e).__name__}") from None
+
+
 def download_cdn(urls: list[str], dest: Path, default_mime: str, max_mb: int) -> list[MediaFile]:
+    import time
+
     out: list[MediaFile] = []
     limit = max_mb * 1024 * 1024
     for i, url in enumerate(urls):
@@ -156,35 +204,15 @@ def download_cdn(urls: list[str], dest: Path, default_mime: str, max_mb: int) ->
             raise FetchError(f"Media URL is not on Instagram's CDN: {urlparse(url).hostname}")
         ext = ".mp4" if default_mime.startswith("video/") else ".jpg"
         path = dest / f"media_{i}{ext}"
-        try:
-            # Instagram's CDN redirects between its own hosts (e.g. to another edge server).
-            # Those hops are followed; a redirect to any other host is refused.
-            r = None
-            for _ in range(4):
-                r = requests.get(url, headers={"User-Agent": UA}, stream=True, timeout=60, allow_redirects=False)
-                if r.status_code not in (301, 302, 303, 307, 308):
-                    break
-                nxt = urljoin(url, r.headers.get("Location") or "")
-                r.close()
-                if not _is_cdn(nxt):
-                    raise FetchError("Media download was redirected away from the CDN")
-                url = nxt
-            else:
-                raise FetchError("Media download was redirected too many times")
-            with r:
-                if r.status_code in (401, 403, 429):
-                    raise Blocked(f"CDN returned {r.status_code}")
-                r.raise_for_status()
-                size = 0
-                with path.open("wb") as fh:
-                    for chunk in r.iter_content(1024 * 256):
-                        size += len(chunk)
-                        if size > limit:
-                            raise FetchError(f"Media larger than {max_mb} MB")
-                        fh.write(chunk)
-                out.append(MediaFile(path, _guess_mime(path, r.headers.get("Content-Type"), default_mime)))
-        except requests.RequestException as e:
-            raise FetchError(f"Media download failed: {type(e).__name__}") from None
+        for attempt in range(1, DOWNLOAD_TRIES + 1):
+            try:
+                out.append(_download_one(url, path, default_mime, limit, max_mb))
+                break
+            except _Transient as e:
+                if attempt == DOWNLOAD_TRIES:
+                    raise FetchError(f"Media download failed after {DOWNLOAD_TRIES} tries: {e}") from None
+                print(f"[fetch] media download {e}, trying again ({attempt}/{DOWNLOAD_TRIES})", file=sys.stderr)
+                time.sleep(DOWNLOAD_BACKOFF_S[min(attempt, len(DOWNLOAD_BACKOFF_S)) - 1])
     return out
 
 
