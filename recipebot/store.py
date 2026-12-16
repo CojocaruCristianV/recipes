@@ -188,16 +188,20 @@ def _git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
 
 
 def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts: int = 5,
-            history_entries: list[dict] | None = None, history_max: int = 500) -> Published:
+            history_entries: list[dict] | None = None, history_max: int = 500,
+            extra_files: dict[Path, str] | None = None, message: str = "") -> Published:
     """Merge new recipes and apply updates to recipes.json, add the extraction history
     entries to history.json, then commit and push (one commit for both files).
+    extra_files: other files to write in the same commit (path -> content), e.g. the bulk
+    import manifest; message replaces the commit message when given.
 
     Every attempt starts from the freshly pulled files, so updates are re-applied (and
     re-checked) against whatever is on the remote at that moment.
     """
     updates = list(updates or [])
     entries = list(history_entries or [])
-    if not new and not updates and not entries:
+    extra = dict(extra_files or {})
+    if not new and not updates and not entries and not extra:
         return Published()
     rel = RECIPES.relative_to(ROOT).as_posix()
     hrel = history.HISTORY.relative_to(ROOT).as_posix()
@@ -211,7 +215,7 @@ def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts
             # caller put every item back to "queued" instead of losing it.
             raise PublishError(f"recipes.json could not be read or merged: {e}") from None
         res = Published(applied=applied, errors=errors)
-        if merged == current and not entries:
+        if merged == current and not entries and not extra:
             return res
         paths = []
         if merged != current:
@@ -224,6 +228,14 @@ def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts
             write_atomic([], history.HISTORY,
                          history.dumps(history.merged(history.load(), entries, history_max)))
             paths.append(hrel)
+        for path, content in extra.items():
+            if path.exists() and path.read_text(encoding="utf-8") == content:
+                continue
+            write_atomic([], path, content)
+            paths.append(path.relative_to(ROOT).as_posix())
+        if not paths:
+            return res
+        msg = message or msg
         _git("add", *paths)
         _git("commit", "-q", "-m", msg)
         if _git("push", "-q", check=False).returncode == 0:

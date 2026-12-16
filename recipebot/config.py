@@ -53,6 +53,16 @@ DEFAULTS: dict = {
         "skip_hosts": [],
     },
     "dedup": {"name_score": 0.8, "ingredient_overlap": 0.7},
+    "migrate": {
+        "batch_size": 25,
+        "commit_every": 5,
+        "max_attempts": 2,
+        "run_budget_s": 2400,
+        "apify_usd_per_post": 0.003,
+        "apify_reserve_usd": 1.0,
+        "more_comments": False,
+        "profile_links": False,
+    },
     "history": {"max_entries": 500},
     "run": {
         "max_items_per_run": 15,
