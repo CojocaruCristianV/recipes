@@ -1,5 +1,137 @@
 [
   {
+    "name": "Savory Parsley and Goat Cheese Waffle Sandwich",
+    "cuisine": "Romanian",
+    "type": "Breakfast",
+    "time": "20 min",
+    "ingredients": [
+      "~1 cup fresh parsley leaves",
+      "~1/2 cup goat cheese (telemea)",
+      "~2 eggs",
+      "~1 cup flour",
+      "~1/2 cup milk",
+      "~1 tsp baking powder",
+      "~1/2 tsp salt",
+      "~2 tbsp butter, melted",
+      "~4 slices prosciutto",
+      "~1 tomato, sliced",
+      "~1/2 cup microgreens",
+      "~2 tbsp mayonnaise"
+    ],
+    "steps": [
+      "Blend parsley, goat cheese, eggs, milk, flour, baking powder, salt, and melted butter to make a waffle batter.",
+      "Pour batter into a preheated waffle maker and cook until golden green and fluffy.",
+      "Assemble sandwiches using green waffles as bread, filled with egg/cheese, prosciutto, tomato slices, microgreens, and mayonnaise."
+    ],
+    "url": "https://www.instagram.com/p/CQqDFgBn3X9/",
+    "author": "prajiturela",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
+    "name": "Cherry Tomato Pasta",
+    "cuisine": "Italian",
+    "type": "Main Course",
+    "time": "20 min",
+    "ingredients": [
+      "Organic cherry tomatoes",
+      "Garlic (1 clove per person)",
+      "Bunch fresh basil",
+      "250 grams Mascarpone cheese",
+      "Extra virgin olive oil (EVOO)",
+      "Handful (or a little more pecorino cheese)",
+      "Short dry pasta (Casarecce, penne etc)",
+      "1 tbsp Rock salt"
+    ],
+    "steps": [
+      "Cherry tomato pasta is delicious with almost any dry pasta shape. Pick your favourite then boil 5L water in a large pot before prepping the sauce.",
+      "Remove cherry tomatoes from the vine and cut each one in half.",
+      "Put the pan on your stove at a medium heat and drizzle 4-5 tablespoons EVOO before adding the cherry tomatoes and leaving them to simmer.",
+      "Crush the garlic for your cherry tomato pasta and add to the pan.",
+      "Mix the garlic through using a spatula or wooden spoon.",
+      "Your pasta water should now have come to the boil, add a tablespoon of rock salt, mix through and add your pasta. This should be cooked according to packet instructions – follow the al dente timing for a more authentic texture.",
+      "The tomatoes should now have started to release some of their juices. Gently press down on them so that even more juice is released and the sauce really infuses with the garlic.",
+      "Once the tomato skin is nice and wrinkled and a beautiful sauce has formed, add a sprinkle of salt and pepper. Season to your liking.",
+      "Get a mug and scoop up some pasta water, pouring half of it into your sauce. Stir it into the sauce then add more as you need it – especially if you have made extra for more than 2 people.",
+      "Next add a generous amount of fresh basil leaves to your cherry tomato pasta sauce, breaking them with your hands or leaving them whole. Mix again!",
+      "Once the pasta has boiled, strain it and add it to your pan, then mix it all through and scoop up another cup full of pasta water leaving it to the side.",
+      "Stir the pasta through the sauce and once it is mixed well, add mascarpone cheese and let it melt into the cherry tomato pasta, helping it along by adding some pasta water as you go.",
+      "Follow this with a generous handful of pecorino cheese and mix well until you get a creamy consistency – if it’s not quite there, add a small amount of pasta water at a time and continue to mix.",
+      "E ora si mangia, Vincenzo’s Plate….Enjoy!"
+    ],
+    "url": "https://www.instagram.com/p/CQ9W0gHLwJu/",
+    "author": "vincenzosplate",
+    "source": "https://www.vincenzosplate.com/cherry-tomato-pasta/",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "2",
+    "prep_time": "5 min",
+    "cook_time": "15 min",
+    "image": "https://www.vincenzosplate.com/wp-content/uploads/2021/02/cherry-tomato-pasta-1.jpg",
+    "deleted": ""
+  },
+  {
+    "name": "Watermelon With Blue Cheese And Mint",
+    "cuisine": "Various",
+    "type": "Salad",
+    "time": "5 min",
+    "ingredients": [
+      "pepene",
+      "branza cu mucegai albastru (Forume D'ambert)",
+      "cateva frunze de menta"
+    ],
+    "steps": [
+      "Serve watermelon with blue cheese and mint leaves."
+    ],
+    "url": "https://www.instagram.com/p/CRhNpm5JSGo/",
+    "author": "prajiturela",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
+    "name": "Broccoli and Asparagus Cream Soup",
+    "cuisine": "Romanian",
+    "type": "Soup",
+    "time": "30 min",
+    "ingredients": [
+      "~200 g broccolini or broccoli",
+      "~200 g asparagus",
+      "~50 g goat cheese",
+      "~1 tsp piri piri chili flakes",
+      "sourdough bread",
+      "~2 tbsp olive oil",
+      "~1 tsp garlic powder"
+    ],
+    "steps": [
+      "Cut sourdough bread into pieces, toss with olive oil and garlic powder, and bake or toast until crispy croutons are formed.",
+      "Boil or steam the broccolini and asparagus until tender.",
+      "Blend the vegetables until smooth to make the cream soup.",
+      "Serve the soup topped with crumbled goat cheese and piri piri chili flakes, alongside the sourdough croutons."
+    ],
+    "url": "https://www.instagram.com/p/CRtHSAPpr8L/",
+    "author": "prajiturela",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
     "name": "Chorizo Orecchiette",
     "cuisine": "Italian",
     "type": "Main Course",
