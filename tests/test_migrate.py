@@ -59,9 +59,9 @@ class Env:
         g = self.gemini
 
         class P(migrate.Processor):
-            @property
-            def gemini(self):
-                return g
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                self._gemini = g
 
         def no_single_fetch(*a, **k):
             raise AssertionError("posts must come from the batch run")
@@ -84,6 +84,21 @@ class Env:
 
 def caption_post(u, name_caption="Chili oil\n1 cup oil\n2 tbsp chili flakes\nHeat the oil and pour it over."):
     return post(url=canon(u), caption=name_caption, media=True)
+
+
+class GeminiTokens(unittest.TestCase):
+    def test_usage_metadata_is_counted(self):
+        from types import SimpleNamespace as NS
+
+        from recipebot.gemini import Gemini
+
+        g = Gemini.__new__(Gemini)
+        g.cfg = {"price_in_per_m": 0.375, "price_out_per_m": 1.875}
+        g.tokens = {"in": 0, "out": 0, "calls": 0}
+        g._count(NS(usage_metadata=NS(prompt_token_count=20_000, candidates_token_count=500, thoughts_token_count=300)))
+        g._count(NS(usage_metadata=None))
+        self.assertEqual(g.tokens, {"in": 20_000, "out": 800, "calls": 2})
+        self.assertAlmostEqual(g.cost_usd(), 0.0075 + 0.0015)
 
 
 class BatchFetch(unittest.TestCase):
@@ -214,6 +229,51 @@ class Running(unittest.TestCase):
         self.assertEqual(got[0], 1)
         self.assertGreater(got[-1], 1000)
         self.assertEqual(len(set(got)), 25)
+
+    def test_gemini_budget_stops_before_fetching(self):
+        env = Env([A, B], posts={canon(A): caption_post(A)}, conf={"gemini_budget_usd": 1.0})
+        m = env.manifest()
+        m["usage"] = {"gemini_in": 0, "gemini_out": 0, "gemini_calls": 0, "gemini_usd": 0.99}
+        env.path.write_text(migrate.dumps(m))
+        s = env.run(10)
+        self.assertEqual((s["stopped"], env.batches), ("gemini-budget", []), "no Apify run either")
+        self.assertIn("Gemini budget", env.manifest()["paused"])
+        self.assertEqual(env.status(A)["status"], "pending")
+
+    def test_gemini_tokens_add_up_across_runs(self):
+        class Counting(FakeGemini):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                self.tokens = {"in": 0, "out": 0, "calls": 0}
+
+            def _ret(self, what, v):
+                self.tokens["in"] += 10_000
+                self.tokens["out"] += 1_000
+                self.tokens["calls"] += 1
+                return super()._ret(what, v)
+
+            def cost_usd(self, t=None):
+                t = t or self.tokens
+                return (t["in"] * 0.375 + t["out"] * 1.875) / 1e6
+
+        names = iter(["Soup", "Cake"])
+        ings = iter(["leek", "flour"])
+        g = Counting(caption=lambda cap, com: ex(name=next(names), ingredients=("1 cup " + next(ings),)))
+        env = Env([A, B], posts={canon(A): caption_post(A), canon(B): caption_post(B)}, gemini=g, conf={"batch_size": 1})
+        s = env.run(1)
+        u = env.manifest()["usage"]
+        self.assertEqual((u["gemini_calls"], u["gemini_in"], u["gemini_out"]), (1, 10_000, 1_000))
+        self.assertAlmostEqual(u["gemini_usd"], 0.0056, places=4)
+        self.assertEqual(s["gemini_tokens_in"], 10_000)
+        g.tokens = {"in": 0, "out": 0, "calls": 0}  # a new run starts from zero
+        env.run(1)
+        self.assertEqual(env.manifest()["usage"]["gemini_calls"], 2, "kept in the manifest across runs")
+
+    def test_nothing_left_makes_no_commit_and_says_done(self):
+        env = Env([A], library=[record(canon(A))])
+        s = env.run(100)
+        self.assertEqual(env.commits, [])
+        self.assertTrue(s["done"])
 
     def test_dry_run_writes_nothing(self):
         env = Env([A], posts={canon(A): caption_post(A)})

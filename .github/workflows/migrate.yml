@@ -5,15 +5,20 @@ name: migrate
 # pending, commits recipes.json and the manifest after every few links, and deploys the site.
 # Before every batch it checks this month's Apify usage and starts nothing that could take
 # the free credit within apify_reserve_usd ([migrate] in config.toml) of its limit.
-# Manual only for now: no schedule until the test batch has been checked.
+# Runs every hour until every link is accounted for, then switches itself off (re-enable it
+# under Actions -> migrate if you add links). A run with nothing to do stops at once, commits
+# nothing and uses no Apify or Gemini credit. Paused for credit or budget: each hourly run
+# checks again and continues once there is room.
 
 on:
+  schedule:
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       count:
         description: "How many links to read in this run"
         required: true
-        default: "25"
+        default: "100"
       spread:
         description: "Take the links spread over the whole list (test batch) instead of in order"
         type: boolean
@@ -36,8 +41,10 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # actions: write only to switch this workflow's schedule off once the import is done.
     permissions:
       contents: write
+      actions: write
     outputs:
       imported: ${{ steps.run.outputs.imported }}
     steps:
@@ -67,7 +74,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          COUNT: ${{ inputs.count }}
+          COUNT: ${{ inputs.count || '100' }}
           DRY: ${{ inputs.dry_run }}
           SPREAD: ${{ inputs.spread }}
         run: |
@@ -80,6 +87,14 @@ jobs:
       - name: Report
         if: always()
         run: python -m recipebot --migrate-report | tee -a "$GITHUB_STEP_SUMMARY" | head -40
+
+      - name: Switch the hourly schedule off when every link is accounted for
+        if: steps.run.outputs.done == 'true' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/migrate.yml/disable"
+          echo "::notice::Import finished: every link is imported or accounted for. The migrate workflow is now disabled."
 
   deploy:
     needs: migrate

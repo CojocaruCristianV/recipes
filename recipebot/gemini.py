@@ -151,6 +151,9 @@ class Gemini:
         self.busy_retries = 0  # reset per item (start_item); for logs and comments
         self.used: list[str] = []  # models that answered for the current item
         self.run_used: list[str] = []  # models that answered during the whole run
+        # Tokens billed during this run (from each response's usage_metadata): input, output
+        # (answer + thinking). Used for the bulk import's cost estimate and Gemini budget.
+        self.tokens: dict[str, int] = {"in": 0, "out": 0, "calls": 0}
 
     def start_item(self) -> None:
         """Reset the per-item counters (busy retries, models used)."""
@@ -305,6 +308,26 @@ class Gemini:
         time.sleep(wait)
         self.busy_retries += 1
 
+    def _count(self, resp) -> None:
+        """Add a response's billed tokens to self.tokens (missing usage data counts as 0)."""
+        u = getattr(resp, "usage_metadata", None)
+
+        def n(name: str) -> int:
+            try:
+                return int(getattr(u, name, 0) or 0)
+            except (TypeError, ValueError):
+                return 0
+
+        self.tokens["in"] += n("prompt_token_count")
+        self.tokens["out"] += n("candidates_token_count") + n("thoughts_token_count")
+        self.tokens["calls"] += 1
+
+    def cost_usd(self, tokens: dict | None = None) -> float:
+        """Estimated cost of `tokens` (default: this run's) at the prices in [gemini]."""
+        t = tokens if tokens is not None else self.tokens
+        return (t.get("in", 0) * float(self.cfg.get("price_in_per_m", 0)) +
+                t.get("out", 0) * float(self.cfg.get("price_out_per_m", 0))) / 1_000_000
+
     def _call(self, contents: list, step: str, has_media: bool):
         """generate_content over the fallback chain.
 
@@ -329,6 +352,7 @@ class Gemini:
                 self._pace()
                 resp = self.client.models.generate_content(model=model, contents=contents, config=config)
                 self._note_used(model)
+                self._count(resp)
                 return resp
             except errors.APIError as e:
                 if self._is_quota(e):

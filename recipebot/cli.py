@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
             with open(out, "a", encoding="utf-8") as fh:
                 fh.write(f"imported={summary['this_run'].get('imported', 0)}\n")
                 fh.write(f"stopped={summary.get('stopped') or ''}\n")
+                fh.write(f"done={'true' if summary.get('done') else 'false'}\n")
         return 4 if summary.get("stopped") == "model-unavailable" else 0
 
     if args.backfill_authors:

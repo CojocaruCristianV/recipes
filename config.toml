@@ -36,6 +36,10 @@ min_interval_s = 4.5
 # A 429 that is a per-minute limit (not the daily quota) waits this long and retries the same
 # model, one entry per retry. Only a daily-quota 429 takes a model out for the rest of the run.
 rpm_waits_s = [20, 40]
+# Paid-tier prices (USD per million tokens) used to estimate what the bulk import spends.
+# Output includes thinking tokens. Check https://ai.google.dev/gemini-api/docs/pricing
+price_in_per_m = 0.375
+price_out_per_m = 1.875
 
 [fetch]
 # Fetcher chain for GitHub-hosted runs. Valid: "apify", "ytdlp".
@@ -128,6 +132,12 @@ apify_reserve_usd = 1.0
 # profile (bio links). Use Read again on a recipe later to read it with both.
 more_comments = false
 profile_links = false
+# Gemini spend of the whole import (estimated from the tokens each answer reports, at the prices
+# under [gemini]; kept in migration/manifest.json). No batch starts that could go past it; the
+# import then pauses until you raise it. Kept below the prepaid Gemini credit.
+gemini_budget_usd = 4.0
+# Most one link is assumed to cost, to decide whether the next batch still fits.
+gemini_usd_per_link_max = 0.02
 
 [run]
 # Upper bound of items per run and a time budget that keeps the job under its 15 min timeout.
