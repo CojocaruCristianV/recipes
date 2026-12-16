@@ -119,11 +119,23 @@ class Page:
 
 
 def fetch_direct(url: str, wcfg: dict, session: requests.Session | None = None) -> Page:
-    """GET a public page, following up to 5 redirects and checking every hop."""
+    """GET a public page, following up to 5 redirects and checking every hop.
+
+    timeout_s limits each connect and each read; page_s limits the whole fetch, so a server that
+    sends a few bytes at a time cannot hold the run up to the job timeout.
+    """
     s = session or requests.Session()
     limit = int(float(wcfg.get("max_page_mb", 3)) * 1024 * 1024)
     timeout = float(wcfg.get("timeout_s", 12))
+    page_s = float(wcfg.get("page_s", 30))
+    started = time.monotonic()
+
+    def too_slow() -> WebError:
+        return WebError(f"page too slow (over {page_s:g} s)")
+
     for _ in range(6):
+        if time.monotonic() - started > page_s:
+            raise too_slow()
         _check_public(url)
         try:
             r = s.get(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en"},
@@ -146,12 +158,14 @@ def fetch_direct(url: str, wcfg: dict, session: requests.Session | None = None) 
             ctype = (r.headers.get("Content-Type") or "").lower()
             if ctype and not any(t in ctype for t in _TEXT_TYPES):
                 raise WebError(f"not a web page ({ctype.split(';')[0]})")
-            body = b""
+            body = bytearray()
             for chunk in r.iter_content(64 * 1024):
                 body += chunk
                 if len(body) > limit:
                     break
-            text = body.decode(r.encoding or "utf-8", errors="replace")
+                if time.monotonic() - started > page_s:
+                    raise too_slow()
+            text = bytes(body).decode(r.encoding or "utf-8", errors="replace")
             if "<title>Just a moment...</title>" in text or "cf-chl-" in text:
                 raise Blocked("Cloudflare challenge")
             return Page(r.url or url, r.status_code, ctype, text, "direct")

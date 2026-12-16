@@ -4,6 +4,7 @@
 //   app from running and leaves an empty page, so this is the check that matters most.
 // - recipes.json must be valid JSON and contain an array, and every entry must have the
 //   same shape as the Recipe model in recipebot/models.py (field types and patterns).
+// - history.json (when present) must be an array of entries with text fields and http(s) links.
 //
 // Usage: node scripts/check-site.mjs [index.html] [recipes.json]
 // Exits with 1 and prints the file line of the problem when something is wrong.
@@ -111,9 +112,23 @@ if (histPath !== jsonPath && existsSync(histPath)) {
     const h = JSON.parse(readFileSync(histPath, "utf8"));
     if (!Array.isArray(h)) fail(histPath + ": expected a JSON array");
     else {
-      const bad = h.findIndex((e) => !e || typeof e !== "object" || !isStr(e.at) || !isStr(e.status));
-      if (bad >= 0) fail(histPath + ": entry " + (bad + 1) + " needs at least 'at' and 'status'");
-      else console.log("OK    " + histPath + ": valid JSON, " + h.length + " entries");
+      // Same fields as recipebot/history.py. Text fields must be text, and the page links the
+      // History page turns into links must be http(s).
+      const TEXT = ["kind", "submitted", "url", "platform", "outcome", "method", "link_used", "media_read", "error",
+        "error_kind", "duplicate_of", "name", "model"];
+      const LINKS = ["link_used", "duplicate_of"];
+      const histProblems = (e) => {
+        if (!e || typeof e !== "object" || Array.isArray(e)) return ["not an object"];
+        const out = [];
+        if (!isStr(e.at) || !isStr(e.status)) out.push("needs at least 'at' and 'status'");
+        TEXT.forEach((k) => { if (e[k] !== undefined && !isStr(e[k])) out.push(k + " must be text"); });
+        LINKS.forEach((k) => { if (isStr(e[k]) && e[k] && !SOURCE_RE.test(e[k])) out.push(k + " must be an http(s) link"); });
+        if (e.issue !== undefined && e.issue !== "" && !Number.isInteger(e.issue)) out.push("issue must be a number");
+        return out;
+      };
+      let badH = 0;
+      h.forEach((e, i) => { const probs = histProblems(e); if (probs.length) { badH++; fail(histPath + ": entry " + (i + 1) + ": " + probs.join("; ")); } });
+      if (!badH) console.log("OK    " + histPath + ": valid JSON, " + h.length + " entries");
     }
   } catch (e) {
     fail(histPath + ": " + e.message);

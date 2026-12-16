@@ -72,9 +72,9 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 ```
 .github/workflows/process.yml   main pipeline (issues / daily cron / manual); deploys the bot's changes
 .github/workflows/deploy.yml    publishes the site when index.html / recipes.json change on main by hand (merged PR, web edit)
-.github/workflows/check.yml     tests and site checks on every push and pull request
+.github/workflows/check.yml     tests and site checks on pushes and pull requests that change the site, data, bot, config, tests or workflows
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
-.github/workflows/migrate.yml   manual: bulk import of migration/manifest.json in batches
+.github/workflows/migrate.yml   bulk import of migration/manifest.json in batches (every 30 min until done, then it switches itself off)
 .github/workflows/local.yml     optional self-hosted fallback (off by default)
 recipebot/                      Python package (python -m recipebot)
   cli.py        CLI: --url, --issue (also edit / read-again issues), --all-queued, --dry-run, --local, --force
@@ -93,12 +93,15 @@ recipebot/                      Python package (python -m recipebot)
   urlnorm.py    all platforms: tracking-param removal, short-link following, canonical keys, recipe ids
   history.py    history.json (extraction log): load, merge, cap
   gh.py         GitHub REST helpers
-  prompts/      system.txt, caption.txt, media.txt, web.txt  (edit freely; $vars are substituted)
+  prompts/      system.txt, caption.txt, media.txt, web.txt, text.txt  (edit freely; $vars are substituted)
+  config.py     loads config.toml over built-in defaults
 config.toml     model, fetcher order, Apify actors, web lookup, limits
 index.html      the website (static, no dependencies)
 recipes.json    the data (starts as [])
 history.json    extraction log, written by the bot (created on the first run)
+migration/      manifest.json: the bulk import's list of links and what happened to each
 tests/          Python tests: python -m unittest discover -s tests -t . -v
+scripts/create-labels.py     creates the labels (any system; create-labels.ps1 is the PowerShell version)
 scripts/create-labels.ps1
 scripts/check-site.mjs       checks the index.html script and recipes.json before publishing
 scripts/check-shopping.mjs   examples for the combined shopping list (node scripts/check-shopping.mjs)
@@ -138,7 +141,7 @@ To add held duplicates you decide to keep: `python -m recipebot --migrate-accept
    - Workflow permissions: **Read repository contents** (each workflow grants its own permissions).
    - Fork pull request workflows: **Require approval for all outside collaborators**.
    - Actions permissions: **Allow actions created by GitHub** only. All actions used are `actions/*`.
-4. **Labels.** Run `gh auth login`, then `.\scripts\create-labels.ps1`. If you set this up before editing existed, run it again: it adds the `edit`, `reread`, `delete`, `restore` and `possible-duplicate` labels. It is safe to re-run, since existing labels are only updated, never deleted.
+4. **Labels.** Run `gh auth login`, then `python scripts/create-labels.py` (any system; on Windows `.\scripts\create-labels.ps1` does the same). If you set this up before editing existed, run it again: it adds the `edit`, `reread`, `delete`, `restore` and `possible-duplicate` labels. It is safe to re-run, since existing labels are only updated, never deleted.
 5. **Gemini key.** Go to https://aistudio.google.com/apikey → Create API key. The free tier is enough. Confirm the model ID with `python -m recipebot --list-models` (see "Changing the Gemini model" below).
 6. **Apify.** Sign up at https://apify.com. Then go to Console → Settings → API & Integrations and copy the **Personal API token**.
    - **Cost:** an Instagram run costs about $0.003, so the free $5/month covers roughly 1,500 runs. A recipe takes 1 run if the caption has it, and up to 3 if the bot also reads more comments and the creator's bio. A website fetch through `apify/cheerio-scraper` is about $0.001. Every run summary logs the month's usage (`apify_usd`).
@@ -223,16 +226,29 @@ The default is `model` in `config.toml` (currently `gemini-3.8-flash`). Override
 
 ## Local use (debugging)
 
+Windows:
 ```bat
 py -3.12 -m venv .venv && .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env      &rem then fill GEMINI_API_KEY and APIFY_TOKEN
+```
+
+macOS / Linux:
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # then fill GEMINI_API_KEY and APIFY_TOKEN
+```
+
+Then, on any system:
+```bash
 python -m recipebot --url "https://www.instagram.com/reel/XXXX/?igsh=abc" --dry-run
 python -m recipebot --issue 12 --dry-run
 python -m recipebot --all-queued --dry-run
+python -m unittest discover -s tests -t . -v     # tests: no network, no keys
 ```
 
-- `--dry-run` prints JSON only: no commit, no issue changes.
+- `--dry-run` prints JSON only: no commit, no issue changes. It still reads the post with Apify and Gemini, so it costs the same as a normal run.
 - Without `--dry-run`, the issue commands use `gh auth token`.
 - `--force` reprocesses a URL that's already in `recipes.json`.
 - Every item writes one JSON log line to stderr: issue, url, status, source, fetcher, ms, error.
@@ -437,15 +453,15 @@ To move from Safari to the Home Screen app, or to a new phone: Export on the old
 | **Gemini model not found / retired** | The job fails with "Gemini model unavailable" and the issues stay `queued`. Run `python -m recipebot --list-models`, set the repo variable `GEMINI_MODEL` to a listed ID (no commit needed), then Run workflow. You can also add a backup to `fallback_models`. |
 | **Shortcut 401** | The PAT has expired, was revoked, or was pasted wrong. Header must be exactly `Bearer github_pat_…`. |
 | **Shortcut 403 / 404** | The PAT isn't scoped to `recipes`, or Issues isn't set to Read and write. Check the repo name in the URL. A 404 also happens if Issues is disabled in repo Settings. |
-| **Shortcut 422 with labels** | Labels don't exist yet. Run `create-labels.ps1`. |
+| **Shortcut 422 with labels** | Labels don't exist yet. Run `python scripts/create-labels.py` (or `create-labels.ps1`). |
 | **Push rejected** | The code retries 5 times (reset, then pull --rebase, then re-merge). If it still fails: check that branch protection allows `github-actions[bot]` to push to `main`, and that Workflow permissions aren't overriding `contents: write`. Items go back to `queued`. |
 | **Pages not updating** | The bot's changes are published by `process`, and changes you merge or edit on `main` by the `deploy` workflow (Actions → deploy → Run workflow publishes again by hand). Pages source must be **GitHub Actions**. Check the `deploy` job in Actions (the `github-pages` environment must allow `main`). The CDN can take up to 10 minutes for `index.html`. |
 | **Workflow not triggering** | Issues opened by someone other than the repo owner are skipped by design. Actions must be enabled, and the workflow file must be on the default branch. GitHub turns off cron after 60 days without repo activity; shares still trigger runs, and you can re-enable it on the Actions tab. |
-| **Stuck in `processing`** | A run crashed or timed out. The next run picks up `processing` issues automatically, or add `retry`. |
+| **Stuck in `processing`** | A run crashed or timed out. The next run (the next share, a `retry` label, Run workflow or the daily run at 05:17 UTC) picks up `processing` issues automatically; add `retry` to start one now. |
 | **Wrong cuisine / type** | Use **Edit** on the recipe page, or edit `recipes.json` directly (keep the format). Future runs reuse whatever values are there. Prompts are in `recipebot/prompts/`. |
 | **Site: "GitHub did not accept the token"** (401) | The token expired, was revoked or was pasted wrong. The site forgets it and asks again; your edit is kept. Paste the current token (the same one as in your Shortcut, if you rotated it there). |
 | **Site: "The token cannot create issues"** (403 / 404) | The token isn't scoped to `recipes`, or Issues isn't set to Read and write. A 404 also happens if Issues is disabled in repo Settings. |
-| **Site: "GitHub refused the request"** (422) | Usually the `recipe` / `edit` / `reread` / `queued` labels don't exist yet. Run `create-labels.ps1` again. |
+| **Site: "GitHub refused the request"** (422) | Usually the `recipe` / `edit` / `reread` / `queued` labels don't exist yet. Run `python scripts/create-labels.py` (or `create-labels.ps1`) again. |
 | **Site: link refused in the + sheet** | The pasted text has no https link, or it is an Instagram profile or story link. Copy the link from the post's share menu. |
 | **`duplicate` on a link you think is new** | The link (after removing tracking parameters and following short links) matches a recipe in the library, possibly one that came from another platform's link to the same web page. The comment links the existing recipe. Use `--force` locally to process it anyway. |
 | **`possible-duplicate` label** | The new recipe's name and ingredients closely match another one. Both are kept; delete the one you don't want. Thresholds: `[dedup]` in `config.toml`. |

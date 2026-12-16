@@ -1,5 +1,6 @@
 # Creates (or updates) all labels used by recipebot. Requires: gh auth login.
 # Usage: .\scripts\create-labels.ps1 [-Repo CojocaruCristianV/recipes]
+# Same labels as scripts/create-labels.py (tests/test_repo.py keeps the two in step).
 # Uses only core language features (no Write-Host / Write-Error), so it also
 # works when Microsoft.PowerShell.Utility is not loadable.
 param([string]$Repo = "CojocaruCristianV/recipes")

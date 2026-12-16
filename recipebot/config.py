@@ -47,6 +47,7 @@ DEFAULTS: dict = {
         "max_bio_links": 3,
         "max_seconds": 120,
         "timeout_s": 12,
+        "page_s": 30,
         "max_page_mb": 3,
         "max_text_chars": 12000,
         "min_name_score": 0.7,

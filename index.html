@@ -2207,7 +2207,7 @@
     }
     if (s === 422) {
       throw new GhError(s, "GitHub refused the request" + (detail ? " (" + detail + ")" : "") +
-        ". If the recipe, edit, reread or queued labels are missing, run scripts/create-labels.ps1.");
+        ". If the recipe, edit, reread or queued labels are missing, run scripts/create-labels.py (or create-labels.ps1).");
     }
     throw new GhError(s, "GitHub error " + s + (detail ? ": " + detail : "") + ". Try again in a moment.");
   }
@@ -2933,6 +2933,8 @@
       typeof e.ms === "number" ? Math.max(1, Math.round(e.ms / 1000)) + " s" : "",
     ].filter(Boolean);
     const dupR = e.duplicate_of ? byId.get(recipeId(e.duplicate_of)) : null;
+    // Only web links become links (the bot writes http(s) pages only; this guards against a bad file).
+    const page = /^https?:\/\/\S+$/i.test(str(e.link_used)) ? str(e.link_used) : "";
     const canRetry = issue && (e.status === "failed" || e.status === "waiting-for-retry");
     return '<li><div class="h-top"><span class="h-name">' +
         (r ? '<a href="#/r/' + encodeURIComponent(r._id) + '">' + esc(name) + "</a>" : esc(name)) + "</span>" +
@@ -2940,8 +2942,8 @@
       '<div class="h-meta">' + esc(when) + (issue ? ' · <a href="https://github.com/' + esc(REPO) + "/issues/" + issue +
         '" target="_blank" rel="noopener">#' + issue + "</a>" : "") + "</div>" +
       '<div class="h-meta">' + esc(facts.join(" · ")) + "</div>" +
-      (e.link_used ? '<div class="h-meta">Recipe page: <a href="' + esc(e.link_used) + '" target="_blank" rel="noopener">' +
-        esc(e.link_used.replace(/^https?:\/\/(www\.)?/, "").slice(0, 80)) + "</a></div>" : "") +
+      (page ? '<div class="h-meta">Recipe page: <a href="' + esc(page) + '" target="_blank" rel="noopener">' +
+        esc(page.replace(/^https?:\/\/(www\.)?/, "").slice(0, 80)) + "</a></div>" : "") +
       (e.duplicate_of ? '<div class="h-meta">' + (e.possible_duplicate ? "Possible duplicate of " : "Already in the library as ") +
         (dupR ? '<a href="#/r/' + encodeURIComponent(dupR._id) + '">' + esc(dupR.name) + "</a>" : esc(e.duplicate_of)) + "</div>" : "") +
       (e.error ? '<div class="h-err">' + esc(e.error) + "</div>" : "") +

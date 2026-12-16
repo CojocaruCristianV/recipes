@@ -4,22 +4,30 @@ name: check
 # recipes.json is not valid. The deploy jobs run the same check before publishing.
 
 on:
+  # Same list for both (keep them in step): everything the tests, the bot or the site read,
+  # including config.toml, requirements.txt and the workflows.
   push:
     paths:
       - index.html
       - recipes.json
       - history.json
+      - config.toml
+      - requirements.txt
       - scripts/**
       - recipebot/**
       - tests/**
-      - .github/workflows/check.yml
+      - .github/workflows/**
   pull_request:
     paths:
       - index.html
       - recipes.json
+      - history.json
+      - config.toml
+      - requirements.txt
       - scripts/**
       - recipebot/**
       - tests/**
+      - .github/workflows/**
   workflow_dispatch:
 
 permissions:

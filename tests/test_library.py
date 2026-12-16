@@ -163,6 +163,23 @@ class RunAndHistory(unittest.TestCase):
         self.assertEqual(summary["added"], 1)
         self.assertEqual([e["status"] for e in entries], ["completed", "duplicate"])
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_entries_the_bot_writes_pass_the_site_check(self):
+        """check-site.mjs runs before every deploy, so what the bot writes must always pass it."""
+        items = [Item(url="https://www.instagram.com/reel/ABCDE12345/?a=1", issue={"number": 1, "labels": []}),
+                 Item(url="https://www.instagram.com/p/ABCDE12345/", issue={"number": 2, "labels": []})]
+        _, entries = self._run(items, [], post(caption=f"Crispy chili oil {SITE}"), {SITE: ld_page()})
+        _, failed = self._run([Item(url="ftp://x.example.com/a", issue={"number": 3, "labels": []})], [], post())
+        entries = [history.clean(e) for e in entries + failed]
+        self.assertEqual([e["status"] for e in entries], ["completed", "duplicate", "failed"])
+        self.assertTrue(any(e.get("link_used") for e in entries))
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "recipes.json").write_text(json.dumps([record(IG)]))
+            (Path(d) / "history.json").write_text(history.dumps(entries))
+            r = subprocess.run(["node", str(ROOT / "scripts/check-site.mjs"), str(ROOT / "index.html"),
+                                str(Path(d) / "recipes.json")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_history_entry_fields(self):
         items = [Item(url=IG + "?igsh=secret", issue={"number": 5, "labels": []})]
         old = [{"at": "2026-12-01T00:00:00+00:00", "status": "failed", "issue": 5}]
@@ -369,6 +386,20 @@ class SiteChecks(unittest.TestCase):
             r = subprocess.run(["node", str(ROOT / "scripts/check-site.mjs"), str(ROOT / "index.html"), str(Path(d) / "recipes.json")],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 1)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_check_site_refuses_bad_history_entries(self):
+        good = {"at": "2026-12-16T10:00:00+00:00", "status": "completed", "issue": 12, "url": IG,
+                "link_used": SITE, "name": "Chili Oil"}
+        bad = [{**good, "link_used": "javascript:alert(1)"}, {**good, "name": ["x"]}, {**good, "issue": "12"},
+               {**good, "duplicate_of": "data:text/html,x"}, {"status": "failed"}]
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "recipes.json").write_text(json.dumps([record(IG)]))
+            for entry, ok in [(good, True)] + [(b, False) for b in bad]:
+                (Path(d) / "history.json").write_text(json.dumps([entry]))
+                r = subprocess.run(["node", str(ROOT / "scripts/check-site.mjs"), str(ROOT / "index.html"),
+                                    str(Path(d) / "recipes.json")], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0 if ok else 1, (entry, r.stdout))
 
 
 if __name__ == "__main__":
