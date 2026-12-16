@@ -18,6 +18,7 @@ Entry fields (all optional except at / status):
   method        how the recipe was read, e.g. "website, structured data (comment link)", "caption", "video"
   caption_link  a link was found in the caption / description
   comment_link  a link was found in the comments
+  pinned_comment  a comment pinned by the creator was found (and read)
   link_used     the page the recipe was taken from ("" when it came from the post itself)
   video         the video (or images) had to be downloaded
   media_read    "video" | "images" when Gemini read the media

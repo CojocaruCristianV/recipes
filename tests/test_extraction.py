@@ -458,3 +458,111 @@ class ReadAgain(unittest.TestCase):
             out = run_one(p, IG_CANON, pst, kind="reread", data=self.data())
         self.assertEqual(out.status, "nothing", out.error)
         self.assertIsNone(out.update)
+
+
+class PinnedCommentsFirst(unittest.TestCase):
+    """Pinned comments (second actor) are read first, then the original comments run, then the rest."""
+
+    R = AllCommentsBeforeVideo
+
+    def test_recipe_in_pinned_comment(self):
+        g = FakeGemini(caption=self.R.caption_reader)
+        p = processor(g)
+        pst = post(caption="Homemade chili oil. Comment CHILLI OIL for the recipe!",
+                   pinned=([self.R.RECIPE_COMMENT], [], []), more=([], []))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(pst.calls["pinned"], 1)
+        self.assertEqual(pst.calls["more_comments"], 0, "the original comments run is not needed")
+        self.assertEqual(pst.calls["download"], 0)
+        self.assertTrue(out.trace.get("pinned_comment"))
+        self.assertEqual(out.recipe.ingredients[1], "3 tbsp chili flakes")
+
+    def test_link_in_pinned_comment(self):
+        p = processor(FakeGemini())
+        pst = post(caption="Homemade chili oil", pinned=([f"Full recipe: {SITE}"], [], []), more=([], []))
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.recipe.source, SITE)
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_no_pinned_comment_falls_back_to_comments_then_video(self):
+        g = FakeGemini(caption=self.R.caption_reader)
+        p = processor(g)
+        pst = post(caption="Homemade chili oil", pinned=([], [], ["Chilli oil", "Chilli oil"]),
+                   more=(["thanks"], ["yum"]))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual((pst.calls["pinned"], pst.calls["more_comments"], pst.calls["download"]), (1, 1, 1))
+        self.assertTrue(out.trace.get("pinned_checked"))
+        self.assertFalse(out.trace.get("pinned_comment"))
+
+    def test_recipe_in_later_comment_after_no_pinned(self):
+        g = FakeGemini(caption=self.R.caption_reader)
+        p = processor(g)
+        pst = post(caption="Homemade chili oil", pinned=([], [], []), more=([self.R.RECIPE_COMMENT], []))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(pst.calls["download"], 0)
+
+    def test_pinned_fetch_error_does_not_stop_the_flow(self):
+        g = FakeGemini(caption=self.R.caption_reader)
+        p = processor(g)
+        pst = post(caption="Homemade chili oil", pinned=RuntimeError("Apify: input is not valid"),
+                   more=([self.R.RECIPE_COMMENT], []))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(pst.calls["more_comments"], 1)
+
+    def test_not_fetched_when_caption_has_the_recipe(self):
+        g = FakeGemini(caption=ex())
+        p = processor(g)
+        pst = post(caption=self.R.RECIPE_COMMENT + " Ingredients: 2 tbsp soy sauce.", pinned=([], [], []))
+        with FakeWeb():
+            out = run_one(p, IG, pst)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(pst.calls["pinned"], 0)
+
+
+class PinnedActorOutput(unittest.TestCase):
+    """Parsing the pinned-comments actor's dataset, whatever the exact field names."""
+
+    def run_with(self, items, owner="cook"):
+        from unittest import mock
+        from .helpers import cfg
+        c = cfg()
+        c["fetch"]["pinned_actor"] = "someone/comments"
+        seen = {}
+
+        def fake_run(run_input, cfg_, limit=5, timeout_s=None, actor=None):
+            seen.update(input=run_input, actor=actor)
+            return items
+        with mock.patch.object(fetchers, "_apify_run", fake_run):
+            out = fetchers.fetch_pinned_comments("https://www.instagram.com/p/X/", owner, c)
+        return out, seen
+
+    def test_pinned_flags_and_authors(self):
+        items = [
+            {"text": "Chilli oil", "ownerUsername": "fan1"},
+            {"text": "Recipe: 1 cup oil...", "ownerUsername": "cook", "isPinned": True},
+            {"comment": "Also pinned", "owner": {"username": "fan2"}, "pinnedByOwner": True},
+            {"text": "thanks!", "ownerUsername": "COOK", "isPinned": False,
+             "replies": [{"text": "you're welcome", "ownerUsername": "cook"}, {"text": "hi", "ownerUsername": "x"}]},
+        ]
+        (pinned, own, others), seen = self.run_with(items)
+        self.assertEqual(pinned, ["Recipe: 1 cup oil...", "Also pinned"])
+        self.assertEqual(own, ["thanks!", "you're welcome"])
+        self.assertEqual(others, ["Chilli oil"])
+        self.assertEqual(seen["actor"], "someone/comments")
+        self.assertEqual(seen["input"], {"urls": ["https://www.instagram.com/p/X/"], "maxComments": 20})
+
+    def test_off_when_no_actor(self):
+        from .helpers import cfg
+        c = cfg()
+        c["fetch"]["pinned_actor"] = ""
+        self.assertEqual(fetchers.fetch_pinned_comments("https://www.instagram.com/p/X/", "cook", c), ([], [], []))
