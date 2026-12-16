@@ -2,13 +2,13 @@
  "version": 1,
  "source": "instagram-links.txt",
  "created": "2026-12-16T09:37:08+00:00",
- "updated": "2026-12-16T15:52:33+00:00",
+ "updated": "2026-12-16T15:59:23+00:00",
  "paused": "",
  "usage": {
-  "gemini_in": 3373979,
-  "gemini_out": 398673,
-  "gemini_calls": 1246,
-  "gemini_usd": 2.0127
+  "gemini_in": 3375182,
+  "gemini_out": 398777,
+  "gemini_calls": 1247,
+  "gemini_usd": 2.0133
  },
  "entries": [
   {"id": 1, "url": "https://www.instagram.com/reel/Deezy8NBmzK/", "canonical": "https://www.instagram.com/p/Deezy8NBmzK/", "platform": "instagram", "status": "imported", "name": "One Pan Peanut Chili Oil Noodles", "method": "caption + video", "attempts": 1, "updated": "2026-12-16T09:42:18+00:00", "fetcher": "apify", "video": true, "recipe_url": "https://www.instagram.com/p/Deezy8NBmzK/"},
@@ -873,7 +873,7 @@
   {"id": 860, "url": "https://www.instagram.com/reel/CgcUsUVhWqS/", "canonical": "https://www.instagram.com/p/CgcUsUVhWqS/", "platform": "instagram", "status": "imported", "name": "Steak and Fry Sandwich", "method": "video", "attempts": 1, "updated": "2026-12-16T15:51:45+00:00", "fetcher": "apify", "video": true, "recipe_url": "https://www.instagram.com/p/CgcUsUVhWqS/"},
   {"id": 861, "url": "https://www.instagram.com/reel/Cf9U8vKFjdI/", "canonical": "https://www.instagram.com/p/Cf9U8vKFjdI/", "platform": "instagram", "status": "imported", "name": "Tuscan Chicken Orzo", "method": "video", "attempts": 1, "updated": "2026-12-16T15:52:02+00:00", "fetcher": "apify", "video": true, "recipe_url": "https://www.instagram.com/p/Cf9U8vKFjdI/"},
   {"id": 862, "url": "https://www.instagram.com/reel/CfyRgN6IxmE/", "canonical": "https://www.instagram.com/p/CfyRgN6IxmE/", "platform": "instagram", "status": "imported", "name": "Shrimp Pasta", "method": "caption + video", "attempts": 1, "updated": "2026-12-16T15:52:33+00:00", "fetcher": "apify", "video": true, "recipe_url": "https://www.instagram.com/p/CfyRgN6IxmE/"},
-  {"id": 863, "url": "https://www.instagram.com/reel/CgPKGkRAjfL/", "canonical": "https://www.instagram.com/p/CgPKGkRAjfL/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
+  {"id": 863, "url": "https://www.instagram.com/reel/CgPKGkRAjfL/", "canonical": "https://www.instagram.com/p/CgPKGkRAjfL/", "platform": "instagram", "status": "pending", "name": "", "method": "", "attempts": 0, "updated": "2026-12-16T15:59:23+00:00", "fetcher": "apify", "video": true, "error": "Gemini quota used up on every model (gemini-3.8-flash, gemini-3.7-flash, gemini-3.6-flash, gemini-3.5-flash, gemini-3.5-flash-lite): 402: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can a", "error_kind": "quota"},
   {"id": 864, "url": "https://www.instagram.com/reel/CfJ6X1SFQbz/", "canonical": "https://www.instagram.com/p/CfJ6X1SFQbz/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
   {"id": 865, "url": "https://www.instagram.com/reel/CfqpcEtLhhs/", "canonical": "https://www.instagram.com/p/CfqpcEtLhhs/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
   {"id": 866, "url": "https://www.instagram.com/p/Cf9qAChPgRw/", "canonical": "https://www.instagram.com/p/Cf9qAChPgRw/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
