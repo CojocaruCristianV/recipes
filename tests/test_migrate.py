@@ -189,6 +189,36 @@ class Running(unittest.TestCase):
         env.run(10)
         self.assertEqual(len(env.library), 2, "imported once only")
 
+    def test_accept_imports_chosen_duplicates_from_the_saved_recipe(self):
+        g = FakeGemini(caption=ex(name="Chili Oil"))
+        env = Env([A, B, C], posts={u: caption_post(u) for u in (canon(A), canon(B), canon(C))}, gemini=g)
+        env.run(10)
+        m = env.manifest()
+        ids = {e["url"]: e["id"] for e in m["entries"]}
+        calls = list(g.calls)
+        new = migrate.accept(m, [ids[C]], env.library)
+        self.assertEqual([r.url for r in new], [canon(C)])
+        self.assertEqual(g.calls, calls, "Gemini is not called")
+        e = next(x for x in m["entries"] if x["url"] == C)
+        self.assertEqual((e["status"], e["recipe_url"]), ("imported", canon(C)))
+        self.assertNotIn("candidate", e)
+        self.assertIn("on request", e["note"])
+        self.assertEqual(next(x for x in m["entries"] if x["url"] == B)["status"], "likely-duplicate")
+
+    def test_accept_refuses_anything_but_a_held_duplicate_and_changes_nothing(self):
+        g = FakeGemini(caption=ex(name="Chili Oil"))
+        env = Env([A, C], posts={canon(A): caption_post(A), canon(C): caption_post(C)}, gemini=g)
+        env.run(10)
+        m = env.manifest()
+        ids = {e["url"]: e["id"] for e in m["entries"]}
+        before = migrate.dumps(m)
+        for bad in ([ids[A]], [ids[C], 999]):
+            with self.assertRaises(ValueError):
+                migrate.accept(m, bad, env.library)
+        self.assertEqual(migrate.dumps(m), before)
+        with self.assertRaises(ValueError):
+            migrate.accept(m, [ids[C]], env.library + [record(canon(C))])
+
     def test_resume_never_reads_an_imported_link_again_and_retries_failures_once(self):
         env = Env([A, B], posts={canon(A): caption_post(A)}, conf={"max_attempts": 2})
         env.run(10)

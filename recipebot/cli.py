@@ -9,6 +9,7 @@
   python -m recipebot --migrate-init <links.txt>    (bulk import: build migration/manifest.json)
   python -m recipebot --migrate N [--spread] [--dry-run]  (bulk import: read up to N links of the list)
   python -m recipebot --migrate-report              (bulk import: counts and open entries)
+  python -m recipebot --migrate-accept 297,1068     (bulk import: add chosen likely duplicates)
 """
 from __future__ import annotations
 
@@ -54,6 +55,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Bulk import: read up to N pending links of migration/manifest.json, commit, stop")
     src.add_argument("--migrate-report", action="store_true",
                      help="Bulk import: print counts, checks and every open entry")
+    src.add_argument("--migrate-accept", metavar="IDS",
+                     help="Bulk import: add the likely duplicates with these numbers (e.g. 297,1068) "
+                          "from their saved recipes to recipes.json and update the manifest; no fetching, "
+                          "no Gemini. Writes the two files; commit them yourself")
     p.add_argument("--spread", action="store_true",
                    help="With --migrate: take the links spread over the whole list (test batch)")
     p.add_argument("--dry-run", action="store_true", help="Print JSON; no commit, no issue changes")
@@ -86,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
             log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
             return 1
 
-    if args.migrate_init or args.migrate is not None or args.migrate_report:
+    if args.migrate_init or args.migrate is not None or args.migrate_report or args.migrate_accept:
         from . import migrate, store
 
         try:
@@ -103,6 +108,16 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.migrate_report:
                 print(migrate.report(migrate.load(), store.load()))
+                return 0
+            if args.migrate_accept:
+                ids = [int(x) for x in args.migrate_accept.replace(" ", "").lstrip("#").split(",") if x]
+                m, library = migrate.load(), store.load()
+                new = migrate.accept(m, ids, library)
+                if not args.dry_run:
+                    store.write_atomic(store.merge(library, new))
+                    migrate.MANIFEST.write_text(migrate.dumps(m), encoding="utf-8")
+                log(status="dry-run-accept" if args.dry_run else "import-accepted",
+                    recipes=[f"{r.name} ({r.url})" for r in new])
                 return 0
             summary = migrate.run(cfg, args.migrate, dry_run=args.dry_run, sample=args.spread)
         except PublishError as e:
