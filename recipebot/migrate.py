@@ -220,9 +220,33 @@ def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sam
     stopped = ""
     new_recipes = []
     pending_commit = 0
+    paused_before = m.get("paused", "")
+    use = m.setdefault("usage", {})
+    for k in ("gemini_in", "gemini_out", "gemini_calls"):
+        use.setdefault(k, 0)
+    use.setdefault("gemini_usd", 0.0)
+    seen = {"in": 0, "out": 0, "calls": 0}  # this run's tokens already added to the manifest
+    gemini_budget = float(mcfg["gemini_budget_usd"])
+
+    def fold() -> None:
+        """Add the Gemini tokens used since the last fold to the manifest's running total."""
+        g = p._gemini
+        if g is None or not hasattr(g, "tokens"):
+            return
+        d = {k: g.tokens.get(k, 0) - seen[k] for k in seen}
+        if not any(d.values()):
+            return
+        use["gemini_in"] += d["in"]
+        use["gemini_out"] += d["out"]
+        use["gemini_calls"] += d["calls"]
+        use["gemini_usd"] = round(use["gemini_usd"] + g.cost_usd(d), 4)
+        seen.update({k: g.tokens.get(k, 0) for k in seen})
 
     def commit(final: bool = False) -> None:
         nonlocal new_recipes, pending_commit
+        fold()
+        if final and not done and m.get("paused", "") == paused_before:
+            return  # nothing happened (e.g. an hourly run with nothing left): no commit
         m["updated"] = now()
         if dry_run:
             log(status="dry-run-import", recipes=[r.name for r in new_recipes], counts=dict(counts(m)))
@@ -242,6 +266,14 @@ def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sam
             stopped = "time budget"
             break
         batch = queue[i:i + batch_size]
+        fold()
+        need = use["gemini_usd"] + len(batch) * float(mcfg["gemini_usd_per_link_max"])
+        if need > gemini_budget:
+            m["paused"] = (f"Gemini budget: about {use['gemini_usd']:.2f} of {gemini_budget:.2f} USD used by the import; "
+                           f"{len(batch)} more links could go past it. Raise gemini_budget_usd in config.toml to continue.")
+            log(status="import-gemini-budget", used_usd=use["gemini_usd"], budget_usd=gemini_budget)
+            stopped = "gemini-budget"
+            break
         i += len(batch)
         ig = [e for e in batch if e["platform"] == "instagram"]
         if ig:
@@ -308,8 +340,13 @@ def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sam
         "left": sum(c[s] for s in OPEN) + sum(1 for e in m["entries"] if e["status"] == "failed"
                                               and e.get("attempts", 0) < max_attempts),
         "seconds": int(time.monotonic() - start),
+        "gemini_tokens_in": seen["in"],
+        "gemini_tokens_out": seen["out"],
+        "gemini_usd_this_run": round(p._gemini.cost_usd(seen), 4) if p._gemini is not None and hasattr(p._gemini, "cost_usd") else 0,
+        "gemini_usd_import_total": use["gemini_usd"],
     }
-    usage = fetchers.apify_usage()
+    summary["done"] = summary["left"] == 0
+    usage = fetchers.apify_usage() if done else None
     if usage:
         summary["apify_usd"] = f"{usage[0]:.2f} of {usage[1]:.2f} this month"
     if p._gemini is not None:
@@ -332,6 +369,10 @@ def report(m: dict, library: list[dict]) -> str:
     lines.append(f"  imported but incomplete (needs review): {len(review)}")
     if m.get("paused"):
         lines.append(f"Paused: {m['paused']}")
+    u = m.get("usage") or {}
+    if u.get("gemini_calls"):
+        lines.append(f"Gemini (counted since token counting began): {u['gemini_calls']} calls, {u['gemini_in']:,} tokens in, "
+                     f"{u['gemini_out']:,} out, about {u['gemini_usd']:.2f} USD")
     # Reconciliation: every imported entry must be in the library with ingredients and steps.
     missing = [e for e in m["entries"] if e["status"] == "imported" and e.get("recipe_url") not in by_url]
     empty = [e for e in m["entries"] if e["status"] == "imported" and e.get("recipe_url") in by_url

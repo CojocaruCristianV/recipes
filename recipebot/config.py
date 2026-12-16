@@ -22,6 +22,8 @@ DEFAULTS: dict = {
         "thinking_level": "LOW",
         "min_interval_s": 4.5,
         "rpm_waits_s": [20, 40],
+        "price_in_per_m": 0.375,
+        "price_out_per_m": 1.875,
     },
     "fetch": {
         "order": ["apify", "ytdlp"],
@@ -62,6 +64,8 @@ DEFAULTS: dict = {
         "apify_reserve_usd": 1.0,
         "more_comments": False,
         "profile_links": False,
+        "gemini_budget_usd": 4.0,
+        "gemini_usd_per_link_max": 0.02,
     },
     "history": {"max_entries": 500},
     "run": {
