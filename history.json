@@ -1,5 +1,23 @@
 [
  {
+  "at": "2026-12-16T22:40:39+00:00",
+  "issue": 49,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/JAVWkR3ZP",
+  "url": "https://www.instagram.com/p/ChErqdJoJZ7/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption + video",
+  "video": true,
+  "media_read": "video",
+  "ms": 57613,
+  "saved": true,
+  "name": "Chinese Noodles with Chicken",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-16T07:12:43+00:00",
   "issue": 42,
   "kind": "reread",
