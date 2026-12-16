@@ -225,6 +225,37 @@ def recheck_duplicates(m: dict, p: Processor, state: dict) -> list[Recipe]:
     return added
 
 
+def accept(m: dict, ids: list[int], library: list[dict]) -> list[Recipe]:
+    """Import the likely-duplicate entries you chose (by their # in the list), from the recipe
+    saved in each entry: nothing is fetched and Gemini is not called. Raises ValueError, changing
+    nothing, if an id is not a likely-duplicate with a saved recipe or its link is already in
+    the library."""
+    by_id = {e["id"]: e for e in m["entries"]}
+    have = {r.get("url") for r in library}
+    picked = []
+    for i in ids:
+        e = by_id.get(i)
+        if e is None:
+            raise ValueError(f"#{i} is not in the list")
+        if e["status"] != "likely-duplicate" or not e.get("candidate"):
+            raise ValueError(f"#{i} is {e['status']}, not a likely-duplicate with a saved recipe")
+        r = Recipe(**e["candidate"])
+        if r.url in have:
+            raise ValueError(f"#{i} ({r.url}) is already in the library")
+        picked.append((e, r))
+    for e, r in picked:
+        was = e.get("duplicate_of", "")
+        for k in ("candidate", "duplicate_of", "error", "needs_review"):
+            e.pop(k, None)
+        e.update(status="imported", recipe_url=r.url, name=r.name, updated=now(),
+                 note=f"Held as a likely duplicate of {was}; imported on request as a separate recipe")
+        if r.needs_review:
+            e["needs_review"] = True
+            e["error"] = "Some parts are missing (TBD)"
+    m["updated"] = now()
+    return [r for _, r in picked]
+
+
 def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sample: bool = False) -> dict:
     """Import up to `limit` entries (list order, or spread over the whole list with sample=True).
     Returns a summary dict (also logged)."""
