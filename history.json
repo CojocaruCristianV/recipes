@@ -1,5 +1,20 @@
 [
  {
+  "at": "2026-12-16T23:32:18+00:00",
+  "issue": 65,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html",
+  "url": "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html",
+  "platform": "web",
+  "status": "failed",
+  "outcome": "not-recipe",
+  "ms": 6506,
+  "error": "No recipe found on this page (no recipe data and no ingredient list)",
+  "error_kind": "not-recipe",
+  "saved": false
+ },
+ {
   "at": "2026-12-16T23:25:12+00:00",
   "issue": 52,
   "kind": "reread",
