@@ -1,8 +1,8 @@
-# recipebot configuration (committed). Secrets live in GitHub Secrets / local .env.
+# recipebot configuration (committed). Secrets live in GitHub Secrets.
 
 [gemini]
 # Default model. Override without a commit via the repo variable GEMINI_MODEL
-# (or GEMINI_MODEL in .env locally, or the "model" input of Run workflow).
+# (or the "model" input of Run workflow).
 # List the IDs your key can use: python -m recipebot --list-models
 model = "gemini-3.8-flash"
 # Backup models, tried in this order (newest first, lite last) when the current model
@@ -42,10 +42,8 @@ price_in_per_m = 0.375
 price_out_per_m = 1.875
 
 [fetch]
-# Fetcher chain for GitHub-hosted runs. Valid: "apify", "ytdlp".
+# Fetcher chain. Valid: "apify", "ytdlp".
 order = ["apify", "ytdlp"]
-# Fetcher chain for the optional self-hosted runner (needs-local issues).
-local_order = ["ytdlp"]
 # Fetcher chain for TikTok links (yt-dlp only: free; no Apify actor is used for TikTok).
 tiktok_order = ["ytdlp"]
 # Comments read by the extra Apify comments run (only made when the caption points to the
@@ -143,11 +141,15 @@ gemini_usd_per_link_max = 0.02
 
 [run]
 # Upper bound of items per run and a time budget that keeps the job under its 15 min timeout.
-# Items not reached stay "queued" and are picked up by the next run: the next share, a `retry`
-# label, Run workflow or the daily run at 05:17 UTC (process.yml).
+# Items not reached stay "queued" and are picked up by the next run: the hourly run (process.yml),
+# the next share, a `retry` label or Run workflow.
 max_items_per_run = 15
 run_budget_s = 660
 # Seconds after the start when Gemini waits / calls stop, so publishing always fits the 15 min job.
 hard_deadline_s = 720
 timezone = "Europe/Bucharest"
 max_push_attempts = 5
+# An item that has to wait (Gemini out of quota or busy, post blocked) is tried again every run,
+# and each try may use Apify credit. After this many tries in a row it is marked failed, with the
+# reason; the retry label starts it again from zero.
+max_waits = 24

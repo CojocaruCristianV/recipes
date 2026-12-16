@@ -4,7 +4,7 @@ Each fetcher returns a Post (caption + media references). Media bytes are only
 downloaded later, on demand, via Post.download(dir).
 
 Error classes:
-  Blocked      - login wall / rate limit / IP block (counts toward "needs-local")
+  Blocked      - login wall / rate limit / IP block (the item waits and is tried again later)
   Unavailable  - fetcher not usable right now (no token, out of credit); neutral
   FetchError   - anything else (post deleted, parse error, ...)
 """

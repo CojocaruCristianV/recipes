@@ -2,10 +2,9 @@
 
   python -m recipebot --url <link> [--dry-run]
   python -m recipebot --issue N [--dry-run]       (a shared link, a website edit or a re-read)
-  python -m recipebot --all-queued [--dry-run] [--local]
+  python -m recipebot --all-queued [--dry-run]
   python -m recipebot --list-models
   python -m recipebot --probe <link>                (debug: raw Apify output to .probe/)
-  python -m recipebot --backfill-authors [--dry-run]
   python -m recipebot --migrate-init <links.txt>    (bulk import: build migration/manifest.json)
   python -m recipebot --migrate N [--spread] [--dry-run]  (bulk import: read up to N links of the list)
   python -m recipebot --migrate-report              (bulk import: counts and open entries)
@@ -19,21 +18,11 @@ import os
 import sys
 
 from . import config as config_mod
-from .config import ROOT
 from .gemini import GeminiError
 from .processor import STATUS_LABELS, Item, Processor, log, sanitize
 from .store import PublishError
 
 QUEUE_LABELS = ["queued", "retry", "processing"]
-LOCAL_LABELS = ["needs-local"]
-
-
-def _load_env() -> None:
-    try:
-        from dotenv import load_dotenv
-    except ImportError:
-        return
-    load_dotenv(ROOT / ".env", override=False)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,14 +31,11 @@ def build_parser() -> argparse.ArgumentParser:
     src.add_argument("--url", help="Process a single link: Instagram, TikTok or a recipe website (no issue involved)")
     src.add_argument("--issue", type=int, help="Process one issue by number")
     src.add_argument("--all-queued", action="store_true",
-                     help="Process all open owner issues labelled queued/retry (or needs-local with --local)")
+                     help="Process all open owner issues labelled queued/retry/processing (and owner issues with no status label)")
     src.add_argument("--list-models", action="store_true",
                      help="Print the Gemini model IDs available to GEMINI_API_KEY and exit")
     src.add_argument("--probe", metavar="URL",
                      help="Debug: save the raw Apify output (post, comments, creator profile) to .probe/")
-    src.add_argument("--backfill-authors", action="store_true",
-                     help="Fill in the Instagram username of recipes saved without one (one Apify run), "
-                          "then commit and push; with --dry-run only print what would change")
     src.add_argument("--migrate-init", metavar="FILE",
                      help="Bulk import: build migration/manifest.json from a list of links (one per line)")
     src.add_argument("--migrate", type=int, metavar="N",
@@ -68,7 +54,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--spread", action="store_true",
                    help="With --migrate: take the links spread over the whole list (test batch)")
     p.add_argument("--dry-run", action="store_true", help="Print JSON; no commit, no issue changes (posts are still read with Apify and Gemini)")
-    p.add_argument("--local", action="store_true", help="Self-hosted mode: needs-local issues, local fetcher order")
     p.add_argument("--force", action="store_true", help="Reprocess even if the URL is already in recipes.json")
     p.add_argument("--config", help="Path to config.toml (default: repo root)")
     p.add_argument("--model", help="Gemini model for this run (overrides GEMINI_MODEL and config.toml)")
@@ -76,7 +61,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    _load_env()
     args = build_parser().parse_args(argv)
     cfg = config_mod.load(args.config)
     if args.model and args.model.strip():
@@ -149,15 +133,6 @@ def main(argv: list[str] | None = None) -> int:
                 fh.write(f"done={'true' if summary.get('done') else 'false'}\n")
         return 4 if summary.get("stopped") == "model-unavailable" else 0
 
-    if args.backfill_authors:
-        from .backfill import backfill_authors
-
-        try:
-            return backfill_authors(cfg, dry_run=args.dry_run)
-        except Exception as e:  # noqa: BLE001
-            log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
-            return 1
-
     if args.list_models:
         try:
             from .gemini import Gemini
@@ -206,11 +181,8 @@ def main(argv: list[str] | None = None) -> int:
                     return 0
                 items = [Processor.item_from_issue(issue)]
             else:
-                if args.local:
-                    issues = gh.open_issues(LOCAL_LABELS)
-                else:
-                    # Also pick up owner issues that carry no status label at all.
-                    issues = gh.open_issues(QUEUE_LABELS, status_labels=STATUS_LABELS)
+                # Also pick up owner issues that carry no status label at all.
+                issues = gh.open_issues(QUEUE_LABELS, status_labels=STATUS_LABELS)
                 items = [Processor.item_from_issue(i) for i in issues]
             if not args.dry_run and not gh.has_token:
                 log(status="error", error="No GitHub token (set GITHUB_TOKEN or run 'gh auth login')")
@@ -219,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         if not items:
             log(status="run-summary", processed=0, msg="queue empty")
             return 0
-        proc = Processor(cfg, dry_run=args.dry_run, local=args.local, force=args.force, gh=gh)
+        proc = Processor(cfg, dry_run=args.dry_run, force=args.force, gh=gh)
         summary = proc.run(items)
     except GeminiError as e:
         log(status="error", error=sanitize(e))

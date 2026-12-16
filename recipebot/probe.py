@@ -113,7 +113,7 @@ def report(post: list[dict], comments: list[dict] | None) -> str:
 def probe(url: str, cfg: dict) -> int:
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
-        print("APIFY_TOKEN not set (add it to .env)", file=sys.stderr)
+        print("APIFY_TOKEN not set (a repository secret)", file=sys.stderr)
         return 2
     from apify_client import ApifyClient
 

@@ -164,7 +164,7 @@ class InstagramLinksFirst(unittest.TestCase):
     def test_blocked_post(self):
         p = processor(FakeGemini())
         out = run_one(p, IG, fetchers.AllBlocked("login required"))
-        self.assertEqual(out.status, "needs-local")
+        self.assertEqual(out.status, "blocked")
         self.assertEqual(out.error_kind, "inaccessible")
 
     def test_no_caption_no_media_no_link(self):

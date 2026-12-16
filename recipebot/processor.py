@@ -42,7 +42,7 @@ from .models import Extraction, Recipe
 
 STATUS_LABELS = [
     "queued", "retry", "processing", "done", "failed", "duplicate",
-    "not-recipe", "needs-review", "needs-local", "possible-duplicate",
+    "not-recipe", "needs-review", "possible-duplicate",
 ]
 
 # Human wording for each processing step, used in logs and issue comments.
@@ -64,9 +64,10 @@ STEP_TEXT = {
 HISTORY_STATUS = {
     "ok": "completed", "duplicate": "duplicate", "restored": "completed",
     "quota": "waiting-for-retry", "busy": "waiting-for-retry", "model-unavailable": "waiting-for-retry",
+    "blocked": "waiting-for-retry",
 }
 ERROR_KIND = {
-    "quota": "rate-limit", "busy": "temporary", "model-unavailable": "temporary", "needs-local": "inaccessible",
+    "quota": "rate-limit", "busy": "temporary", "model-unavailable": "temporary", "blocked": "inaccessible",
     "not-recipe": "not-recipe", "nothing": "not-recipe", "invalid-url": "invalid-url", "unsupported": "unsupported",
     "paid": "paid", "inaccessible": "inaccessible", "duplicate": "", "ok": "", "restored": "",
 }
@@ -213,7 +214,6 @@ class _Work:
 class Processor:
     cfg: dict
     dry_run: bool = False
-    local: bool = False
     force: bool = False
     gh: object | None = None
     _gemini: Gemini | None = field(default=None, init=False)
@@ -848,7 +848,7 @@ class Processor:
         if work.platform == "tiktok":
             order = self.cfg["fetch"].get("tiktok_order") or ["ytdlp"]
         else:
-            order = self.cfg["fetch"]["local_order" if self.local else "order"]
+            order = self.cfg["fetch"]["order"]
         last_err = ""
         last_kind = "failed"
 
@@ -874,7 +874,7 @@ class Processor:
             except GeminiBusy as e:
                 return out("busy", error=sanitize(e.detail))
             except fetchers.AllBlocked as e:
-                return out("needs-local", error=sanitize(e))
+                return out("blocked", error=sanitize(e))
             except NotRecipe as e:
                 return out("not-recipe", error=sanitize(e))
             except NothingToReread as e:
@@ -929,6 +929,7 @@ class Processor:
             t0 = time.monotonic()
             out = self.process_one(item, known, cuisines, types_, state)
             out.ms = int((time.monotonic() - t0) * 1000)
+            self._give_up_if_waited_too_long(out)
             outcomes.append(out)
             log(issue=item.number, kind=item.kind if item.kind != "add" else None,
                 url=item.canonical or item.url, status=out.status,
@@ -1001,6 +1002,37 @@ class Processor:
             summary["apify_usd"] = f"{usage[0]:.2f} of {usage[1]:.2f} this month"
         log(status="run-summary", **summary)
         return summary
+
+    # Outcomes that leave an item queued for the next run (no Gemini quota, Gemini busy, post blocked).
+    WAITING = ("quota", "busy", "blocked")
+
+    def _max_waits(self) -> int:
+        return max(1, int(self.cfg["run"].get("max_waits", 24)))
+
+    def _waits_in_a_row(self, issue: int) -> int:
+        """How many of this issue's latest history entries in a row were 'waiting-for-retry'."""
+        n = 0
+        for e in self._history or []:  # newest first
+            if e.get("issue") != issue:
+                continue
+            if e.get("status") != "waiting-for-retry":
+                break
+            n += 1
+        return n
+
+    def _give_up_if_waited_too_long(self, o: Outcome) -> None:
+        """Every run retries waiting items, so cap the tries in a row: each one may use Apify credit.
+
+        After [run] max_waits tries the item is marked failed with the reason (not closed), and the
+        retry label starts it again from zero.
+        """
+        if o.status not in self.WAITING or not o.item.number:
+            return
+        tries = self._waits_in_a_row(o.item.number) + 1
+        if tries < self._max_waits():
+            return
+        o.status = "failed"
+        o.error = sanitize(f"Gave up after {tries} tries in a row: {o.error}")
 
     def _history_entry(self, o: Outcome) -> dict:
         item = o.item
@@ -1076,8 +1108,8 @@ class Processor:
         elif o.status == "quota":
             self._set(item, ["queued"], comment=(
                 f"**Gemini's daily free quota is used up** (on every model) while {step}. Nothing is "
-                f"lost: {what} stays queued and runs automatically once the quota resets (the daily "
-                "morning run or your next share).\n\n"
+                f"lost: {what} stays queued and runs automatically once the quota resets (the hourly "
+                "run or your next share).\n\n"
                 f"`{o.error[:200]}`"))
         elif o.status == "model-unavailable":
             self._set(item, ["queued"])
@@ -1087,18 +1119,16 @@ class Processor:
                 tries += ", across all fallback models"
             self._set(item, ["queued"], comment=(
                 f"**Gemini was busy** while {step} ({tries}). Nothing is lost: {what} stays "
-                "queued and is tried again automatically with the next recipe you share, or in "
-                "the daily morning run.\n\n"
+                "queued and is tried again automatically in the hourly run or with the next recipe "
+                "you share.\n\n"
                 "To try sooner, add the `retry` label (GitHub app: open the issue, tap **Labels**, "
                 f"tick `retry`).\n\n`{o.error[:200]}`"))
-        elif o.status == "needs-local":
-            if self.local:
-                self._set(item, ["needs-local"])
-            else:
-                self._set(item, ["needs-local"], comment=(
-                    "All fetchers were blocked (login wall / rate limit). Labelled `needs-local`; "
-                    "the self-hosted runner will pick it up if enabled, or add `retry` later.\n\n"
-                    f"`{o.error[:200]}`"))
+        elif o.status == "blocked":
+            self._set(item, ["queued"], comment=(
+                f"**Instagram or TikTok blocked the request** (login wall or rate limit) while {step}. "
+                f"Nothing is lost: {what} stays queued and is tried again automatically in the hourly run "
+                f"(up to {self._max_waits()} tries in a row, then it is marked failed).\n\n"
+                f"To try sooner, add the `retry` label.\n\n`{o.error[:200]}`"))
         elif o.status == "failed":
             head = "Could not add this recipe" if o.kind == "add" else f"Could not finish {what}"
             reason = {
@@ -1111,6 +1141,8 @@ class Processor:
                 "media-failed": "There was no recipe in the caption, the comments or any link, and the video or "
                                 "images could not be read.",
                 "malformed-response": "Gemini's answer could not be read.",
+                "rate-limit": "Gemini stayed out of quota through every automatic try.",
+                "temporary": "Gemini stayed busy through every automatic try.",
             }.get(o.error_kind, f"It failed while {step}, also on the second try.")
             final = o.error_kind in ("invalid-url", "unsupported", "paid")
             self._set(item, ["failed"], close="not_planned" if final else None, comment=(
