@@ -2,6 +2,8 @@ name: probe
 
 # Debugging: shows what the Apify actor returns for one post (the post, up to comments_limit
 # comments, the creator's profile), as a summary in the log and the raw JSON as an artifact.
+# Then a free check (no Apify, no login): Instagram's own comment list for the post, to see whether
+# it answers GitHub's servers and marks pinned comments.
 # Nothing is committed and no issue is touched. Costs about 0.01 USD of Apify credit per run.
 
 on:

@@ -97,33 +97,6 @@ class Post:
     platform: str = "instagram"
     # Comments by other people (only their links are used, and only after the creator's own).
     other_comments: list[str] = field(default_factory=list)
-    # Pinned-comments fetch (a second actor; apify/instagram-scraper never returns pinned
-    # comments): returns (pinned comments, creator's comments, other comments). Called once.
-    _pinned_comments: Callable[[], tuple[list[str], list[str], list[str]]] | None = field(default=None, repr=False)
-    # Comments the creator pinned on the post, once fetched. Used like the creator's own comments.
-    pinned_comments: list[str] = field(default_factory=list)
-
-    @property
-    def can_fetch_pinned(self) -> bool:
-        return self._pinned_comments is not None
-
-    def fetch_pinned(self) -> list[str]:
-        """Fetch the pinned comments (once). Pinned and creator comments go first in
-        creator_comments, others to other_comments. Returns the pinned comments ([] if none,
-        or if the fetch failed: that is logged and the rest of the flow carries on)."""
-        if self._pinned_comments is None:
-            return []
-        try:
-            pinned, own, others = self._pinned_comments()
-        except Exception as e:  # noqa: BLE001 - a bonus source, never fatal
-            _log(status="pinned-comments-error", url=self.url, error=str(e)[:200])
-            pinned, own, others = [], [], []
-        self._pinned_comments = None
-        self.pinned_comments = list(pinned)
-        first = [c for c in list(pinned) + list(own) if c not in self.creator_comments]
-        self.creator_comments = list(dict.fromkeys(first)) + self.creator_comments
-        self.other_comments += [c for c in others if c not in self.other_comments]
-        return self.pinned_comments
 
     @property
     def can_fetch_more_comments(self) -> bool:
@@ -218,9 +191,8 @@ def download_cdn(urls: list[str], dest: Path, default_mime: str, max_mb: int) ->
 # --------------------------------------------------------------------------- Apify
 
 
-def _apify_run(run_input: dict, cfg: dict, limit: int = 5, timeout_s: int | None = None,
-               actor: str | None = None) -> list[dict]:
-    """Run an Apify actor once (by default the configured Instagram actor) and return its dataset items."""
+def _apify_run(run_input: dict, cfg: dict, limit: int = 5, timeout_s: int | None = None) -> list[dict]:
+    """Run the configured Instagram actor once and return its dataset items."""
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
         raise Unavailable("APIFY_TOKEN not set")
@@ -230,7 +202,7 @@ def _apify_run(run_input: dict, cfg: dict, limit: int = 5, timeout_s: int | None
     fcfg = cfg["fetch"]
     client = ApifyClient(token)
     try:
-        run = client.actor(actor or fcfg["apify_actor"]).call(
+        run = client.actor(fcfg["apify_actor"]).call(
             run_input=run_input,
             run_timeout=timedelta(seconds=int(timeout_s or fcfg["apify_timeout_s"])),
             logger=None,
@@ -282,80 +254,6 @@ def fetch_comments(url: str, owner: str, cfg: dict) -> tuple[list[str], list[str
     n = int(cfg["fetch"].get("comments_limit", 30))
     items = _apify_run({"directUrls": [url], "resultsType": "comments", "resultsLimit": n}, cfg, limit=n + 10)
     return _owner_texts(items, owner), _other_texts(items, owner)
-
-
-# Field names differ between actors; these cover the common spellings.
-_TEXT_KEYS = ("text", "comment", "content", "commentText", "body")
-_AUTHOR_KEYS = ("ownerUsername", "username", "authorUsername", "author", "userName")
-
-
-def _comment_author(c: dict) -> str:
-    for k in _AUTHOR_KEYS:
-        v = c.get(k)
-        if isinstance(v, str) and v:
-            return v
-    for k in ("owner", "user", "author"):
-        v = c.get(k)
-        if isinstance(v, dict) and isinstance(v.get("username"), str):
-            return v["username"]
-    return ""
-
-
-def _comment_text(c: dict) -> str:
-    for k in _TEXT_KEYS:
-        v = c.get(k)
-        if isinstance(v, str) and v.strip():
-            return v
-    return ""
-
-
-def _is_pinned(c: dict) -> bool:
-    """True when any field about pinning (isPinned, pinnedByOwner, is_pinned...) is set."""
-    return any("pin" in str(k).lower() and v not in (None, False, 0, "", "false", "False") for k, v in c.items())
-
-
-def _fill(template, url: str, limit: int):
-    """The configured actor input with "$url" and "$limit" replaced (in strings, lists and tables)."""
-    if isinstance(template, dict):
-        return {k: _fill(v, url, limit) for k, v in template.items()}
-    if isinstance(template, list):
-        return [_fill(v, url, limit) for v in template]
-    if template == "$limit":
-        return limit
-    if isinstance(template, str):
-        return template.replace("$url", url)
-    return template
-
-
-def fetch_pinned_comments(url: str, owner: str, cfg: dict) -> tuple[list[str], list[str], list[str]]:
-    """(pinned comments, the creator's other comments, other people's comments) of a post, from
-    the pinned-comments actor ([fetch] pinned_actor). One Apify run, billed per comment."""
-    fcfg = cfg["fetch"]
-    actor = str(fcfg.get("pinned_actor") or "")
-    if not actor:
-        return [], [], []
-    n = int(fcfg.get("pinned_limit", 20))
-    run_input = _fill(fcfg.get("pinned_input") or {"urls": ["$url"], "maxComments": "$limit"}, url, n)
-    items = _apify_run(run_input, cfg, limit=n + 10, actor=actor)
-    pinned, own, others = [], [], []
-    for c in items:
-        if not isinstance(c, dict):
-            continue
-        text = _comment_text(c)
-        if not text:
-            continue
-        mine = bool(owner) and _comment_author(c).lower() == owner.lower()
-        (pinned if _is_pinned(c) else own if mine else others).append(text)
-        for r in c.get("replies") or []:
-            if isinstance(r, dict) and owner and _comment_author(r).lower() == owner.lower() and _comment_text(r):
-                own.append(_comment_text(r))
-    _log(status="pinned-comments", url=url, comments=len(items), pinned=len(pinned), creator=len(own),
-         pin_field=next((k for c in items[:1] if isinstance(c, dict) for k in c if "pin" in str(k).lower()), None))
-    return list(dict.fromkeys(pinned)), list(dict.fromkeys(own)), list(dict.fromkeys(others))
-
-
-def _pinned_fetcher(url: str, owner: str, cfg: dict):
-    return (lambda: fetch_pinned_comments(url, owner, cfg)) if cfg["fetch"].get("pinned_actor") else None
 
 
 _PROFILE_CACHE: dict[str, list[tuple[str, str]]] = {}
@@ -464,8 +362,7 @@ def fetch_apify(url: str, cfg: dict) -> Post:
     return Post(url, caption, kind, "apify", videos, images, _dl if (videos or images) else None,
                 author=owner, author_name=str(item.get("ownerFullName") or ""),
                 creator_comments=_owner_texts(item.get("latestComments") or [], owner),
-                _more_comments=more, other_comments=_other_texts(item.get("latestComments") or [], owner),
-                _pinned_comments=_pinned_fetcher(url, owner, cfg))
+                _more_comments=more, other_comments=_other_texts(item.get("latestComments") or [], owner))
 
 
 # --------------------------------------------------------------------------- yt-dlp
@@ -572,8 +469,7 @@ def fetch_ytdlp(url: str, cfg: dict, platform: str = "instagram") -> Post:
         return Post(url, caption, kind, "ytdlp", _downloader=_dl if has_video else None, author=owner,
                     author_name=str(info.get("channel") or ""), platform="tiktok")
     return Post(url, caption, kind, "ytdlp", _downloader=_dl if has_video else None, author=owner,
-                _more_comments=(lambda: fetch_comments(url, owner, cfg)) if owner else None,
-                _pinned_comments=_pinned_fetcher(url, owner, cfg))
+                _more_comments=(lambda: fetch_comments(url, owner, cfg)) if owner else None)
 
 
 # --------------------------------------------------------------------------- chain

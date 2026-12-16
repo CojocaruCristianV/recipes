@@ -2853,7 +2853,6 @@
       e.method ? "read from: " + e.method : "",
       e.caption_link ? "link in caption" : "",
       e.comment_link ? "link in comments" : "",
-      e.pinned_comment ? "pinned comment" : "",
       e.video ? (e.media_read ? e.media_read + " downloaded and read" : "video downloaded") : (e.status === "completed" ? "no video download" : ""),
       typeof e.ms === "number" ? Math.max(1, Math.round(e.ms / 1000)) + " s" : "",
     ].filter(Boolean);

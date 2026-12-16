@@ -49,16 +49,6 @@ tiktok_order = ["ytdlp"]
 comments_limit = 30
 # CONFIG VALUE: Apify actor used to scrape a single post/reel.
 apify_actor = "apify/instagram-scraper"
-# Pinned comments. apify/instagram-scraper never returns them (it gives the newest ~15 comments),
-# and many creators pin the recipe. This community actor reports "pinned by author"; it runs
-# first, before the comments run above, only when the caption itself has no recipe. Billed per
-# comment (about $0.50 per 1,000, so ~$0.01 per post at 20). Empty "" turns it off.
-pinned_actor = "supreme_coder/instagram-comments-scraper"
-pinned_limit = 20
-# Input for that actor: "$url" becomes the post link, "$limit" the number above. If its runs fail
-# with an input error (log line "pinned-comments-error"), fix the field names here; the rest of
-# the flow carries on either way. Check with: Actions -> probe (shows what it returns).
-pinned_input = { urls = ["$url"], maxComments = "$limit" }
 apify_timeout_s = 180
 # Media download limits.
 max_media_mb = 200

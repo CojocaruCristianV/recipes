@@ -6,11 +6,17 @@ Runs the configured Instagram actor three times (post, comments, creator profile
 writes each raw dataset to .probe/<shortcode>_<kind>.json (git-ignored). Nothing is
 committed and no issue is touched. Used to confirm which fields the actor returns
 before code depends on them. Costs a few Apify runs (well under 0.01 USD each).
+
+Then a free check, without Apify and without logging in: Instagram's own comment list for
+the post (the one the Instagram app shows, which lists pinned comments first), asked
+directly and through yt-dlp. It shows whether Instagram answers at all from this machine
+and, if so, whether a comment carries a pin flag.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from datetime import timedelta
 
@@ -152,37 +158,120 @@ def probe(url: str, cfg: dict) -> int:
     else:
         print("profile: skipped (no ownerUsername in the post result)", file=sys.stderr)
     print("\n" + report(got.get("post") or [], got.get("comments")), file=sys.stderr)
-    print("\n" + _probe_pinned(canonical, code, owner, cfg), file=sys.stderr)
+    print("\n" + instagram_api_report(canonical, code, owner), file=sys.stderr)
     return 0
 
 
-def _probe_pinned(url: str, code: str, owner: str, cfg: dict) -> str:
-    """Runs the pinned-comments actor exactly as the bot does and shows what it returned."""
-    from . import fetchers
+# Instagram's web app id, as yt-dlp uses it (yt_dlp/extractor/instagram.py, _APP_IDS["web"]).
+_IG_APP_ID = "936619743392459"
+_IG_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
-    fcfg = cfg["fetch"]
-    actor = str(fcfg.get("pinned_actor") or "")
-    if not actor:
-        return "pinned actor: off ([fetch] pinned_actor is empty)"
-    n = int(fcfg.get("pinned_limit", 20))
-    run_input = fetchers._fill(fcfg.get("pinned_input") or {}, url, n)
-    head = f"pinned actor: {actor} input={json.dumps(run_input)}"
-    try:
-        items = fetchers._apify_run(run_input, cfg, limit=n + 10, actor=actor)
-    except Exception as e:  # noqa: BLE001 - debug tool
-        return head + f"\n  FAILED {type(e).__name__}: {str(e)[:400]}"
-    (PROBE_DIR / f"{code}_pinned.json").write_text(json.dumps(items, ensure_ascii=False, indent=2, default=str),
-                                                   encoding="utf-8")
-    lines = [head, f"  {len(items)} item(s); keys: {sorted(items[0].keys()) if items else '-'}"]
-    for i, c in enumerate(items):
+
+def _media_pk(code: str) -> int:
+    """Instagram's numeric media id for a shortcode (as yt-dlp's _id_to_pk)."""
+    if len(code) > 28:
+        code = code[:-28]
+    n = 0
+    for ch in code:
+        n = n * 64 + _IG_ALPHABET.index(ch)
+    return n
+
+
+def _api_comment_lines(comments: list, owner: str) -> list[str]:
+    """Like _comment_lines, for Instagram's own comment objects (user.username, text, pin fields)."""
+    out = []
+    for i, c in enumerate(comments or []):
         if not isinstance(c, dict):
             continue
-        who = fetchers._comment_author(c)
-        role = "creator" if owner and who.lower() == owner.lower() else "other"
-        text = fetchers._comment_text(c)
-        pinned = fetchers._is_pinned(c)
-        line = f"  [{i}] {role:<7} pinned={str(pinned):<5} pin={_pin_fields(c) or '-'} len={len(text)}"
-        if pinned or role == "creator":
-            line += "  text: " + text[:120].replace("\n", " / ")
-        lines.append(line)
+        who = str((c.get("user") or {}).get("username") or (c.get("owner") or {}).get("username") or "").lower()
+        role = "creator" if who and owner and who == owner.lower() else "other"
+        text = str(c.get("text") or "")
+        recipe = web.looks_like_recipe_text(text)
+        line = f"  [{i}] {role:<7} len={len(text):<5} recipe_like={str(recipe):<5} pin={_pin_fields(c) or '-'}"
+        if role == "creator" or recipe:
+            line += "  text: " + text[:90].replace("\n", " / ")
+        out.append(line)
+    return out
+
+
+def instagram_api_report(url: str, code: str, owner: str) -> str:
+    """Free check: Instagram's own comment list, without login. Writes the raw answer to
+    .probe/<code>_igapi.json and returns a summary (status, error message, pin fields)."""
+    import requests
+
+    UA = urls.UA
+
+    lines = ["instagram comments (free, no login):"]
+    if not code:
+        return lines[0] + " skipped (no shortcode in the link)"
+    pk = _media_pk(code)
+    api = f"https://www.instagram.com/api/v1/media/{pk}/comments/?can_support_threading=true&permalink_enabled=false"
+    headers = {"User-Agent": UA, "X-IG-App-ID": _IG_APP_ID, "X-ASBD-ID": "359341", "X-IG-WWW-Claim": "0",
+               "Origin": "https://www.instagram.com", "Referer": url, "Accept": "*/*"}
+    try:
+        r = requests.get(api, headers=headers, timeout=20, allow_redirects=False)
+        body: object = None
+        try:
+            body = r.json()
+        except ValueError:
+            pass
+        where = r.headers.get("Location", "")
+        lines.append(f"  direct: HTTP {r.status_code}" + (f" -> {where[:80]}" if where else "") +
+                     (f" json keys={sorted(body.keys())}" if isinstance(body, dict) else f" not JSON ({len(r.text)} chars)"))
+        if isinstance(body, dict):
+            (PROBE_DIR / f"{code}_igapi.json").write_text(json.dumps(body, ensure_ascii=False, indent=2, default=str),
+                                                          encoding="utf-8")
+            if body.get("message") or body.get("status") != "ok":
+                lines.append(f"  direct: status={body.get('status')!r} message={str(body.get('message'))[:120]!r}")
+            top_pins = {k: v for k, v in body.items() if "pin" in k.lower()}
+            if top_pins:
+                lines.append(f"  direct: pin fields on the answer: {json.dumps(top_pins, default=str)[:300]}")
+            comments = body.get("comments") or []
+            if comments:
+                lines.append(f"  direct: {len(comments)} comment(s); keys: {sorted(comments[0].keys())}")
+                lines += _api_comment_lines(comments, owner)
+    except Exception as e:  # noqa: BLE001 - debug tool
+        lines.append(f"  direct: FAILED {type(e).__name__}: {str(e)[:200]}")
+
+    try:
+        import yt_dlp
+
+        msgs: list[str] = []
+
+        class _Log:
+            def debug(self, m):
+                if "comment" in str(m).lower():
+                    msgs.append(str(m))
+
+            def info(self, m):
+                self.debug(m)
+
+            def warning(self, m):
+                msgs.append("WARNING " + str(m))
+
+            def error(self, m):
+                msgs.append("ERROR " + str(m))
+
+        opts = {"quiet": True, "skip_download": True, "getcomments": True, "logger": _Log(),
+                "socket_timeout": 30, "http_headers": {"User-Agent": UA}}
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False) or {}
+            got = info.get("comments")
+            lines.append(f"  yt-dlp: post read; comment_count={info.get('comment_count')} "
+                         f"comments returned={len(got) if isinstance(got, list) else got!r}")
+            for i, c in enumerate((got or [])[:20]):
+                who = str(c.get("author") or "").lower()
+                role = "creator" if who and owner and who == owner.lower() else "other"
+                text = str(c.get("text") or "")
+                line = f"  [{i}] {role:<7} len={len(text):<5} recipe_like={web.looks_like_recipe_text(text)}"
+                if role == "creator":
+                    line += "  text: " + text[:90].replace("\n", " / ")
+                lines.append(line)
+        except Exception as e:  # noqa: BLE001
+            msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e))
+            lines.append(f"  yt-dlp: FAILED {type(e).__name__}: {msg[:200]}")
+        lines += ["  yt-dlp: " + m[:200] for m in msgs[:6]]
+    except ImportError:
+        lines.append("  yt-dlp: not installed")
     return "\n".join(lines)

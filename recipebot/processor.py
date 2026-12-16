@@ -177,7 +177,6 @@ class _Work:
     cap: Extraction | None = None
     cap_done: bool = False
     comments_done: bool = False
-    pinned_done: bool = False
     web_done: bool = False
     source_url: str = ""  # web page the recipe came from, "" if from the post itself
     media: list[fetchers.MediaFile] | None = None
@@ -439,9 +438,6 @@ class Processor:
         """Return (extraction, source, ingredients_from_caption, steps_from_caption).
 
         Written sources first; the first complete one wins:
-          0. when the caption itself has no recipe: the comments the creator pinned (a second
-             actor, since apify/instagram-scraper never returns pinned comments); they count as
-             the creator's own comments in 1 and 2,
           1. links in the caption and comments, when the caption itself does not hold the recipe
              (a schema.org page needs no Gemini call at all),
           2. the caption with the creator's own comments (one text-only Gemini call),
@@ -455,12 +451,6 @@ class Processor:
         post = work.post
         assert post is not None
         caption = (post.caption or "").strip()
-        if not work.pinned_done:
-            work.pinned_done = True
-            if post.can_fetch_pinned and not web.looks_like_recipe_text(caption):
-                work.trace["pinned_checked"] = True
-                if post.fetch_pinned():
-                    work.trace["pinned_comment"] = True
         if not work.comments_done:
             work.comments_done = True
             if self._points_to_comments(caption) and not post.creator_comments:
@@ -987,7 +977,6 @@ class Processor:
             "method": o.source if o.status == "ok" else "",
             "caption_link": t.get("caption_link"),
             "comment_link": t.get("comment_link"),
-            "pinned_comment": t.get("pinned_comment"),
             "link_used": t.get("link_used", ""),
             "video": t.get("video"),
             "media_read": t.get("media_read", ""),
@@ -1100,8 +1089,6 @@ class Processor:
         if t.get("caption_link") or t.get("comment_link"):
             how.append("links found in the " + " and ".join(
                 x for x, v in (("caption", t.get("caption_link")), ("comments", t.get("comment_link"))) if v))
-        if t.get("pinned_checked"):
-            how.append("pinned comment found" if t.get("pinned_comment") else "no pinned comment")
         if t.get("more_comments"):
             how.append("all comments read")
         how.append("video downloaded" if t.get("video") else "no video download needed")
@@ -1164,10 +1151,8 @@ class Processor:
             lines.append(f"Read again from scratch. Source: {o.source}" + (f" (model: {o.model})" if o.model else "") +
                          ". Name, cuisine, type, time and date were kept.")
             t = o.trace or {}
-            how = ((["pinned comment found" if t.get("pinned_comment") else "no pinned comment"]
-                    if t.get("pinned_checked") else []) +
-                   (["all comments read"] if t.get("more_comments") else []) +
-                   ["video downloaded" if t.get("video") else "no video download needed"])
+            how = (["all comments read"] if t.get("more_comments") else []) + \
+                ["video downloaded" if t.get("video") else "no video download needed"]
             lines.append(f"Extraction: {'; '.join(how)}.")
             if r.get("source") != before.get("source"):
                 lines.append(f"Recipe from: {r.get('source') or 'the post itself'}")
