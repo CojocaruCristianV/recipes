@@ -1,5 +1,43 @@
 [
   {
+    "name": "Crispy Gnocchi Traybake With Chili Tahini Drizzle",
+    "cuisine": "Various",
+    "type": "Main",
+    "time": "30 min",
+    "ingredients": [
+      "1 zucchini",
+      "2 bell peppers",
+      "1 onion",
+      "250g Gnocchi",
+      "250g lentils",
+      "Salt",
+      "Pepper",
+      "a handful cherry tomatoes",
+      "250ml Tahini",
+      "½ lemon (juice)",
+      "garlic",
+      "chili oil",
+      "Pickled onions",
+      "Parsley"
+    ],
+    "steps": [
+      "Roughly chop the zucchini, bell peppers and onion; slice the cherry tomatoes",
+      "Add the vegetables, gnocchi and lentils to a baking tray, cover generously with olive oil, season with salt, pepper and , combine and roast in the oven at 200° until soft.",
+      "Assemble the tahini drizzle by combining the ingredients in a separate bowl",
+      "Serve the gnocchi, drizzle the sauce over and garnish with pickled onions and parsley"
+    ],
+    "url": "https://cooked.wiki/saved/acea0cdc-718d-4e11-99d5-551c8709e07c",
+    "author": "",
+    "source": "https://cooked.wiki/saved/acea0cdc-718d-4e11-99d5-551c8709e07c",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
     "name": "One-Pot Chicken Adobo Rice",
     "cuisine": "Asian",
     "type": "Main",

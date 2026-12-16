@@ -1,5 +1,22 @@
 [
  {
+  "at": "2026-12-16T00:50:10+00:00",
+  "issue": 40,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://cooked.wiki/saved/acea0cdc-718d-4e11-99d5-551c8709e07c",
+  "url": "https://cooked.wiki/saved/acea0cdc-718d-4e11-99d5-551c8709e07c",
+  "platform": "web",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "website, page text",
+  "link_used": "https://cooked.wiki/saved/acea0cdc-718d-4e11-99d5-551c8709e07c",
+  "ms": 24426,
+  "saved": true,
+  "name": "Crispy Gnocchi Traybake With Chili Tahini Drizzle",
+  "model": "gemini-3.6-flash"
+ },
+ {
   "at": "2026-12-15T23:50:56+00:00",
   "issue": 37,
   "kind": "reread",
