@@ -42,7 +42,7 @@ and stops at the first one that gives a complete recipe:
 
 The issue comment says how it was read, e.g. *Extraction: links found in the comments; all comments read; no video download needed.*
 
-**Checking what Apify returns for a post:** Actions → **probe** → Run workflow with the link. The log lists every comment's role (creator / other), whether it has a pin field and whether it looks like a recipe. Nothing is saved; it costs about $0.01.
+**Checking what Apify returns for a post:** Actions → **probe** → Run workflow with the link. The log lists every comment's role (creator / other), whether it has a pin field and whether it looks like a recipe. It ends with a free check without Apify or a login: Instagram's own comment list for the post (the one the app shows, pinned comments first), asked directly and through yt-dlp, to see whether Instagram answers GitHub's servers at all. Nothing is saved; it costs about $0.01.
 
 **TikTok limits:** TikTok has no free comment API (yt-dlp cannot read comments), so for TikTok only the
 description, the creator's bio link and the video are used.
