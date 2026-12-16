@@ -58,7 +58,7 @@ Each recipe stores the **creator** (`author`, the Instagram or TikTok username) 
 ### Processing states and extraction history
 
 Each request is a GitHub issue whose label is its state: `queued` (waiting), `processing`, `done`, `failed`,
-`needs-review`, `needs-local`, and `retry` (waiting for retry). The workflow runs one batch at a time and an
+`needs-review`, and `retry` (waiting for retry). The workflow runs one batch at a time and an
 issue is claimed before it is processed, so a link sent twice is processed once.
 
 Every attempt, successful or not, is appended to **`history.json`** in the same commit as `recipes.json`: time,
@@ -70,21 +70,22 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 ## Folder structure
 
 ```
-.github/workflows/process.yml   main pipeline (issues / daily cron / manual); deploys the bot's changes
+.github/workflows/process.yml   main pipeline (issues / hourly sweep / manual); deploys the bot's changes
 .github/workflows/deploy.yml    publishes the site when index.html / recipes.json change on main by hand (merged PR, web edit)
 .github/workflows/check.yml     tests and site checks on pushes and pull requests that change the site, data, bot, config, tests or workflows
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
 .github/workflows/migrate.yml   bulk import of migration/manifest.json in batches (every 30 min until done, then it switches itself off)
-.github/workflows/local.yml     optional self-hosted fallback (off by default)
+.github/workflows/deploy-site.yml  the deploy job itself, shared by process, migrate and deploy
+.github/workflows/labels.yml    creates the labels from .github/labels.json (runs when that file changes)
+.github/dependabot.yml          pull requests for new versions of yt-dlp, the other packages and the actions
 recipebot/                      Python package (python -m recipebot)
-  cli.py        CLI: --url, --issue (also edit / read-again issues), --all-queued, --dry-run, --local, --force
+  cli.py        CLI (run by the workflows): --url, --issue (also edit / read-again issues), --all-queued, --dry-run, --force
   processor.py  per-item flow (new recipe, edit, read again, delete, restore), retries, issue outcomes, publishing
   edits.py      website edits: request parsing, conflict check, validation, change summary
   fetchers.py   Apify -> yt-dlp chain, block detection, creator comments, bio links, Apify usage
   web.py        creator website lookup: safe fetching, Apify web fallback, recipe JSON-LD, paywall check
   probe.py      --probe: saves raw Apify output to .probe/ for debugging
   migrate.py    --migrate-init / --migrate N / --migrate-report: bulk import of a list of links
-  backfill.py   --backfill-authors: fills in the creator of older recipes
   gemini.py     google-genai calls, JSON schema, inline vs File API, 429 handling
   models.py     pydantic: model output + strict recipes.json record
   clean.py      emoji/bullet/hashtag/numbering cleanup, cuisine/type normalization
@@ -101,14 +102,14 @@ recipes.json    the data (starts as [])
 history.json    extraction log, written by the bot (created on the first run)
 migration/      manifest.json: the bulk import's list of links and what happened to each
 tests/          Python tests: python -m unittest discover -s tests -t . -v
-scripts/create-labels.py     creates the labels (any system; create-labels.ps1 is the PowerShell version)
-scripts/create-labels.ps1
 scripts/check-site.mjs       checks the index.html script and recipes.json before publishing
 scripts/check-shopping.mjs   examples for the combined shopping list (node scripts/check-shopping.mjs)
 scripts/check-list.mjs       shopping list add / dedup / trip tests (node scripts/check-list.mjs)
 ```
 
 ## Importing a list of recipes
+
+The import of the 1,083 saved links is finished. The commands below were run in a Claude Code cloud session (never on your computer); the **migrate** workflow did the reading.
 
 For a long list of saved links (one per line), the bot imports them in batches instead of one issue per link. The list becomes `migration/manifest.json`: one entry per line, with its status (`pending`, `imported`, `duplicate`, `likely-duplicate`, `not-recipe`, `failed`, `waiting-credits`), how it was read and why it failed.
 
@@ -130,19 +131,14 @@ To add held duplicates you decide to keep: `python -m recipebot --migrate-accept
 
 ## Setup (one time, about 20 minutes)
 
-1. **Repo.** Create a **public** repo `CojocaruCristianV/recipes` with no README. Then, from this folder on your personal machine:
-   ```bat
-   git init -b main && git add . && git commit -m "Initial commit"
-   git remote add origin https://github.com/CojocaruCristianV/recipes.git
-   git push -u origin main
-   ```
+1. **Repo.** A **public** repo `CojocaruCristianV/recipes` holding these files (already done).
 2. **Pages.** Repo → Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 3. **Actions hardening.** Repo → Settings → Actions → General:
    - Workflow permissions: **Read repository contents** (each workflow grants its own permissions).
    - Fork pull request workflows: **Require approval for all outside collaborators**.
-   - Actions permissions: **Allow actions created by GitHub** only. All actions used are `actions/*`.
-4. **Labels.** Run `gh auth login`, then `python scripts/create-labels.py` (any system; on Windows `.\scripts\create-labels.ps1` does the same). If you set this up before editing existed, run it again: it adds the `edit`, `reread`, `delete`, `restore` and `possible-duplicate` labels. It is safe to re-run, since existing labels are only updated, never deleted.
-5. **Gemini key.** Go to https://aistudio.google.com/apikey → Create API key. The free tier is enough. Confirm the model ID with `python -m recipebot --list-models` (see "Changing the Gemini model" below).
+   - Actions permissions: **Allow actions created by GitHub** only. All actions used are `actions/*`, pinned to an exact commit (Dependabot updates them).
+4. **Labels.** They are created by the **labels** workflow whenever `.github/labels.json` changes. To repair a deleted label: Actions → **labels** → Run workflow. Existing labels are only updated, never deleted.
+5. **Gemini key.** Go to https://aistudio.google.com/apikey → Create API key. The free tier is enough. Confirm the model ID with Actions → process → Run workflow → **list_models** (see "Changing the Gemini model" below).
 6. **Apify.** Sign up at https://apify.com. Then go to Console → Settings → API & Integrations and copy the **Personal API token**.
    - **Cost:** an Instagram run costs about $0.003, so the free $5/month covers roughly 1,500 runs. A recipe takes 1 run if the caption has it, and up to 3 if the bot also reads more comments and the creator's bio. A website fetch through `apify/cheerio-scraper` is about $0.001. Every run summary logs the month's usage (`apify_usd`).
    - **Actors:** `apify/instagram-scraper` needs no setup. `apify/cheerio-scraper` is only used when a website blocks plain requests. The first time it runs, the Apify Console may ask you to approve the actor's permissions: open the run in Console and approve them once.
@@ -184,19 +180,6 @@ To add held duplicates you decide to keep: `python -m recipebot --migrate-accept
       - **Show Notification** `Saved #` + *Dictionary Value*
       - **Otherwise**: **Get Dictionary Value** `message` from *Contents of URL* → **Show Notification** `Error: ` + *Dictionary Value*
       - **End If**
-10. **Optional self-hosted runner.** Leave this off until your personal machine is set up.
-    1. On the personal PC, create a standard (non-admin) local user, e.g. `ghrunner`.
-    2. Repo → Settings → Actions → Runners → New self-hosted runner → Windows. Run the shown `config.cmd` with `--labels windows --runasservice --windowslogonaccount .\ghrunner`.
-    3. Install Python 3.12 (so that `py -3.12` works for that user) and Git.
-    4. Repo → Settings → Secrets and variables → Actions → **Variables** → `USE_LOCAL_RUNNER` = `true`.
-
-    Hardening already in place:
-    - The workflow has no `pull_request` triggers, and fork PRs need approval.
-    - The runner is used only by the repo and runs as a low-privilege account.
-    - The workspace is wiped after each job, and only GitHub-owned actions are allowed.
-    - It has its own concurrency group, so it never blocks the main queue.
-
-    You can also keep the runner service set to manual start so it's only online when you want it.
 
 ## Changing the Gemini model
 
@@ -204,11 +187,11 @@ The default is `model` in `config.toml` (currently `gemini-3.8-flash`). Override
 
 | Where | Scope | Needs a commit? |
 |---|---|---|
-| Actions → process → Run workflow → `model` input (or `--model X` locally) | that one run | no |
-| Repo → Settings → Secrets and variables → Actions → **Variables** → `GEMINI_MODEL` (or `GEMINI_MODEL=` in `.env` locally) | every run from now on | **no** |
+| Actions → process → Run workflow → `model` input | that one run | no |
+| Repo → Settings → Secrets and variables → Actions → **Variables** → `GEMINI_MODEL` | every run from now on | **no** |
 | `config.toml` → `[gemini] model` | the committed default | yes |
 
-- **To find valid IDs**, run `python -m recipebot --list-models`. It lists every model your key can call, marks the configured one and the fallbacks, and names any configured ID your key can't use (those are simply skipped).
+- **To find valid IDs**: Actions → process → Run workflow → tick **list_models** (free; nothing else runs). The run summary lists every model your key can call, marks the configured one and the fallbacks, and names any configured ID your key can't use (those are simply skipped).
 - **Backup models:** `fallback_models` in `config.toml` lists them, tried in order after the main model. Default: `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`. The bot moves to the next model when the current one:
   - **runs out of quota (429):** the bot reads which limit was hit.
     - **Per-minute limit:** the bot waits (`rpm_waits_s`, default 20 s then 40 s) and tries the same model again. Requests are also spaced at least `min_interval_s` apart (default 4.5 s), so this is rare.
@@ -222,54 +205,16 @@ The default is `model` in `config.toml` (currently `gemini-3.8-flash`). Override
   - the issues stay `queued`,
   - the job fails with *"Gemini model unavailable"*, so GitHub emails you.
 
-  Set `GEMINI_MODEL` to a valid ID, then use Run workflow, or wait for the next share or the daily run.
-
-## Local use (debugging)
-
-Windows:
-```bat
-py -3.12 -m venv .venv && .venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env      &rem then fill GEMINI_API_KEY and APIFY_TOKEN
-```
-
-macOS / Linux:
-```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env        # then fill GEMINI_API_KEY and APIFY_TOKEN
-```
-
-Then, on any system:
-```bash
-python -m recipebot --url "https://www.instagram.com/reel/XXXX/?igsh=abc" --dry-run
-python -m recipebot --issue 12 --dry-run
-python -m recipebot --all-queued --dry-run
-python -m unittest discover -s tests -t . -v     # tests: no network, no keys
-```
-
-- `--dry-run` prints JSON only: no commit, no issue changes. It still reads the post with Apify and Gemini, so it costs the same as a normal run.
-- Without `--dry-run`, the issue commands use `gh auth token`.
-- `--force` reprocesses a URL that's already in `recipes.json`.
-- Every item writes one JSON log line to stderr: issue, url, status, source, fetcher, ms, error.
-- `python -m recipebot --probe "<link>"` saves the raw Apify output to `.probe/`: the post, its comments and the creator's profile. It is ignored by git, so you can delete it at any time. Use it to see what Apify returns when a recipe was not found.
-- `python -m recipebot --backfill-authors --dry-run` shows the creator it would fill in for each recipe that has none (one Apify run for all of them). Without `--dry-run` it commits and pushes `recipes.json`, like a normal run.
+  Set `GEMINI_MODEL` to a valid ID, then use Run workflow, or wait for the next share or the hourly run.
 
 ## End-to-end test
 
-1. **Dry run with two links** (local, needs `.env`):
-   ```bat
-   python -m recipebot --url "<post with full recipe in caption>" --dry-run
-   python -m recipebot --url "<reel with recipe only in the video>" --dry-run
-   ```
-   Check the logs:
-   - The first link should log `"source": "caption"`. Ingredients and steps should match the caption word for word.
-   - The second link should log `"source": "video"` (or `"caption + video"`). Amounts should be prefixed with `~`.
+1. **Run workflow with a link.** Actions → process → Run workflow → `url`. The run log has one JSON line per item: `source` is `caption` when the caption had the recipe (ingredients and steps word for word), `video` or `caption + video` when the video was read (amounts start with `~`).
 2. **Real share.** In Instagram tap **Share → Save Recipe**. You should get a "Saved #N" notification.
 3. **Check the queue.** Repo → Actions → **process** should be running. Within about 2 minutes the issue gets a summary comment, the `done` label, and is closed.
 4. **Check the site.** Open `https://cojocarucristianv.github.io/recipes/`. The page loads `recipes.json` with `no-store` and a timestamp, and reloads it whenever you come back to the tab, so a normal refresh is enough. If a new `index.html` doesn't show up (Pages' CDN caches it for about 10 minutes), use `…/recipes/?v=2` or Settings → Safari → Advanced → Website Data → remove `github.io`. Optionally use Share → **Add to Home Screen** to get an app-style icon.
 
-Re-run an item by adding the **`retry`** label to its issue (failed, needs-review or needs-local). In the GitHub app: open the issue → **Labels** → tick `retry`; the bot starts within a minute. Every failure comment says which step failed (fetching the post, reading the caption, downloading or reading the video) and repeats these instructions. To process a link without the phone: Actions → process → Run workflow → `url`.
+Re-run an item by adding the **`retry`** label to its issue (failed or needs-review). In the GitHub app: open the issue → **Labels** → tick `retry`; the bot starts within a minute. Every failure comment says which step failed (fetching the post, reading the caption, downloading or reading the video) and repeats these instructions. To process a link without the phone: Actions → process → Run workflow → `url`.
 
 ## Using the site
 
@@ -446,36 +391,36 @@ To move from Safari to the Home Screen app, or to a new phone: Export on the old
 | Symptom | Cause / fix |
 |---|---|
 | **Apify actor failing / out of credit** | Comment shows `Apify: ...` and then yt-dlp runs. Check Apify Console → Billing/Usage (free $5 resets monthly). If the actor was renamed or broke, change `apify_actor` in `config.toml`. Errors about credit or token count as "unavailable", not "blocked". |
-| **IG blocking yt-dlp** | yt-dlp is upgraded on every run. If it's still blocked: set `IG_COOKIES_B64` (Netscape cookies.txt from a **throwaway** IG account, `certutil -encode` then strip the header and footer lines, or `[Convert]::ToBase64String(...)`), or enable the self-hosted runner. |
-| **Private / login-required post** | Every fetcher reports a block, so the issue gets `needs-local`. Private posts can't be scraped without cookies. Close the issue or use cookies. |
-| **Gemini busy (503 "high demand", 5xx, timeout)** | The bot first tries the next model in `fallback_models` right away. Only when every model was busy does it wait 30 s, 60 s, then 120 s and try again from the top, all in the same run, reusing the downloaded video. Retries after a wait send the video at low resolution (about 4x fewer tokens). If the caption already had part of the recipe, that part is published with the rest marked `TBD` and the `needs-review` label. Otherwise the issue goes back to `queued` with a comment, the run stops, and the next share or the daily run tries again; add `retry` to try sooner. Waits and settings are under `[gemini]` in `config.toml` (`busy_waits_s`, `light_retry`, `thinking_level`). |
-| **Gemini 429 / quota** | The bot switches to the next model in `fallback_models` (on the free tier each model has its own quota) and skips the used-up one for the rest of the run. Only when every model is out of quota does the item stay `queued` and the run stop. It's then processed automatically by the next share, the daily cron, or Run workflow. |
-| **Gemini model not found / retired** | The job fails with "Gemini model unavailable" and the issues stay `queued`. Run `python -m recipebot --list-models`, set the repo variable `GEMINI_MODEL` to a listed ID (no commit needed), then Run workflow. You can also add a backup to `fallback_models`. |
+| **IG blocking yt-dlp** | yt-dlp is pinned in `requirements.txt` and Dependabot opens a pull request for every new release (usually the fix): merge it from the GitHub app once its check is green. Optional: the `IG_COOKIES_B64` secret (base64 of a Netscape cookies.txt from a **throwaway** IG account). |
+| **Blocked / login-required post** | Every fetcher reports a block. The issue stays `queued` and the hourly run tries again; after `max_waits` (24) tries in a row it is marked `failed` with the reason. Private posts can't be read without cookies: close the issue. |
+| **Gemini busy (503 "high demand", 5xx, timeout)** | The bot first tries the next model in `fallback_models` right away. Only when every model was busy does it wait 30 s, 60 s, then 120 s and try again from the top, all in the same run, reusing the downloaded video. Retries after a wait send the video at low resolution (about 4x fewer tokens). If the caption already had part of the recipe, that part is published with the rest marked `TBD` and the `needs-review` label. Otherwise the issue goes back to `queued` with a comment, the run stops, and the hourly run or the next share tries again; add `retry` to try sooner. Waits and settings are under `[gemini]` in `config.toml` (`busy_waits_s`, `light_retry`, `thinking_level`). |
+| **Gemini 429 / quota** | The bot switches to the next model in `fallback_models` (on the free tier each model has its own quota) and skips the used-up one for the rest of the run. Only when every model is out of quota does the item stay `queued` and the run stop. It's then processed automatically by the hourly run, the next share, or Run workflow; after `max_waits` (24) tries in a row it is marked `failed`. |
+| **Gemini model not found / retired** | The job fails with "Gemini model unavailable" and the issues stay `queued`. Run Actions → process → Run workflow with **list_models** ticked, set the repo variable `GEMINI_MODEL` to a listed ID (no commit needed), then Run workflow. You can also add a backup to `fallback_models`. |
 | **Shortcut 401** | The PAT has expired, was revoked, or was pasted wrong. Header must be exactly `Bearer github_pat_…`. |
 | **Shortcut 403 / 404** | The PAT isn't scoped to `recipes`, or Issues isn't set to Read and write. Check the repo name in the URL. A 404 also happens if Issues is disabled in repo Settings. |
 | **Shortcut 422 with labels** | Labels don't exist yet. Run `python scripts/create-labels.py` (or `create-labels.ps1`). |
 | **Push rejected** | The code retries 5 times (reset, then pull --rebase, then re-merge). If it still fails: check that branch protection allows `github-actions[bot]` to push to `main`, and that Workflow permissions aren't overriding `contents: write`. Items go back to `queued`. |
 | **Pages not updating** | The bot's changes are published by `process`, and changes you merge or edit on `main` by the `deploy` workflow (Actions → deploy → Run workflow publishes again by hand). Pages source must be **GitHub Actions**. Check the `deploy` job in Actions (the `github-pages` environment must allow `main`). The CDN can take up to 10 minutes for `index.html`. |
 | **Workflow not triggering** | Issues opened by someone other than the repo owner are skipped by design. Actions must be enabled, and the workflow file must be on the default branch. GitHub turns off cron after 60 days without repo activity; shares still trigger runs, and you can re-enable it on the Actions tab. |
-| **Stuck in `processing`** | A run crashed or timed out. The next run (the next share, a `retry` label, Run workflow or the daily run at 05:17 UTC) picks up `processing` issues automatically; add `retry` to start one now. |
+| **Stuck in `processing`** | A run crashed or timed out. The next run (the next share, a `retry` label, Run workflow or the hourly run) picks up `processing` issues automatically; add `retry` to start one now. |
 | **Wrong cuisine / type** | Use **Edit** on the recipe page, or edit `recipes.json` directly (keep the format). Future runs reuse whatever values are there. Prompts are in `recipebot/prompts/`. |
 | **Site: "GitHub did not accept the token"** (401) | The token expired, was revoked or was pasted wrong. The site forgets it and asks again; your edit is kept. Paste the current token (the same one as in your Shortcut, if you rotated it there). |
 | **Site: "The token cannot create issues"** (403 / 404) | The token isn't scoped to `recipes`, or Issues isn't set to Read and write. A 404 also happens if Issues is disabled in repo Settings. |
 | **Site: "GitHub refused the request"** (422) | Usually the `recipe` / `edit` / `reread` / `queued` labels don't exist yet. Run `python scripts/create-labels.py` (or `create-labels.ps1`) again. |
 | **Site: link refused in the + sheet** | The pasted text has no https link, or it is an Instagram profile or story link. Copy the link from the post's share menu. |
-| **`duplicate` on a link you think is new** | The link (after removing tracking parameters and following short links) matches a recipe in the library, possibly one that came from another platform's link to the same web page. The comment links the existing recipe. Use `--force` locally to process it anyway. |
+| **`duplicate` on a link you think is new** | The link (after removing tracking parameters and following short links) matches a recipe in the library, possibly one that came from another platform's link to the same web page. The comment links the existing recipe. Delete the existing recipe on the site first if you want to read it again, or use Read again anyway. |
 | **`possible-duplicate` label** | The new recipe's name and ingredients closely match another one. Both are kept; delete the one you don't want. Thresholds: `[dedup]` in `config.toml`. |
 | **"Delete" sent, but the recipe came back** | Open the issue from Settings → Extraction history. A delete that the bot could not apply (for example the recipe had already been removed from `recipes.json`) is reported there and the recipe reappears after 30 minutes. |
-| **Added a link from the site, but it never shows up** | Open the issue from the **+** sheet to see what the bot said (failed, duplicate, needs-local...). Entries leave the waiting list after a day. |
+| **Added a link from the site, but it never shows up** | Open the issue from the **+** sheet to see what the bot said (failed, duplicate...). Entries leave the waiting list after a day. |
 | **Site: "Not sent"** | The message says why (offline, GitHub error). Your changes are kept, so tap Send again. |
 | **"Edit not applied: changed since you started editing"** | Someone (or a Read again) changed the recipe after you opened Edit. Nothing was overwritten. Reload the recipe and make the edit again. |
 | **"Could not apply this edit"** | The edit was refused as invalid: an empty name, no ingredients or steps left, a line over 500 characters, or a recipe that was removed. Fix it and send again. |
 | **"Nothing to read again"** | No caption, comment, link, page or video (or the text / page you gave) had a usable recipe. The recipe is unchanged; paste the recipe text with Read again → From text you paste, or use Edit. |
-| **Read again stays `queued`** | Gemini was busy or out of quota. It runs with the next share or the daily run; add `retry` to try sooner. |
+| **Read again stays `queued`** | Gemini was busy or out of quota. It runs with the next share or the hourly run; add `retry` to try sooner. |
 | **Edit sent, but the note doesn't go away** | Open the issue (the link in the note) to see what happened. The note stops waiting after 30 minutes. |
 | **`apify-format-warning` in the log** | The Instagram actor's output is missing fields the bot expects (for example `ownerUsername` or `latestComments`). The actor probably changed. Run `--probe` on the link to see the raw output, then adjust `fetchers.py` or switch `apify_actor`. |
 | **Recipe is on the creator's site, but the bot didn't find it** | The log shows `web` steps. Common causes: the page is paid or members-only (skipped on purpose), the site is a shop or a link page with no recipe, or its title doesn't match the dish. Use **Edit**, or raise `max_fetches` / lower `min_name_score` under `[web]`. To turn the lookup off, set `enabled = false`. |
-| **"Daily free quota is used up"** | Every Gemini model hit its daily free limit. Issues stay `queued` and run on the next share or the daily cron once the quota resets. |
+| **"Daily free quota is used up"** | Every Gemini model hit its daily free limit. Issues stay `queued` and run in the hourly run once the quota resets. |
 | **Website lookup is slow or uses Apify credit** | Limits are under `[web]` in `config.toml`: `max_seconds`, `max_fetches`, `max_bio_links` and `max_apify_runs`. Set `apify_fallback = false` to never use Apify for websites, or `follow_bio_links = false` to skip the bio. |
 
 ## Future ideas

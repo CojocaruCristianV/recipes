@@ -1,7 +1,7 @@
 """Repository checks: CI triggers, label scripts, the README and CLI text stay in step with the code."""
 from __future__ import annotations
 
-import importlib.util
+import json
 import re
 import unittest
 from pathlib import Path
@@ -32,54 +32,28 @@ class CheckWorkflow(unittest.TestCase):
             self.assertIn(needed, paths)
 
 
-def _load_script(name: str):
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), ROOT / "scripts" / name)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
 class Labels(unittest.TestCase):
+    """.github/labels.json is what the labels workflow creates."""
+
     def setUp(self):
-        self.py = _load_script("create-labels.py").LABELS
-        ps1 = (ROOT / "scripts" / "create-labels.ps1").read_text(encoding="utf-8")
-        self.ps1 = re.findall(r'@\{ n = "([^"]+)";\s*c = "([0-9a-f]{6})"; d = "([^"]*)" \}', ps1)
+        self.labels = json.loads((ROOT / ".github" / "labels.json").read_text(encoding="utf-8"))
 
-    def test_python_and_powershell_scripts_create_the_same_labels(self):
-        self.assertEqual(len(self.ps1), 15)
-        self.assertEqual([tuple(x) for x in self.py], self.ps1)
-
-    def test_every_label_the_bot_uses_is_created(self):
-        names = {n for n, _, _ in self.py}
+    def test_every_label_the_bot_and_site_use_is_created(self):
+        names = {lb["name"] for lb in self.labels}
         for label in [*STATUS_LABELS, *edits.KINDS, "recipe"]:
             self.assertIn(label, names)
 
-    def test_script_runs_gh_without_a_shell(self):
-        mod = _load_script("create-labels.py")
-        calls = []
+    def test_labels_are_well_formed(self):
+        for lb in self.labels:
+            self.assertEqual(set(lb), {"name", "color", "description"})
+            self.assertRegex(lb["color"], r"^[0-9a-f]{6}$")
+            self.assertNotIn("\t", lb["description"])  # the workflow splits on tabs
+            self.assertLessEqual(len(lb["description"]), 100)  # GitHub's limit
+        self.assertEqual(len({lb["name"] for lb in self.labels}), len(self.labels))
 
-        class Done:
-            returncode = 0
-
-        def fake_run(cmd, **kw):
-            calls.append((cmd, kw))
-            return Done()
-
-        from unittest import mock
-        with mock.patch.object(mod.shutil, "which", return_value="gh"), \
-                mock.patch.object(mod.subprocess, "run", side_effect=fake_run):
-            self.assertEqual(mod.main(["--repo", "someone/recipes"]), 0)
-        self.assertEqual(len(calls), len(self.py))
-        cmd, kw = calls[0]
-        self.assertEqual(cmd[:4], ["gh", "label", "create", "recipe"])
-        self.assertIn("someone/recipes", cmd)
-        self.assertNotIn("shell", kw)
-
-    def test_missing_gh_is_reported(self):
-        mod = _load_script("create-labels.py")
-        from unittest import mock
-        with mock.patch.object(mod.shutil, "which", return_value=None):
-            self.assertEqual(mod.main([]), 1)
+    def test_the_bot_no_longer_uses_needs_local(self):
+        self.assertNotIn("needs-local", STATUS_LABELS)
+        self.assertNotIn("needs-local", {lb["name"] for lb in self.labels})
 
 
 class Docs(unittest.TestCase):
@@ -96,6 +70,9 @@ class Docs(unittest.TestCase):
         names += [p.name for p in (ROOT / "scripts").iterdir() if p.is_file()]
         missing = [n for n in names if n not in section]
         self.assertEqual(missing, [], "add these to the README's folder structure")
+        listed = re.findall(r"^\S*?([\w.-]+\.(?:py|yml|mjs|ps1|txt|json|toml|html))\b", section, re.M)
+        gone = [n for n in listed if not list(ROOT.rglob(n))]
+        self.assertEqual(gone, [], "the README lists files that no longer exist")
 
     def test_cli_help_names_every_source(self):
         import contextlib
@@ -108,6 +85,45 @@ class Docs(unittest.TestCase):
         text = out.getvalue()
         for word in ("Instagram", "TikTok", "website"):
             self.assertIn(word, text)
+
+
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+
+class SupplyChain(unittest.TestCase):
+    def test_every_action_is_pinned_to_a_commit(self):
+        for wf in WORKFLOWS.glob("*.yml"):
+            for line in wf.read_text(encoding="utf-8").splitlines():
+                m = re.match(r"\s*(?:- )?uses: (\S+)", line)
+                if not m or m.group(1).startswith("./"):
+                    continue
+                self.assertRegex(m.group(1), r"^actions/[\w-]+@[0-9a-f]{40}$", f"{wf.name}: {line.strip()}")
+
+    def test_every_package_is_pinned(self):
+        for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                self.assertRegex(line, r"^[A-Za-z0-9_.-]+==[\w.]+$")
+
+    def test_no_workflow_upgrades_packages_on_its_own(self):
+        for wf in WORKFLOWS.glob("*.yml"):
+            self.assertNotRegex(wf.read_text(encoding="utf-8"), r"pip install[^\n]*-U\b", wf.name)
+
+
+class Deploy(unittest.TestCase):
+    def test_one_shared_deploy_job(self):
+        callers = [wf.name for wf in WORKFLOWS.glob("*.yml") if "uses: ./.github/workflows/deploy-site.yml" in wf.read_text()]
+        self.assertEqual(sorted(callers), ["deploy.yml", "migrate.yml", "process.yml"])
+        for wf in WORKFLOWS.glob("*.yml"):
+            if wf.name != "deploy-site.yml":
+                self.assertNotIn("deploy-pages@", wf.read_text(), wf.name)
+
+    def test_queue_is_swept_every_hour(self):
+        text = (WORKFLOWS / "process.yml").read_text()
+        self.assertRegex(text, r'cron: "\d+ \* \* \* \*"')
+
+    def test_no_self_hosted_runner(self):
+        for wf in WORKFLOWS.glob("*.yml"):
+            self.assertNotIn("self-hosted", wf.read_text(), wf.name)
 
 
 if __name__ == "__main__":

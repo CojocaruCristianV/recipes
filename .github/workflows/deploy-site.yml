@@ -1,0 +1,69 @@
+name: deploy-site
+
+# Publishes the site to GitHub Pages. Called by process.yml, migrate.yml and deploy.yml, so the
+# steps live in one place. Not started on its own.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Publishes the site only. Cannot push to the repo or touch issues.
+    # actions: read lets the wait step list this run's artifacts.
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    # One group for every caller, so two deployments never overlap.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      # A syntax error in index.html blanks the whole site, so never publish one.
+      - name: Check site files
+        run: node scripts/check-site.mjs index.html recipes.json
+
+      - name: Build site artifact
+        run: |
+          mkdir -p _site
+          cp index.html recipes.json _site/
+          if [ -f history.json ]; then cp history.json _site/; fi
+
+      # Artifacts are shared by all attempts of a run, so a re-run would add a second
+      # "github-pages" artifact and deploy-pages would refuse. Name it per attempt.
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: _site
+          name: github-pages-${{ github.run_attempt }}
+
+      # The artifact list can lag behind the upload, which makes deploy-pages report
+      # "No artifacts named ... were found". Wait until it is listed.
+      - name: Wait for artifact to be listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 12); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq .total_count || true)
+            if [ "${n:-0}" -ge 1 ]; then echo "Artifact $NAME is listed"; exit 0; fi
+            echo "Artifact not listed yet ($i/12)"; sleep 5
+          done
+          echo "::warning::Artifact $NAME still not listed after 60s; deploying anyway"
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
