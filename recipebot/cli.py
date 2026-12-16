@@ -37,9 +37,9 @@ def _load_env() -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="recipebot", description="Instagram post -> recipes.json")
+    p = argparse.ArgumentParser(prog="recipebot", description="Recipe link (Instagram, TikTok or a website) -> recipes.json")
     src = p.add_mutually_exclusive_group(required=True)
-    src.add_argument("--url", help="Process a single Instagram link (no issue involved)")
+    src.add_argument("--url", help="Process a single link: Instagram, TikTok or a recipe website (no issue involved)")
     src.add_argument("--issue", type=int, help="Process one issue by number")
     src.add_argument("--all-queued", action="store_true",
                      help="Process all open owner issues labelled queued/retry (or needs-local with --local)")
@@ -67,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reason", default="", help="With --migrate-drop: why the entries are dropped")
     p.add_argument("--spread", action="store_true",
                    help="With --migrate: take the links spread over the whole list (test batch)")
-    p.add_argument("--dry-run", action="store_true", help="Print JSON; no commit, no issue changes")
+    p.add_argument("--dry-run", action="store_true", help="Print JSON; no commit, no issue changes (posts are still read with Apify and Gemini)")
     p.add_argument("--local", action="store_true", help="Self-hosted mode: needs-local issues, local fetcher order")
     p.add_argument("--force", action="store_true", help="Reprocess even if the URL is already in recipes.json")
     p.add_argument("--config", help="Path to config.toml (default: repo root)")

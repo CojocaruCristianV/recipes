@@ -1,4 +1,4 @@
-"""Repository checks: CI triggers, label scripts and CLI text stay in step with the code."""
+"""Repository checks: CI triggers, label scripts, the README and CLI text stay in step with the code."""
 from __future__ import annotations
 
 import importlib.util
@@ -80,6 +80,34 @@ class Labels(unittest.TestCase):
         from unittest import mock
         with mock.patch.object(mod.shutil, "which", return_value=None):
             self.assertEqual(mod.main([]), 1)
+
+
+class Docs(unittest.TestCase):
+    def _folder_section(self) -> str:
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        start = text.index("## Folder structure")
+        return text[start:text.index("\n## ", start + 1)]
+
+    def test_readme_lists_every_module_prompt_workflow_and_script(self):
+        section = self._folder_section()
+        names = [p.name for p in (ROOT / "recipebot").glob("*.py") if not p.name.startswith("__")]
+        names += [p.name for p in (ROOT / "recipebot" / "prompts").glob("*.txt")]
+        names += [p.name for p in (ROOT / ".github" / "workflows").glob("*.yml")]
+        names += [p.name for p in (ROOT / "scripts").iterdir() if p.is_file()]
+        missing = [n for n in names if n not in section]
+        self.assertEqual(missing, [], "add these to the README's folder structure")
+
+    def test_cli_help_names_every_source(self):
+        import contextlib
+        import io
+
+        from recipebot import cli
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            cli.main(["--help"])
+        text = out.getvalue()
+        for word in ("Instagram", "TikTok", "website"):
+            self.assertIn(word, text)
 
 
 if __name__ == "__main__":

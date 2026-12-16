@@ -88,7 +88,7 @@ jobs:
         if: always()
         run: python -m recipebot --migrate-report | tee -a "$GITHUB_STEP_SUMMARY" | head -40
 
-      - name: Switch the hourly schedule off when every link is accounted for
+      - name: Switch the schedule off when every link is accounted for
         if: steps.run.outputs.done == 'true' && github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
