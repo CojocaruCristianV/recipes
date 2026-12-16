@@ -75,7 +75,9 @@ max_fetches = 15
 max_pages = 6
 max_bio_links = 3
 max_seconds = 120
+# Seconds per connect / read (timeout_s) and for a whole page, redirects included (page_s).
 timeout_s = 12
+page_s = 30
 max_page_mb = 3
 # Page text sent to Gemini when a page has no structured recipe data.
 max_text_chars = 12000
