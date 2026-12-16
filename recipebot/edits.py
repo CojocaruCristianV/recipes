@@ -6,6 +6,8 @@ The site opens an issue whose body ends with a ```json block:
            "base": {<recipe as shown when editing started>},
            "new":  {"name", "cuisine", "type", "time", "ingredients", "steps", "reviewed"}}
   reread: {"recipebot": "reread", "v": 1, "url": "<canonical url>"}
+          optional, to steer it: "text": "<recipe text the user pasted>" (read that text only),
+          or "link": "<recipe web page>" (read that page only)
   delete: {"recipebot": "delete", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
   restore: {"recipebot": "restore", "v": 1, "url": "<canonical url>"}
 
@@ -32,6 +34,7 @@ EDITABLE = ("name", "cuisine", "type", "time", "ingredients", "steps", "needs_re
 MAX_ITEMS = 100
 MAX_ITEM_LEN = 500
 MAX_FIELD_LEN = 120
+MAX_PASTED_TEXT = 20000
 
 _JSON_BLOCK_RE = re.compile(r"```json[ \t]*\r?\n(.*?)\r?\n[ \t]*```", re.S)
 
@@ -69,6 +72,32 @@ def target_url(data: dict | None, fallback: str = "") -> str:
         return urlnorm.canonical(str(raw or ""))
     except ValueError:
         raise EditError("The request does not name a valid recipe link") from None
+
+
+def reread_source(data: dict | None) -> tuple[str, str]:
+    """How a Read again request wants the recipe read: ("auto", ""), ("text", <pasted text>) or
+    ("link", <canonical web page link>). Raises EditError for an empty, too long or unusable value."""
+    data = data or {}
+    text, link = data.get("text"), data.get("link")
+    if text is not None and link is not None:
+        raise EditError("The request has both pasted text and a link. Send it again with one of them.")
+    if text is not None:
+        if not isinstance(text, str) or not text.strip():
+            raise EditError("The pasted text is empty. Paste the recipe and send it again.")
+        if len(text) > MAX_PASTED_TEXT:
+            raise EditError(f"The pasted text is longer than {MAX_PASTED_TEXT:,} characters. Paste only the recipe.")
+        return "text", text.strip()
+    if link is not None:
+        try:
+            url = urlnorm.canonical(str(link or "").strip())
+            plat = urlnorm.platform(url)
+        except (ValueError, urlnorm.Unsupported):
+            raise EditError("The link is not a valid web page link.") from None
+        if plat != "web":
+            raise EditError("The link is an Instagram or TikTok post, not a recipe page. Paste the recipe "
+                            "text instead, or use Read again without a link.")
+        return "link", url
+    return "auto", ""
 
 
 # ---------------------------------------------------------------------- comparing

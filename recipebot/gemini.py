@@ -389,6 +389,15 @@ class Gemini:
         )
         return self._generate([text], "caption")
 
+    def from_text(self, text: str, cuisines: list[str], types_: list[str]) -> Extraction:
+        """Read the recipe from text the user pasted on the website (Read again, "From text")."""
+        prompt = Template(_prompt("text.txt")).safe_substitute(
+            text=text.strip(),
+            existing_cuisines=_fmt_values(cuisines),
+            existing_types=_fmt_values(types_),
+        )
+        return self._generate([prompt], "text")
+
     def from_web(self, page_text: str, title: str, url: str, caption: str,
                  cuisines: list[str], types_: list[str]) -> Extraction:
         """Read the recipe from the text of the creator's web page (text only, no media)."""

@@ -4,7 +4,8 @@ Kinds of issues:
   add      a shared link (iOS Shortcut or the website): an Instagram post, a TikTok video or a
            recipe web page; becomes a new recipe
   edit     a change made on the website: checked and applied as is, no Gemini call
-  reread   "Read again" on the website: read from scratch in the same order as a new recipe;
+  reread   "Read again" on the website: read from scratch in the same order as a new recipe, or
+           only from text the user pasted or a recipe page they gave;
            ingredients, steps and source are replaced, name / cuisine / type / date stay
   delete   "Delete recipe" on the website: the recipe is marked deleted (soft delete), no Gemini
   restore  "Restore" on the website: the deleted mark is removed, no Gemini
@@ -714,36 +715,61 @@ class Processor:
                    update=store.Update(item.canonical, apply))
 
     def process_reread(self, item: Item, state: dict[str, dict], cuisines: list[str], types_: list[str]) -> Outcome:
-        """"Read again" on the website: the recipe is read from scratch in the same order as a new
-        one (caption, comments, links, all comments, video last; a web page is read again), and its
-        ingredients, steps, source page and details replace the current ones. Name, cuisine, type,
-        time, date and creator stay. If nothing usable comes back, the recipe is not changed."""
+        """"Read again" on the website. By default the recipe is read from scratch in the same order
+        as a new one (caption, comments, links, all comments, video last; a web page is read again).
+        The request can steer it instead (edits.reread_source):
+          text  the recipe text the user pasted (a pinned comment, say): one text-only Gemini call,
+                nothing is fetched,
+          link  a recipe web page the user gave: only that page is read.
+        The ingredients and steps (and, from a page, its source link and details) replace the current
+        ones. Name, cuisine, type, time, date and creator stay. If nothing usable comes back, the
+        recipe is not changed."""
         try:
             item.canonical = edits.target_url(item.data, item.url)
+            mode, value = edits.reread_source(item.data)
         except edits.EditError as e:
             return Outcome(item, "invalid", kind="reread", step="fetch", error=str(e))
         if item.canonical not in state:
             return Outcome(item, "invalid", kind="reread", step="fetch",
                            error="This recipe is no longer in the library.")
-        plat = urlnorm.platform(item.canonical)
+        plat = {"text": "text", "link": "web"}.get(mode) or urlnorm.platform(item.canonical)
         self._set(item, ["processing"])
         if self._gemini is not None:
             self._gemini.start_item()
 
         def run(work: _Work) -> Outcome:
+            work.trace["reread_from"] = mode
+            details = ("servings", "prep_time", "cook_time", "image")
             try:
-                if work.platform == "web":
-                    ex, source = self._extract_page(work, item.canonical, cuisines, types_)
+                if mode == "text":
+                    work.step = "text"
+                    ex = self.gemini.from_text(value, cuisines, types_)
+                    if not ex.is_recipe:
+                        raise NotRecipe("the text has no ingredients or method")
+                    source = "pasted text"
+                    fresh = None
+                elif work.platform == "web":
+                    page = value or item.canonical
+                    ex, source = self._extract_page(work, page, cuisines, types_)
                     ci = cs = True
-                    work.source_url = ""  # the recipe's own link is the page
+                    if page == item.canonical:
+                        work.source_url = ""  # the recipe's own link is the page
                 else:
                     ex, source, ci, cs = self._extract(work, cuisines, types_)
             except NotRecipe as e:
-                raise NothingToReread(f"No recipe was found when reading it again ({e}).") from None
+                where = {"text": "in the text you pasted", "link": "on that page"}.get(mode, "when reading it again")
+                raise NothingToReread(f"No recipe was found {where} ({e}).") from None
             work.step = "build"
-            fresh = self._build(ex, item.canonical, ci, cs, cuisines, types_, source=work.source_url,
-                                extra=work.extra).to_json()
-            ingredients, steps = fresh["ingredients"], fresh["steps"]
+            if mode == "text":
+                # Only what the text holds; a part it lacks keeps the current lines (no TBD filler).
+                ingredients = clean.clean_lines(ex.ingredients, numbering=False)
+                steps = clean.clean_lines(ex.steps, numbering=True)
+                if not ingredients and not steps:
+                    raise NothingToReread("No recipe was found in the text you pasted (no ingredients or method).")
+            else:
+                fresh = self._build(ex, item.canonical, ci, cs, cuisines, types_, source=work.source_url,
+                                    extra=work.extra).to_json()
+                ingredients, steps = fresh["ingredients"], fresh["steps"]
             if not ingredients and not steps:
                 # GeminiError is retried once by _attempts; the recipe is never emptied.
                 raise GeminiError("The recipe was read again, but no ingredients or steps came back")
@@ -752,7 +778,6 @@ class Processor:
                 warnings.append("No ingredients came back, so the current ingredients were kept.")
             if not steps:
                 warnings.append("No steps came back, so the current steps were kept.")
-            details = ("servings", "prep_time", "cook_time", "image")
 
             def apply(cur: dict) -> dict:
                 rec = dict(cur)
@@ -760,12 +785,13 @@ class Processor:
                     rec["ingredients"] = list(ingredients)
                 if steps:
                     rec["steps"] = list(steps)
-                moved = (cur.get("source") or "") != fresh["source"]
-                rec["source"] = fresh["source"]
-                for k in details:
-                    # From another page (or no page) now: its details replace the old ones.
-                    if fresh.get(k) or moved:
-                        rec[k] = fresh.get(k) or ""
+                if fresh is not None:
+                    moved = (cur.get("source") or "") != fresh["source"]
+                    rec["source"] = fresh["source"]
+                    for k in details:
+                        # From another page (or no page) now: its details replace the old ones.
+                        if fresh.get(k) or moved:
+                            rec[k] = fresh.get(k) or ""
                 rec["needs_review"] = bool(ex.needs_review) or clean.has_tbd(rec["ingredients"]) or clean.has_tbd(rec["steps"])
                 return rec
 
@@ -777,7 +803,8 @@ class Processor:
                              update=store.Update(item.canonical, apply))
 
         with tempfile.TemporaryDirectory(prefix="rb_media_") as tmp:
-            return self._attempts(item, _Work(tmp=Path(tmp), platform=plat, url=item.canonical), run, kind="reread")
+            return self._attempts(item, _Work(tmp=Path(tmp), platform=plat, url=value if mode == "link" else item.canonical),
+                                  run, kind="reread")
 
     def _out(self, item: Item, work: _Work, status: str, **kw) -> Outcome:
         g = self._gemini
@@ -806,7 +833,7 @@ class Processor:
 
         for attempt in range(2):  # one retry for ordinary errors; busy errors retry inside Gemini
             try:
-                if work.post is None and work.platform != "web":
+                if work.post is None and work.platform not in ("web", "text"):
                     work.step = "fetch"
                     work.post = fetchers.fetch(item.canonical, self.cfg, order, platform=work.platform)
                 return run(work)
@@ -1148,12 +1175,20 @@ class Processor:
             # A re-read usually rewrites most lines, so the new lists say more than a diff.
             nb = (len(before.get("ingredients") or []), len(before.get("steps") or []))
             na = (len(r.get("ingredients") or []), len(r.get("steps") or []))
-            lines.append(f"Read again from scratch. Source: {o.source}" + (f" (model: {o.model})" if o.model else "") +
-                         ". Name, cuisine, type, time and date were kept.")
             t = o.trace or {}
-            how = (["all comments read"] if t.get("more_comments") else []) + \
-                ["video downloaded" if t.get("video") else "no video download needed"]
-            lines.append(f"Extraction: {'; '.join(how)}.")
+            model = f" (model: {o.model})" if o.model else ""
+            if t.get("reread_from") == "text":
+                lines.append(f"Read again from the text you pasted{model}. Nothing was downloaded. "
+                             "Name, cuisine, type, time, date and recipe page were kept.")
+            elif t.get("reread_from") == "link":
+                lines.append(f"Read again from the page you gave. Source: {o.source}{model}. "
+                             "Name, cuisine, type, time and date were kept.")
+            else:
+                lines.append(f"Read again from scratch. Source: {o.source}{model}. "
+                             "Name, cuisine, type, time and date were kept.")
+                how = (["all comments read"] if t.get("more_comments") else []) + \
+                    ["video downloaded" if t.get("video") else "no video download needed"]
+                lines.append(f"Extraction: {'; '.join(how)}.")
             if r.get("source") != before.get("source"):
                 lines.append(f"Recipe from: {r.get('source') or 'the post itself'}")
             if before == r:
