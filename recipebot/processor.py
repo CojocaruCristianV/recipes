@@ -206,6 +206,8 @@ class Processor:
     _records: list[dict] = field(default_factory=list, init=False)
     _index: dict[str, dict] = field(default_factory=dict, init=False)
     _history: list[dict] = field(default_factory=list, init=False)
+    # Posts fetched ahead in one batch (bulk import): canonical url -> Post or the FetchError.
+    prefetched: dict = field(default_factory=dict, init=False)
 
     def _index_record(self, r: dict) -> None:
         self._records = [x for x in self._records if x.get("url") != r.get("url")] + [r]
@@ -337,7 +339,8 @@ class Processor:
                 return []
             if post.platform == "tiktok":
                 return fetchers.tiktok_bio_links(author, self.cfg)
-            if "apify" not in self.cfg["fetch"]["order"] or not os.environ.get("APIFY_TOKEN"):
+            if ("apify" not in self.cfg["fetch"]["order"] or not os.environ.get("APIFY_TOKEN")
+                    or not self.cfg["fetch"].get("profile_links", True)):
                 return []
             return fetchers.profile_links(author, self.cfg)
 
@@ -835,7 +838,10 @@ class Processor:
             try:
                 if work.post is None and work.platform not in ("web", "text"):
                     work.step = "fetch"
-                    work.post = fetchers.fetch(item.canonical, self.cfg, order, platform=work.platform)
+                    pre = self.prefetched.get(item.canonical)  # an error stays: no second Apify run
+                    if isinstance(pre, Exception):
+                        raise pre
+                    work.post = pre or fetchers.fetch(item.canonical, self.cfg, order, platform=work.platform)
                 return run(work)
             except Duplicate as e:
                 return out("duplicate", duplicate_of=e.existing.get("url", ""), error=sanitize(e.why))

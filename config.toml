@@ -109,6 +109,26 @@ ingredient_overlap = 0.7
 # Extraction attempts kept in history.json (oldest dropped first).
 max_entries = 500
 
+[migrate]
+# Bulk import of an existing list of links (python -m recipebot --migrate N; Actions -> migrate).
+# Posts fetched together in one Apify run (Apify bills per post either way).
+batch_size = 25
+# recipes.json and migration/manifest.json are committed after this many links.
+commit_every = 5
+# Tries per link before it stays "failed" (Gemini busy / out of quota does not count).
+max_attempts = 2
+# Seconds of reading per run; the job then commits and stops (the next run continues).
+run_budget_s = 2400
+# Apify cost of one post, to check a batch fits in the free credit before starting it.
+apify_usd_per_post = 0.003
+# Apify credit (USD) always left for everyday sharing: no batch starts that would use it.
+apify_reserve_usd = 1.0
+# Extra Apify runs per post, off for the import to keep it within the free credit: the deeper
+# comments run (the 12 comments that come with the post are still read) and the creator's
+# profile (bio links). Use Read again on a recipe later to read it with both.
+more_comments = false
+profile_links = false
+
 [run]
 # Upper bound of items per run and a time budget that keeps the job under its 15 min timeout.
 # Items not reached stay "queued" and are picked up by the next run.

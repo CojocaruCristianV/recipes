@@ -6,6 +6,9 @@
   python -m recipebot --list-models
   python -m recipebot --probe <link>                (debug: raw Apify output to .probe/)
   python -m recipebot --backfill-authors [--dry-run]
+  python -m recipebot --migrate-init <links.txt>    (bulk import: build migration/manifest.json)
+  python -m recipebot --migrate N [--spread] [--dry-run]  (bulk import: read up to N links of the list)
+  python -m recipebot --migrate-report              (bulk import: counts and open entries)
 """
 from __future__ import annotations
 
@@ -45,6 +48,14 @@ def build_parser() -> argparse.ArgumentParser:
     src.add_argument("--backfill-authors", action="store_true",
                      help="Fill in the Instagram username of recipes saved without one (one Apify run), "
                           "then commit and push; with --dry-run only print what would change")
+    src.add_argument("--migrate-init", metavar="FILE",
+                     help="Bulk import: build migration/manifest.json from a list of links (one per line)")
+    src.add_argument("--migrate", type=int, metavar="N",
+                     help="Bulk import: read up to N pending links of migration/manifest.json, commit, stop")
+    src.add_argument("--migrate-report", action="store_true",
+                     help="Bulk import: print counts, checks and every open entry")
+    p.add_argument("--spread", action="store_true",
+                   help="With --migrate: take the links spread over the whole list (test batch)")
     p.add_argument("--dry-run", action="store_true", help="Print JSON; no commit, no issue changes")
     p.add_argument("--local", action="store_true", help="Self-hosted mode: needs-local issues, local fetcher order")
     p.add_argument("--force", action="store_true", help="Reprocess even if the URL is already in recipes.json")
@@ -74,6 +85,38 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001
             log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
             return 1
+
+    if args.migrate_init or args.migrate is not None or args.migrate_report:
+        from . import migrate, store
+
+        try:
+            if args.migrate_init:
+                if migrate.MANIFEST.exists() and not args.force:
+                    log(status="error", error=f"{migrate.MANIFEST.name} exists; use --force to rebuild it")
+                    return 2
+                src = os.path.abspath(args.migrate_init)
+                with open(src, encoding="utf-8") as fh:
+                    m = migrate.build(fh.read().splitlines(), store.load(), source=os.path.basename(src))
+                migrate.MANIFEST.parent.mkdir(exist_ok=True)
+                migrate.MANIFEST.write_text(migrate.dumps(m), encoding="utf-8")
+                print(migrate.report(m, store.load()))
+                return 0
+            if args.migrate_report:
+                print(migrate.report(migrate.load(), store.load()))
+                return 0
+            summary = migrate.run(cfg, args.migrate, dry_run=args.dry_run, sample=args.spread)
+        except PublishError as e:
+            log(status="error", error=sanitize(e))
+            return 3
+        except Exception as e:  # noqa: BLE001
+            log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
+            return 1
+        out = os.environ.get("GITHUB_OUTPUT")
+        if out:
+            with open(out, "a", encoding="utf-8") as fh:
+                fh.write(f"imported={summary['this_run'].get('imported', 0)}\n")
+                fh.write(f"stopped={summary.get('stopped') or ''}\n")
+        return 4 if summary.get("stopped") == "model-unavailable" else 0
 
     if args.backfill_authors:
         from .backfill import backfill_authors

@@ -301,7 +301,6 @@ def apify_usage() -> tuple[float, float] | None:
 
 
 def fetch_apify(url: str, cfg: dict) -> Post:
-    fcfg = cfg["fetch"]
     run_input = {
         "directUrls": [url],
         "resultsType": "posts",
@@ -311,7 +310,46 @@ def fetch_apify(url: str, cfg: dict) -> Post:
     items = _apify_run(run_input, cfg)
     if not items:
         raise Blocked("Apify returned no items (private, login-only or blocked)")
-    item = dict(items[0])
+    return _post_from_item(url, dict(items[0]), cfg)
+
+
+def _shortcode(url: str) -> str:
+    m = re.search(r"instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)", url or "")
+    return m.group(1) if m else ""
+
+
+def fetch_apify_batch(urls: list[str], cfg: dict) -> dict[str, Post | FetchError]:
+    """Several Instagram posts in ONE Apify run (bulk import). Returns url -> Post, or the
+    FetchError for that post. Apify bills per result, so this costs the same per post as
+    fetch_apify but starts one run instead of many. A post missing from the results maps to
+    Blocked. Raises Unavailable / FetchError when the run itself fails."""
+    if not urls:
+        return {}
+    run_input = {"directUrls": list(urls), "resultsType": "posts", "resultsLimit": 1, "addParentData": False}
+    timeout = max(int(cfg["fetch"]["apify_timeout_s"]), 60 + 15 * len(urls))
+    items = _apify_run(run_input, cfg, limit=len(urls) * 2 + 10, timeout_s=timeout)
+    by_code: dict[str, dict] = {}
+    for it in items:
+        it = dict(it)
+        code = str(it.get("shortCode") or "") or _shortcode(str(it.get("url") or it.get("inputUrl") or ""))
+        if code and code not in by_code:
+            by_code[code] = it
+    out: dict[str, Post | FetchError] = {}
+    for u in urls:
+        it = by_code.get(_shortcode(u))
+        if it is None:
+            out[u] = Blocked("Apify returned no item for this post (private, deleted, login-only or blocked)")
+            continue
+        try:
+            out[u] = _post_from_item(u, it, cfg)
+        except FetchError as e:
+            out[u] = e
+    return out
+
+
+def _post_from_item(url: str, item: dict, cfg: dict) -> Post:
+    """A Post from one item of the Instagram actor's "posts" results."""
+    fcfg = cfg["fetch"]
     err = item.get("error") or item.get("errorDescription")
     if err:
         text = f"{err} {item.get('errorDescription', '')}"
@@ -358,7 +396,8 @@ def fetch_apify(url: str, cfg: dict) -> Post:
             return download_cdn(videos[:1], dest, "video/mp4", max_mb)
         return download_cdn(images[:max_images], dest, "image/jpeg", max_mb)
 
-    more = (lambda: fetch_comments(url, owner, cfg)) if owner else None
+    # The deeper comments run can be switched off ([fetch] more_comments = false, bulk import).
+    more = (lambda: fetch_comments(url, owner, cfg)) if owner and fcfg.get("more_comments", True) else None
     return Post(url, caption, kind, "apify", videos, images, _dl if (videos or images) else None,
                 author=owner, author_name=str(item.get("ownerFullName") or ""),
                 creator_comments=_owner_texts(item.get("latestComments") or [], owner),

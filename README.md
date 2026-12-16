@@ -74,6 +74,7 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 .github/workflows/deploy.yml    publishes the site when index.html / recipes.json change on main by hand (merged PR, web edit)
 .github/workflows/check.yml     tests and site checks on every push and pull request
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
+.github/workflows/migrate.yml   manual: bulk import of migration/manifest.json in batches
 .github/workflows/local.yml     optional self-hosted fallback (off by default)
 recipebot/                      Python package (python -m recipebot)
   cli.py        CLI: --url, --issue (also edit / read-again issues), --all-queued, --dry-run, --local, --force
@@ -82,6 +83,7 @@ recipebot/                      Python package (python -m recipebot)
   fetchers.py   Apify -> yt-dlp chain, block detection, creator comments, bio links, Apify usage
   web.py        creator website lookup: safe fetching, Apify web fallback, recipe JSON-LD, paywall check
   probe.py      --probe: saves raw Apify output to .probe/ for debugging
+  migrate.py    --migrate-init / --migrate N / --migrate-report: bulk import of a list of links
   backfill.py   --backfill-authors: fills in the creator of older recipes
   gemini.py     google-genai calls, JSON schema, inline vs File API, 429 handling
   models.py     pydantic: model output + strict recipes.json record
@@ -102,6 +104,23 @@ scripts/check-site.mjs       checks the index.html script and recipes.json befor
 scripts/check-shopping.mjs   examples for the combined shopping list (node scripts/check-shopping.mjs)
 scripts/check-list.mjs       shopping list add / dedup / trip tests (node scripts/check-list.mjs)
 ```
+
+## Importing a list of recipes
+
+For a long list of saved links (one per line), the bot imports them in batches instead of one issue per link. The list becomes `migration/manifest.json`: one entry per line, with its status (`pending`, `imported`, `duplicate`, `likely-duplicate`, `not-recipe`, `failed`, `waiting-credits`), how it was read and why it failed.
+
+1. Build the manifest once: `python -m recipebot --migrate-init links.txt`, then commit `migration/manifest.json`. Links already in the library, and links repeated in the list, are marked `duplicate` right away; nothing is fetched.
+2. Run **Actions → migrate → Run workflow** with a count (default 25). Tick **spread** for a test batch: the links are then taken evenly from the whole list (recent and old posts) instead of from the top. Each run reads that many pending links with the normal pipeline, commits `recipes.json` and the manifest after every 5 links, and publishes the site. Run it again to continue; it never reads an imported link twice. `--migrate-report` (also at the end of every run's log and summary) lists the counts and every link that failed or needs a decision.
+
+**Costs.** The import keeps Apify within the free monthly credit:
+- Posts are fetched 25 at a time in one Apify run (Apify bills per post, about $0.003).
+- The extra Apify runs for the deeper comments and the creator's bio links are off for the import (`[migrate]` in `config.toml`). The 12 comments that come with each post are still read. Use **Read again** on a recipe later to read it with them.
+- Before each batch the run checks this month's Apify usage. If the batch could bring it within `apify_reserve_usd` ($1 by default, kept for everyday sharing) of the free limit, nothing more starts: the remaining links become `waiting-credits`, the run says so in its summary, and the next run after the credit resets continues. Unknown usage counts as no credit.
+- Gemini is called exactly as for a shared link (text first, video only when nothing written has the recipe). If Gemini runs out of quota the run stops and the link stays pending without using up a try.
+
+**Duplicates.** Same link: skipped. Similar name and ingredients to a recipe already in the library: `likely-duplicate`, not imported; the extracted recipe is kept in the entry (`candidate`) so you can decide. Nothing is merged automatically.
+
+**Failures** are tried once more on the next run (`max_attempts = 2`) and then stay `failed` with the reason; nothing is skipped silently. Imported recipes do not appear in Extraction history or the Home notice, so those stay about your own shares; the manifest is the record for the import.
 
 ## Setup (one time, about 20 minutes)
 
