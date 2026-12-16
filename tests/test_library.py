@@ -300,6 +300,55 @@ class MediaDownload(unittest.TestCase):
                 fetchers.download_cdn(["https://scontent-a.cdninstagram.com/v.mp4"], Path(d), "video/mp4", 10)
 
 
+    def _flaky(self, failures, exc=None):
+        calls = {"n": 0}
+
+        def get(u, **k):
+            calls["n"] += 1
+            if calls["n"] <= failures:
+                if exc is None:
+                    return self.Resp(503)
+                raise exc
+            return self.Resp(200)
+        return get, calls
+
+    def test_dropped_connection_is_tried_again(self):
+        import requests
+        get, calls = self._flaky(2, requests.ConnectionError("reset"))
+        with tempfile.TemporaryDirectory() as d, mock.patch("requests.get", get), mock.patch("time.sleep") as slept:
+            files = fetchers.download_cdn(["https://scontent-a.cdninstagram.com/v.mp4"], Path(d), "video/mp4", 10)
+            self.assertEqual(files[0].path.read_bytes(), b"video")
+        self.assertEqual(calls["n"], 3)
+        self.assertEqual(slept.call_count, 2)
+
+    def test_server_error_is_tried_again(self):
+        get, calls = self._flaky(1)
+        with tempfile.TemporaryDirectory() as d, mock.patch("requests.get", get), mock.patch("time.sleep"):
+            fetchers.download_cdn(["https://scontent-a.cdninstagram.com/v.mp4"], Path(d), "video/mp4", 10)
+        self.assertEqual(calls["n"], 2)
+
+    def test_gives_up_after_three_tries(self):
+        import requests
+        get, calls = self._flaky(99, requests.Timeout("slow"))
+        with tempfile.TemporaryDirectory() as d, mock.patch("requests.get", get), mock.patch("time.sleep"):
+            with self.assertRaises(fetchers.FetchError) as cm:
+                fetchers.download_cdn(["https://scontent-a.cdninstagram.com/v.mp4"], Path(d), "video/mp4", 10)
+        self.assertEqual(calls["n"], 3)
+        self.assertIn("after 3 tries: Timeout", str(cm.exception))
+        self.assertIn("Media download failed", str(cm.exception))
+
+    def test_refused_access_is_not_tried_again(self):
+        calls = {"n": 0}
+
+        def get(u, **k):
+            calls["n"] += 1
+            return self.Resp(403)
+        with tempfile.TemporaryDirectory() as d, mock.patch("requests.get", get), mock.patch("time.sleep"):
+            with self.assertRaises(fetchers.Blocked):
+                fetchers.download_cdn(["https://scontent-a.cdninstagram.com/v.mp4"], Path(d), "video/mp4", 10)
+        self.assertEqual(calls["n"], 1)
+
+
 class SiteChecks(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_check_site_accepts_new_fields(self):
