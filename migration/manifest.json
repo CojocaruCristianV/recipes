@@ -2,13 +2,13 @@
  "version": 1,
  "source": "instagram-links.txt",
  "created": "2026-12-16T09:37:08+00:00",
- "updated": "2026-12-16T17:01:05+00:00",
+ "updated": "2026-12-16T17:01:31+00:00",
  "paused": "",
  "usage": {
-  "gemini_in": 4503443,
-  "gemini_out": 490437,
-  "gemini_calls": 1569,
-  "gemini_usd": 2.608
+  "gemini_in": 4510536,
+  "gemini_out": 492526,
+  "gemini_calls": 1574,
+  "gemini_usd": 2.6146
  },
  "entries": [
   {"id": 1, "url": "https://www.instagram.com/reel/Deezy8NBmzK/", "canonical": "https://www.instagram.com/p/Deezy8NBmzK/", "platform": "instagram", "status": "imported", "name": "One Pan Peanut Chili Oil Noodles", "method": "caption + video", "attempts": 1, "updated": "2026-12-16T09:42:18+00:00", "fetcher": "apify", "video": true, "recipe_url": "https://www.instagram.com/p/Deezy8NBmzK/"},
@@ -1088,11 +1088,11 @@
   {"id": 1075, "url": "https://www.instagram.com/reel/BPKy-ohj-h9/", "canonical": "https://www.instagram.com/p/BPKy-ohj-h9/", "platform": "instagram", "status": "imported", "name": "Stuffed Rosti Potatoes With Cheese", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:00:57+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BPKy-ohj-h9/"},
   {"id": 1076, "url": "https://www.instagram.com/reel/BPIjtT2jNQ2/", "canonical": "https://www.instagram.com/p/BPIjtT2jNQ2/", "platform": "instagram", "status": "imported", "name": "No-Bake Crispy Chocolate Peanut Butter Balls", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:01:01+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BPIjtT2jNQ2/"},
   {"id": 1077, "url": "https://www.instagram.com/reel/BPF8RJ2j1to/", "canonical": "https://www.instagram.com/p/BPF8RJ2j1to/", "platform": "instagram", "status": "imported", "name": "Creamy Chicken Bacon Pesto Pasta", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:01:05+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BPF8RJ2j1to/"},
-  {"id": 1078, "url": "https://www.instagram.com/reel/BPHlFe2DfPh/", "canonical": "https://www.instagram.com/p/BPHlFe2DfPh/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
-  {"id": 1079, "url": "https://www.instagram.com/reel/BPDmPH0DkQE/", "canonical": "https://www.instagram.com/p/BPDmPH0DkQE/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
-  {"id": 1080, "url": "https://www.instagram.com/reel/BPCbmDaDFU7/", "canonical": "https://www.instagram.com/p/BPCbmDaDFU7/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
-  {"id": 1081, "url": "https://www.instagram.com/reel/BO5WYADjPS4/", "canonical": "https://www.instagram.com/p/BO5WYADjPS4/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
-  {"id": 1082, "url": "https://www.instagram.com/reel/BO3uDKEj8P9/", "canonical": "https://www.instagram.com/p/BO3uDKEj8P9/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""},
+  {"id": 1078, "url": "https://www.instagram.com/reel/BPHlFe2DfPh/", "canonical": "https://www.instagram.com/p/BPHlFe2DfPh/", "platform": "instagram", "status": "imported", "name": "Grilled Halloumi With Pomegranate Salad", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:01:10+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BPHlFe2DfPh/"},
+  {"id": 1079, "url": "https://www.instagram.com/reel/BPDmPH0DkQE/", "canonical": "https://www.instagram.com/p/BPDmPH0DkQE/", "platform": "instagram", "status": "imported", "name": "Chicken Parm Roll-Ups", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:01:14+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BPDmPH0DkQE/"},
+  {"id": 1080, "url": "https://www.instagram.com/reel/BPCbmDaDFU7/", "canonical": "https://www.instagram.com/p/BPCbmDaDFU7/", "platform": "instagram", "status": "imported", "name": "Baked Ham and Cheese Roll Ups", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:01:19+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BPCbmDaDFU7/"},
+  {"id": 1081, "url": "https://www.instagram.com/reel/BO5WYADjPS4/", "canonical": "https://www.instagram.com/p/BO5WYADjPS4/", "platform": "instagram", "status": "imported", "name": "Baked Shrimp Scampi Linguine", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:01:24+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BO5WYADjPS4/"},
+  {"id": 1082, "url": "https://www.instagram.com/reel/BO3uDKEj8P9/", "canonical": "https://www.instagram.com/p/BO3uDKEj8P9/", "platform": "instagram", "status": "imported", "name": "Diet Starts Tomorrow Tart", "method": "caption", "attempts": 1, "updated": "2026-12-16T17:01:31+00:00", "fetcher": "apify", "video": false, "recipe_url": "https://www.instagram.com/p/BO3uDKEj8P9/"},
   {"id": 1083, "url": "https://www.instagram.com/reel/BO2kFmNjFZT/", "canonical": "https://www.instagram.com/p/BO2kFmNjFZT/", "platform": "instagram", "status": "pending", "name": "", "method": "", "error": "", "attempts": 0, "updated": ""}
  ]
 }
