@@ -62,10 +62,16 @@ class FakeGemini:
 
 
 def post(url="https://www.instagram.com/p/ABCDE12345/", caption="", comments=(), others=(), author="cook",
-         platform="instagram", media=True, download=None, more=None) -> fetchers.Post:
+         platform="instagram", media=True, download=None, more=None, pinned=None) -> fetchers.Post:
     """more: (creator comments, other comments) returned by the deeper comments fetch, or None
     when the platform has none (TikTok)."""
-    calls = {"download": 0, "more_comments": 0}
+    calls = {"download": 0, "more_comments": 0, "pinned": 0}
+
+    def _pinned():
+        calls["pinned"] += 1
+        if isinstance(pinned, Exception):
+            raise pinned
+        return list(pinned[0]), list(pinned[1]), list(pinned[2])
 
     def _more():
         calls["more_comments"] += 1
@@ -82,7 +88,8 @@ def post(url="https://www.instagram.com/p/ABCDE12345/", caption="", comments=(),
     p = fetchers.Post(url, caption, "video", "apify", ["https://scontent.cdninstagram.com/v.mp4"] if media else [],
                       [], _dl if media else None, author=author, creator_comments=list(comments),
                       platform=platform, other_comments=list(others),
-                      _more_comments=_more if more is not None else None)
+                      _more_comments=_more if more is not None else None,
+                      _pinned_comments=_pinned if pinned is not None else None)
     p.calls = calls  # type: ignore[attr-defined]
     return p
 
