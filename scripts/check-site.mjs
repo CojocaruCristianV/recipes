@@ -5,12 +5,15 @@
 // - recipes.json must be valid JSON and contain an array, and every entry must have the
 //   same shape as the Recipe model in recipebot/models.py (field types and patterns).
 // - history.json (when present) must be an array of entries with text fields and http(s) links.
+// - sw.js (the offline copy) must parse, and manifest.webmanifest must be valid JSON whose
+//   icons exist (both next to index.html).
 //
 // Usage: node scripts/check-site.mjs [index.html] [recipes.json]
 // Exits with 1 and prints the file line of the problem when something is wrong.
 // No dependencies: it only uses Node's built-in parser (vm.Script compiles without running).
 
 import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import vm from "node:vm";
 
 const htmlPath = process.argv[2] || "index.html";
@@ -133,6 +136,41 @@ if (histPath !== jsonPath && existsSync(histPath)) {
   } catch (e) {
     fail(histPath + ": " + e.message);
   }
+}
+
+// ----- sw.js and manifest.webmanifest (next to index.html) -----
+const siteDir = dirname(htmlPath);
+const swPath = join(siteDir, "sw.js");
+if (existsSync(swPath)) {
+  try {
+    new vm.Script(readFileSync(swPath, "utf8"), { filename: swPath });
+    console.log("OK    " + swPath + ": parses");
+  } catch (e) {
+    fail(swPath + ": " + e.name + ": " + e.message);
+  }
+} else if (/serviceWorker\.register\(/.test(html)) {
+  fail(swPath + ": missing, but " + htmlPath + " registers it");
+}
+const manPath = join(siteDir, "manifest.webmanifest");
+if (existsSync(manPath)) {
+  try {
+    const m = JSON.parse(readFileSync(manPath, "utf8"));
+    const icons = Array.isArray(m.icons) ? m.icons : [];
+    const probs = [];
+    if (!m.name || !m.start_url) probs.push("needs name and start_url");
+    if (!icons.length) probs.push("no icons");
+    icons.forEach((ic) => { if (!ic || !existsSync(join(siteDir, String(ic.src)))) probs.push("icon file missing: " + (ic && ic.src)); });
+    probs.forEach((p) => fail(manPath + ": " + p));
+    if (!probs.length) console.log("OK    " + manPath + ": valid, " + icons.length + " icons");
+  } catch (e) {
+    fail(manPath + ": " + e.message);
+  }
+} else if (/rel="manifest"/.test(html)) {
+  fail(manPath + ": missing, but " + htmlPath + " links it");
+}
+// Icons index.html links (apple-touch-icon) must exist too.
+for (const m of html.matchAll(/<link rel="[^"]*icon[^"]*" href="(icons\/[^"]+)"/g)) {
+  if (!existsSync(join(siteDir, m[1]))) fail(htmlPath + ": linked icon missing: " + m[1]);
 }
 
 process.exit(failed ? 1 : 0);

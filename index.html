@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Recipes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23c2562f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='%23faf6ef' font-family='Georgia,serif' font-weight='bold'%3ER%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23c2562f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='%23faf6ef' font-family='Georgia,serif' font-weight='bold'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Recipes</title>
 <style>
   /* ===== tokens ===== */
@@ -374,6 +375,7 @@
   .more-item .ic { flex: none; width: 22px; height: 22px; margin-top: 1px; }
   .more-item b { display: block; font-size: 16px; font-weight: 600; }
   .more-item span { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+  .note-offline { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 15px; }
   .note-review { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--radius-s); background: var(--warn-soft); color: var(--warn); font-size: 15px; }
   .seg { display: flex; gap: 4px; margin: 22px 0 14px; padding: 4px; border-radius: 14px; background: var(--chip); }
   .seg button { flex: 1; height: 38px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
@@ -1546,12 +1548,19 @@
     deletedById = new Map(allRecipes.filter(isDeleted).map((r) => [r._id, r]));
   }
 
+  let offlineCopy = false;
+  const offlineNote = () => (offlineCopy ? '<div class="note-offline" role="status">Offline: showing the recipes saved on this device. ' +
+    "New recipes and changes appear when you are back online.</div>" : "");
+
   async function load() {
     try {
       const res = await fetch("recipes.json?t=" + Date.now(), { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
+      // sw.js marks the copy it kept on this device when the network did not answer.
+      const wasOffline = offlineCopy;
+      offlineCopy = res.headers.get("X-Offline-Copy") === "1";
       const text = await res.text();
-      if (text === rawText) return false;
+      if (text === rawText) return offlineCopy !== wasOffline;
       const data = JSON.parse(text);
       rawText = text;
       loadError = "";
@@ -1739,7 +1748,7 @@
   }
 
   function viewHome() {
-    if (!recipes.length) return head("Recipes", "", homeBtns) + attentionNote() + EMPTY_SITE;
+    if (!recipes.length) return head("Recipes", "", homeBtns) + offlineNote() + attentionNote() + EMPTY_SITE;
     const cont = recentIds.map((id) => byId.get(id)).filter(Boolean).slice(0, 10);
     const shuffle = recipes.length > SPOT_N
       ? '<button class="link-btn" type="button" data-act="shuffle">' + icon("shuffle") + "Shuffle</button>" : "";
@@ -1750,7 +1759,7 @@
     }).join("");
     const types = counts("type").map(([t, n]) =>
       '<button class="chip" type="button" data-act="typeTile" data-v="' + esc(t) + '">' + esc(t) + " <small>" + n + "</small></button>").join("");
-    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + attentionNote() +
+    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + offlineNote() + attentionNote() +
       rowSection("In the spotlight", spotlight(), shuffle, "spot") +
       rowSection("Continue cooking", cont) +
       rowSection("Recently added", recipes.slice(0, 10), recipes.length > 10 ? '<button class="link-btn" type="button" data-act="seeNewest">See all</button>' : "") +
@@ -1855,11 +1864,11 @@
   }
 
   function viewBrowse() {
-    if (!recipes.length) return head("Browse", "", addBtn) + EMPTY_SITE;
+    if (!recipes.length) return head("Browse", "", addBtn) + offlineNote() + EMPTY_SITE;
     const res = browseResults();
     const s = sortDef(bstate.sort);
     const n = activeFilters().length;
-    return head("Browse", '<span id="bcount">' + esc(res.count) + "</span>", addBtn) +
+    return head("Browse", '<span id="bcount">' + esc(res.count) + "</span>", addBtn) + offlineNote() +
       '<div class="browse-bar" id="bbar">' +
         '<div class="search-row">' +
           '<label class="search">' + icon("browse") +
@@ -3700,6 +3709,14 @@
     wake.sync();
     if (await load()) refresh();
   });
+  // Back online after showing the saved copy: fetch again.
+  window.addEventListener("online", async () => { if (await load()) refresh(); });
+
+  // Keep a copy of the site and recipes on the device, so it opens without a connection.
+  // sw.js always asks the network first, so online visits get fresh data.
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 
   // Closing or reloading the page with an unsaved edit asks first.
   window.addEventListener("beforeunload", (e) => { if (editDirty()) { e.preventDefault(); e.returnValue = ""; } });
