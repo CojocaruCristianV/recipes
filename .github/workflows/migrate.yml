@@ -5,14 +5,14 @@ name: migrate
 # pending, commits recipes.json and the manifest after every few links, and deploys the site.
 # Before every batch it checks this month's Apify usage and starts nothing that could take
 # the free credit within apify_reserve_usd ([migrate] in config.toml) of its limit.
-# Runs every hour until every link is accounted for, then switches itself off (re-enable it
+# Runs every 30 minutes (a run of 100 links takes about 25-30) until every link is accounted for, then switches itself off (re-enable it
 # under Actions -> migrate if you add links). A run with nothing to do stops at once, commits
-# nothing and uses no Apify or Gemini credit. Paused for credit or budget: each hourly run
+# nothing and uses no Apify or Gemini credit. Paused for credit or budget: each run
 # checks again and continues once there is room.
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "23,53 * * * *"
   workflow_dispatch:
     inputs:
       count:
