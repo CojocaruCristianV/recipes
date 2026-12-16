@@ -219,6 +219,28 @@ class Running(unittest.TestCase):
         with self.assertRaises(ValueError):
             migrate.accept(m, [ids[C]], env.library + [record(canon(C))])
 
+    def test_drop_settles_entries_without_touching_the_library(self):
+        g = FakeGemini(caption=ex(name="Chili Oil"))
+        env = Env([A, B, C], posts={canon(A): caption_post(A), canon(C): caption_post(C)}, gemini=g,
+                  conf={"max_attempts": 1})
+        env.run(10)
+        m = env.manifest()
+        ids = {e["url"]: e["id"] for e in m["entries"]}
+        self.assertEqual([env.status(u)["status"] for u in (B, C)], ["failed", "likely-duplicate"])
+        before = migrate.dumps(m)
+        with self.assertRaises(ValueError):
+            migrate.drop(m, [ids[C], ids[A]], "x")  # A is imported: refused, nothing changes
+        self.assertEqual(migrate.dumps(m), before)
+        migrate.drop(m, [ids[B], ids[C]], "")
+        b, c = (next(e for e in m["entries"] if e["url"] == u) for u in (B, C))
+        self.assertEqual((b["status"], b["was"]), ("removed", "failed"))
+        self.assertEqual(c["status"], "duplicate")
+        self.assertNotIn("candidate", c)
+        self.assertEqual(migrate.todo(m, 2), [], "dropped entries are never tried again")
+        text = migrate.report(m, env.library)
+        self.assertIn("removed          1", text)
+        self.assertIn(B, text)
+
     def test_resume_never_reads_an_imported_link_again_and_retries_failures_once(self):
         env = Env([A, B], posts={canon(A): caption_post(A)}, conf={"max_attempts": 2})
         env.run(10)
