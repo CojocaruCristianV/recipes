@@ -380,7 +380,7 @@ class Duplicates(unittest.TestCase):
         self.assertEqual(out.status, "duplicate")
 
     def test_similar_recipe_flagged_not_dropped(self):
-        old = record("https://www.instagram.com/p/OLDCODE11/", name="Crispy Chili Oil",
+        old = record("https://cooking.example.com/chili-oil-v1/", name="Crispy Chili Oil", source="https://cooking.example.com/chili-oil-v1/",
                      ingredients=("1 cup neutral oil", "3 tbsp chili flakes", "1 tsp salt"))
         p = processor(FakeGemini(), [old])
         with FakeWeb({SITE: ld_page()}):
@@ -388,6 +388,23 @@ class Duplicates(unittest.TestCase):
         self.assertEqual(out.status, "ok")
         self.assertTrue(out.possible_duplicate)
         self.assertEqual(out.duplicate_of, old["url"])
+
+    def test_same_dish_by_another_creator_is_not_a_duplicate(self):
+        old = record("https://www.instagram.com/p/OLDCODE11/", name="Crispy Chili Oil", author="someone_else",
+                     ingredients=("1 cup neutral oil", "3 tbsp chili flakes", "1 tsp salt"))
+        p = processor(FakeGemini(), [old])
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, SITE)
+        self.assertEqual(out.status, "ok")
+        self.assertFalse(out.possible_duplicate)
+
+    def test_creator(self):
+        from recipebot.processor import creator
+        self.assertEqual(creator({"author": "@Cook.Book", "url": "https://www.instagram.com/p/X/"}), "@cook.book")
+        self.assertEqual(creator({"author": "", "url": "https://www.instagram.com/p/X/"}), "", "unknown creator")
+        self.assertEqual(creator({"author": "", "url": SITE, "source": "https://www.cooking.example.com/a/"}),
+                         "cooking.example.com")
+        self.assertEqual(creator({"author": "", "url": "https://www.tiktok.com/@/video/1", "source": ""}), "")
 
     def test_different_recipe_not_flagged(self):
         old = record("https://www.instagram.com/p/OLDCODE11/", name="Banana Bread", ingredients=("3 bananas", "flour"))

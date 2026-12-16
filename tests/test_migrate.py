@@ -158,6 +158,37 @@ class Running(unittest.TestCase):
         self.assertEqual(s["this_run"], {"imported": 1, "failed": 1, "likely-duplicate": 1})
         self.assertTrue(env.commits and env.commits[-1][1].startswith("Import"))
 
+    def test_same_dish_by_another_creator_is_imported(self):
+        g = FakeGemini(caption=ex(name="Chili Oil"))
+        other = post(url=canon(C), caption="Chili oil\n1 cup oil\n2 tbsp chili flakes\nHeat the oil.", author="another_cook")
+        env = Env([A, C], posts={canon(A): caption_post(A), canon(C): other}, gemini=g)
+        env.run(10)
+        self.assertEqual(env.status(C)["status"], "imported")
+        self.assertEqual([r["author"] for r in env.library], ["cook", "another_cook"])
+
+    def test_held_duplicates_by_another_creator_are_imported_without_fetching(self):
+        g = FakeGemini(caption=ex(name="Chili Oil"))
+        env = Env([A, B, C], posts={canon(A): caption_post(A), canon(B): caption_post(B), canon(C): caption_post(C)},
+                  gemini=g)
+        env.run(10)
+        self.assertEqual([env.status(u)["status"] for u in (B, C)], ["likely-duplicate"] * 2)
+        m = env.manifest()  # B was held under the old rule although another creator made it
+        next(e for e in m["entries"] if e["url"] == B)["candidate"]["author"] = "another_cook"
+        env.path.write_text(migrate.dumps(m), encoding="utf-8")
+        calls = list(g.calls)
+        s = env.run(10)
+        self.assertEqual(len(env.batches), 1, "nothing is fetched again")
+        self.assertEqual(g.calls, calls, "Gemini is not called")
+        self.assertEqual(env.status(B)["status"], "imported")
+        self.assertIn("different creator", env.status(B)["note"])
+        self.assertNotIn("candidate", env.status(B))
+        self.assertEqual(env.status(C)["status"], "likely-duplicate", "same creator as A: still held")
+        self.assertEqual([r["url"] for r in env.library], [canon(A), canon(B)])
+        self.assertEqual(s["rechecked_imported"], 1)
+        self.assertTrue(env.commits[-1][1].startswith("Import 1 recipe "))
+        env.run(10)
+        self.assertEqual(len(env.library), 2, "imported once only")
+
     def test_resume_never_reads_an_imported_link_again_and_retries_failures_once(self):
         env = Env([A, B], posts={canon(A): caption_post(A)}, conf={"max_attempts": 2})
         env.run(10)

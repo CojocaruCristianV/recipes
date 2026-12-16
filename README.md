@@ -47,8 +47,8 @@ The issue comment says how it was read, e.g. *Extraction: links found in the com
 **TikTok limits:** TikTok has no free comment API (yt-dlp cannot read comments), so for TikTok only the
 description, the creator's bio link and the video are used.
 
-**Possible duplicates.** A new recipe whose name and ingredients closely match an existing one from another
-platform is still added, but gets the `possible-duplicate` label and a comment naming the other recipe, so you can
+**Possible duplicates.** A new recipe by the same creator (same Instagram / TikTok username, or the same website) whose
+name and ingredients closely match an existing one is still added, but gets the `possible-duplicate` label and a comment naming the other recipe, so you can
 delete one of them. Nothing is merged automatically.
 
 **Paid content is never used.** Paywalled articles, members-only posts and recipes sold as products (ebooks, Shopify/Gumroad/Patreon/Substack paywalls) are detected and skipped. The bot then falls back to the next source.
@@ -119,7 +119,7 @@ For a long list of saved links (one per line), the bot imports them in batches i
 - Gemini is called exactly as for a shared link (text first, video only when nothing written has the recipe). If Gemini runs out of quota the run stops and the link stays pending without using up a try.
 - Gemini spend is estimated from the tokens each answer reports, at the prices under `[gemini]` (`price_in_per_m`, `price_out_per_m`), and kept as a running total in the manifest (`usage`). No batch starts that could take the import past `gemini_budget_usd` ($4 by default, below the prepaid credit); the import then pauses (shown in the run summary) until you raise it. Google's billing page has the exact figures.
 
-**Duplicates.** Same link: skipped. Similar name and ingredients to a recipe already in the library: `likely-duplicate`, not imported; the extracted recipe is kept in the entry (`candidate`) so you can decide. Nothing is merged automatically.
+**Duplicates.** Same link: skipped. Same creator with a similar name and ingredients to a recipe already in the library: `likely-duplicate`, not imported; the extracted recipe is kept in the entry (`candidate`) so you can decide. Nothing is merged automatically. The same dish by a different creator is imported as a separate recipe. Each import run first checks the `likely-duplicate` entries again and imports the ones that are no longer duplicates under this rule, from the saved `candidate` (no Apify or Gemini use).
 
 **Failures** are tried once more on the next run (`max_attempts = 2`) and then stay `failed` with the reason; nothing is skipped silently. Imported recipes do not appear in Extraction history or the Home notice, so those stay about your own shares; the manifest is the record for the import.
 

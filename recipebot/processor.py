@@ -28,6 +28,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -124,6 +125,22 @@ def log(**fields) -> None:
     fields = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), **fields}
     print(json.dumps(fields, ensure_ascii=False), file=sys.stderr, flush=True)
 
+
+
+_SOCIAL_HOSTS = ("instagram.com", "tiktok.com")
+
+
+def creator(r: dict) -> str:
+    """Who made a recipe: "@username" for Instagram / TikTok, else the website it came from
+    (e.g. "cooking.example.com"). Empty when unknown."""
+    a = (r.get("author") or "").strip().lstrip("@").lower()
+    if a:
+        return "@" + a
+    for link in (r.get("source"), r.get("url")):
+        host = (urlparse(link or "").hostname or "").lower().removeprefix("www.").removeprefix("m.")
+        if host and not any(host == h or host.endswith("." + h) for h in _SOCIAL_HOSTS):
+            return host
+    return ""
 
 @dataclass
 class Item:
@@ -641,12 +658,17 @@ class Processor:
         return ex, source.replace(" (submitted page)", "")
 
     def _similar(self, recipe: Recipe) -> dict | None:
-        """An active recipe with nearly the same name and ingredients (possible duplicate), or None."""
+        """An active recipe by the same creator with nearly the same name and ingredients (possible
+        duplicate), or None. The same dish by two different creators is not a duplicate, and neither
+        is a recipe whose creator is unknown."""
         d = self.cfg.get("dedup") or {}
         name_min, ing_min = float(d.get("name_score", 0.8)), float(d.get("ingredient_overlap", 0.7))
+        who = creator(recipe.to_json())
+        if not who:
+            return None
         best, best_score = None, 0.0
         for r in self._records:
-            if r.get("deleted") or r.get("url") == recipe.url:
+            if r.get("deleted") or r.get("url") == recipe.url or creator(r) != who:
                 continue
             ns = web.name_score(recipe.name, r.get("name") or "")
             if ns < name_min:
@@ -1141,7 +1163,7 @@ class Processor:
         if o.possible_duplicate:
             labels.append("possible-duplicate")
             lines[1:1] = ["", f"**Possible duplicate** of {o.duplicate_of} ({self._site_url(o.duplicate_of)}): "
-                          "the name and ingredients are very similar. It was saved anyway; delete one of them "
+                          "same creator, and the name and ingredients are very similar. It was saved anyway; delete one of them "
                           "on the website if they are the same recipe.", ""]
         body = "\n".join(lines)
         if r.needs_review or o.possible_duplicate:
