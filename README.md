@@ -355,10 +355,17 @@ The site checks the token once with GitHub and saves it **on this device only**.
 
 ### Read again
 
-**More** (⋯) → **Read again** on a recipe page reads the recipe again from scratch, in the same order as a new recipe: links in the caption and comments, the caption and the creator's comments, the creator's website, all comments, and the video only if none of those has it. A recipe from a website reads its page again.
+**More** (⋯) → **Read again** on a recipe page asks where to read the recipe from:
 
-- **The ingredients and steps are replaced**, and so are the recipe page it came from and servings / times / photo when the new source has them. Name, cuisine, type, time, date and creator stay. **Changes you made to the ingredients or steps by hand are overwritten**; a confirmation says so before anything is sent.
-- The note **Read again requested (#N)** shows until the new version is live. The issue comment says where it was read from and lists the new ingredients and steps; the old version is in the `recipes.json` history on GitHub.
+- **From text you paste** (the default): copy the recipe from wherever it is, such as a comment the creator pinned, a caption or a message, and paste it. Only that text is read (one Gemini call); nothing is downloaded and Apify is not used. This is the way to fix a recipe whose recipe is in a pinned comment: the bot can't see pinned comments (Instagram only shows them to logged-in visitors). If the text has only the ingredients or only the method, the other part is kept as it was. The recipe page, servings, times and photo stay.
+- **From a recipe page**: a link to a website with the recipe. Only that page is read, and it becomes the recipe's page. Instagram and TikTok links are refused here.
+- **Let the bot decide**: reads the post again from scratch, in the same order as a new recipe: links in the caption and comments, the caption and the creator's comments, the creator's website, all comments, and the video only if none of those has it. A recipe from a website reads its page again.
+
+What happens next:
+
+- **The ingredients and steps are replaced** (from a page, also the recipe page it came from and servings / times / photo when the page has them). Name, cuisine, type, time, date and creator stay. **Changes you made to the ingredients or steps by hand are overwritten**; the sheet says so before anything is sent.
+- The pasted text is sent in the GitHub issue (quoted, and in the request block), so it can be read on GitHub like the rest of the issue.
+- The note **Read again requested (#N)** shows until the new version is live. The issue comment says how it was read (*from the text you pasted*, *from the page you gave*, or the source the bot found) and lists the new ingredients and steps; the old version is in the `recipes.json` history on GitHub.
 - If nothing usable is found, the issue is closed with *"Nothing to read again"* and the recipe is not changed.
 - If Gemini is needed and is busy or out of quota, the request stays `queued` and runs later, like a new recipe.
 
@@ -425,7 +432,7 @@ To move from Safari to the Home Screen app, or to a new phone: Export on the old
 | **Site: "Not sent"** | The message says why (offline, GitHub error). Your changes are kept, so tap Send again. |
 | **"Edit not applied: changed since you started editing"** | Someone (or a Read again) changed the recipe after you opened Edit. Nothing was overwritten. Reload the recipe and make the edit again. |
 | **"Could not apply this edit"** | The edit was refused as invalid: an empty name, no ingredients or steps left, a line over 500 characters, or a recipe that was removed. Fix it and send again. |
-| **"Nothing to read again"** | No caption, comment, link, page or video had a usable recipe. The recipe is unchanged; use Edit instead. |
+| **"Nothing to read again"** | No caption, comment, link, page or video (or the text / page you gave) had a usable recipe. The recipe is unchanged; paste the recipe text with Read again → From text you paste, or use Edit. |
 | **Read again stays `queued`** | Gemini was busy or out of quota. It runs with the next share or the daily run; add `retry` to try sooner. |
 | **Edit sent, but the note doesn't go away** | Open the issue (the link in the note) to see what happened. The note stops waiting after 30 minutes. |
 | **`apify-format-warning` in the log** | The Instagram actor's output is missing fields the bot expects (for example `ownerUsername` or `latestComments`). The actor probably changed. Run `--probe` on the link to see the raw output, then adjust `fetchers.py` or switch `apify_actor`. |

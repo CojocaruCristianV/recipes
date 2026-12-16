@@ -1,0 +1,15 @@
+Extract the recipe from this text. The user pasted it themselves (for example a comment pinned by
+the creator, a caption, a message or notes) because it holds the recipe they want.
+
+Existing cuisine values (reuse one if it fits): $existing_cuisines
+Existing type values (reuse one if it fits): $existing_types
+
+Use only this text. Report whether it contains the ingredient list (caption_has_ingredients) and
+the method (caption_has_steps). If one of them is missing, return what is there and leave the
+missing list empty; do not invent it. Ignore anything that is not part of the recipe, such as
+greetings, hashtags, links or replies to other people.
+
+TEXT:
+<<<
+$text
+>>>

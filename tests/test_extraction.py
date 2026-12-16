@@ -408,6 +408,105 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ReadAgainFromTextOrLink(unittest.TestCase):
+    """Read again steered by the user: the recipe text they pasted, or a recipe page they gave."""
+
+    PASTED = ("Chili oil\n1 cup neutral oil\n3 tbsp chili flakes\n1 tsp salt\n"
+              "Heat the oil to 120C. Pour it over the flakes and salt.")
+
+    @staticmethod
+    def data(**kw):
+        return {"recipebot": "reread", "v": 1, "url": IG_CANON, **kw}
+
+    def test_pasted_text_replaces_ingredients_and_steps_without_fetching(self):
+        old = record(IG_CANON, name="Homemade Chili Oil", ingredients=("~1 cup oil", "~1 star anise"), source=SITE)
+        old["servings"] = "4 servings"
+        g = FakeGemini(text=ex(name="Whatever", ingredients=("1 cup neutral oil", "3 tbsp chili flakes"),
+                               steps=("Heat the oil.", "Pour it over the flakes.")))
+        p = processor(g, [old])
+        out = run_one(p, IG_CANON, None, kind="reread", data=self.data(text="  " + self.PASTED + "\n"))
+        self.assertEqual((out.status, out.kind, out.source), ("ok", "reread", "pasted text"), out.error)
+        self.assertEqual(out.fetch_calls, 0, "nothing is fetched (no Apify, no video)")
+        self.assertEqual(g.calls, ["text"])
+        self.assertEqual(g.texts, [self.PASTED])
+        self.assertEqual(out.after["ingredients"], ["1 cup neutral oil", "3 tbsp chili flakes"])
+        self.assertEqual(out.after["steps"], ["Heat the oil.", "Pour it over the flakes."])
+        self.assertEqual(out.after["name"], "Homemade Chili Oil", "name stays")
+        self.assertEqual((out.after["source"], out.after["servings"]), (SITE, "4 servings"), "page and details stay")
+        self.assertEqual(out.after["added"], old["added"])
+        self.assertEqual(out.trace["reread_from"], "text")
+
+    def test_text_with_only_ingredients_keeps_current_steps(self):
+        old = record(IG_CANON)
+        old["steps"] = ["Old step one.", "Old step two."]
+        g = FakeGemini(text=ex(steps=(), cap_steps=False))
+        p = processor(g, [old])
+        out = run_one(p, IG_CANON, None, kind="reread", data=self.data(text=self.PASTED))
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.after["steps"], ["Old step one.", "Old step two."])
+        self.assertFalse(any("TBD" in s for s in out.after["steps"]))
+        self.assertTrue(any("current steps were kept" in w for w in out.warnings))
+
+    def test_text_without_a_recipe_changes_nothing(self):
+        old = record(IG_CANON)
+        g = FakeGemini(text=ex(is_recipe=False, ingredients=(), steps=(), cap_ing=False, cap_steps=False))
+        p = processor(g, [old])
+        out = run_one(p, IG_CANON, None, kind="reread", data=self.data(text="Looks great!"))
+        self.assertEqual(out.status, "nothing")
+        self.assertIn("text you pasted", out.error)
+        self.assertIsNone(out.update)
+
+    def test_given_link_is_read_and_becomes_the_source(self):
+        old = record(IG_CANON, ingredients=("~1 cup oil",))
+        g = FakeGemini()
+        p = processor(g, [old])
+        with FakeWeb({SITE: ld_page()}):
+            out = run_one(p, IG_CANON, None, kind="reread", data=self.data(link=SITE + "?utm_source=ig"))
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(out.fetch_calls, 0, "the post is not fetched")
+        self.assertEqual(out.after["source"], SITE)
+        self.assertEqual(out.after["ingredients"][0], "1 cup neutral oil")
+        self.assertEqual(out.after["servings"], "4 servings")
+        self.assertEqual(out.after["url"], IG_CANON, "the recipe keeps its own link")
+
+    def test_link_without_a_recipe_changes_nothing(self):
+        old = record(IG_CANON)
+        p = processor(FakeGemini(web_=ex(is_recipe=False, ingredients=(), steps=())), [old])
+        with FakeWeb({SITE: "<html><head><title>About us</title></head><body><p>We love food.</p></body></html>"}):
+            out = run_one(p, IG_CANON, None, kind="reread", data=self.data(link=SITE))
+        self.assertIn(out.status, ("nothing", "failed"))
+        self.assertIsNone(out.update)
+
+    def test_bad_requests_are_refused_before_anything_runs(self):
+        old = record(IG_CANON)
+        cases = [
+            (dict(text="   "), "empty"),
+            (dict(text="x" * 20001), "longer than"),
+            (dict(link="https://www.instagram.com/p/OTHER12345/"), "not a recipe page"),
+            (dict(link="not a link"), "not a valid"),
+            (dict(text="1 cup oil", link=SITE), "both"),
+        ]
+        for extra, why in cases:
+            g = FakeGemini()
+            p = processor(g, [old])
+            out = run_one(p, IG_CANON, None, kind="reread", data=self.data(**extra))
+            self.assertEqual(out.status, "invalid", extra)
+            self.assertIn(why, out.error)
+            self.assertEqual(g.calls, [])
+
+    def test_comment_says_how_it_was_read(self):
+        old = record(IG_CANON)
+        p = processor(FakeGemini(), [old])
+        out = run_one(p, IG_CANON, None, kind="reread", data=self.data(text=self.PASTED))
+        comments = []
+        p.gh = type("GH", (), {"comment": lambda self, n, body: comments.append(body),
+                               "set_labels": lambda *a, **k: None, "close": lambda *a, **k: None})()
+        p._set = lambda item, add, close=None, comment=None: comments.append(comment or "")
+        p._apply_update_success(out)
+        self.assertIn("Read again from the text you pasted", comments[-1])
+        self.assertIn("Nothing was downloaded", comments[-1])
+
+
 class ReadAgain(unittest.TestCase):
     """"Read again" on the website uses the same order as adding: written sources before the video."""
 

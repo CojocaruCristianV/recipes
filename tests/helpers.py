@@ -28,8 +28,10 @@ def ex(name="Chili Oil", ingredients=("1 cup oil", "2 tbsp chili flakes"), steps
 class FakeGemini:
     """Records every call. caption / web / media are Extractions or exceptions to raise."""
 
-    def __init__(self, caption=None, web_=None, media=None):
+    def __init__(self, caption=None, web_=None, media=None, text=None):
         self.caption = caption if caption is not None else ex(cap_ing=False, cap_steps=False, ingredients=(), steps=())
+        self.text = text if text is not None else ex()
+        self.texts: list[str] = []  # what from_text was given
         self.web = web_ if web_ is not None else ex()
         self.media = media if media is not None else ex(ingredients=("~1 cup oil",), steps=("Fry.",))
         self.calls: list[str] = []
@@ -55,6 +57,10 @@ class FakeGemini:
 
     def from_web(self, page_text, title, url, caption, cuisines, types_):
         return self._ret("web", self.web)
+
+    def from_text(self, text, cuisines, types_):
+        self.texts.append(text)
+        return self._ret("text", self.text)
 
     def from_media(self, caption, media, missing, cuisines, types_, comments=None):
         return self._ret("media", self.media)

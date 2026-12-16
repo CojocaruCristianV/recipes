@@ -425,6 +425,13 @@
   .btn.danger.solid { background: #b3261e; color: #fff; box-shadow: none; }
   @media (prefers-color-scheme: dark) { .btn.danger { color: #ff8a80; } .btn.danger.solid { background: #c62828; color: #fff; } }
   .more-item.danger, .more-item.danger b { color: #b3261e; }
+  .rr-opt { box-shadow: inset 0 0 0 1px transparent; }
+  .rr-opt[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+  .rr-opt::before {
+    content: ""; flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted);
+  }
+  .rr-opt[aria-checked="true"]::before { box-shadow: inset 0 0 0 5px var(--accent); }
+  .ed-in.rr-ta { height: auto; min-height: 168px; padding: 10px 12px; line-height: 1.4; resize: vertical; }
   @media (prefers-color-scheme: dark) { .more-item.danger, .more-item.danger b { color: #ff8a80; } }
   .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .cover.mini { width: 56px; height: 56px; flex: none; border-radius: var(--radius-s); }
@@ -2311,6 +2318,8 @@
     if (el.id === "tokIn") { tokDraft = el.value; return true; }
     if (el.id === "tokExpIn") { tokExpDraft = el.value; return true; }
     if (el.id === "addIn") { addDraft = el.value; return true; }
+    if (el.id === "rrText" && rr) { rr.text = el.value; return true; }
+    if (el.id === "rrLink" && rr) { rr.link = el.value; return true; }
     if (!edit || !el.dataset) return false;
     if (el.dataset.ef) { edit.d[el.dataset.ef] = el.value; syncEditBar(); return true; }
     if (!el.dataset.el) return false;
@@ -2335,6 +2344,7 @@
     if (e.key !== "Enter" || e.isComposing) return;
     if (el.id === "tokIn") { e.preventDefault(); saveToken(); return; }
     if (el.id === "addIn") { e.preventDefault(); ACTIONS.addSend(); return; }
+    if (el.id === "rrLink") { e.preventDefault(); ACTIONS.rrSend(); return; }
     if (!edit || e.shiftKey || !el.classList || !el.classList.contains("ed-ta")) return;
     e.preventDefault();
     const key = el.dataset.el, i = +el.dataset.i, l = edit.d[key];
@@ -2614,15 +2624,81 @@
     window.scrollTo(0, 0);
     toast("Edit sent");
   }
-  async function sendReread(r) {
+  // Read again. how: {} lets the bot decide (written recipe first, video last); {text} reads only the
+  // text the user pasted (nothing is downloaded); {link} reads only that recipe page.
+  async function sendReread(r, how) {
     if (sending) return;
-    const body = issueBody("Read this recipe again from scratch (written recipe first, video last): " + r.url, [],
-      { recipebot: "reread", v: 1, url: r.url });
-    const sent = await postIssue("Read again: " + r.name, body, ["reread", "queued"], () => sendReread(r));
+    how = how || {};
+    const data = { recipebot: "reread", v: 1, url: r.url };
+    let intro, lines = [];
+    if (how.text) {
+      data.text = how.text;
+      intro = "Read this recipe again from the text below, pasted on the website: " + r.url;
+      lines = how.text.split(/\r?\n/).map((l) => "> " + l);
+    } else if (how.link) {
+      data.link = how.link;
+      intro = "Read this recipe again from this page: " + how.link + "\n\nRecipe: " + r.url;
+    } else {
+      intro = "Read this recipe again from scratch (written recipe first, video last): " + r.url;
+    }
+    const body = issueBody(intro, lines, data);
+    if (body.length > 60000) { rrErr("The text is too long for one GitHub issue. Paste only the recipe."); return; }
+    const sent = await postIssue("Read again: " + r.name, body, ["reread", "queued"], () => sendReread(r, how));
     if (!sent) return;
     pending.add(r, "reread", sent.number);
+    rr = null;
+    if (sheet) closeSheet(true);
     refresh();
     toast("Read again requested");
+  }
+
+  // The "Read again" sheet: where the bot should read the recipe from.
+  let rr = null; // { id, mode: "text" | "link" | "auto", text, link, err }
+  const RR_MAX = 20000;
+  function openReread(r) {
+    if (!rr || rr.id !== r._id) rr = { id: r._id, mode: "text", text: "", link: "", err: "" };
+    rr.err = "";
+    openSheet({ title: "Read again", body: rrBody, foot: rrFoot });
+  }
+  function rrErr(msg) { if (rr) { rr.err = msg; renderSheet(); } else toast(msg); }
+  function rrBody() {
+    const opt = (m, title, note) => '<button class="more-item rr-opt" type="button" role="radio" aria-checked="' +
+      (rr.mode === m) + '" data-act="rrMode" data-m="' + m + '"><div><b>' + title + "</b><span>" + note + "</span></div></button>";
+    const paste = navigator.clipboard && navigator.clipboard.readText
+      ? '<div class="set-btns"><button class="btn ghost" type="button" data-act="rrPaste">Paste</button></div>' : "";
+    return '<p class="sum-intro">The ingredients and steps are replaced, including changes you made by hand. ' +
+        "Name, cuisine, type, time and date stay. If no recipe is found, nothing changes.</p>" +
+      '<div class="more-list" role="radiogroup" aria-label="Read it from">' +
+        opt("text", "From text you paste", "A recipe in a pinned comment, a caption or a message: copy it and paste it here. Nothing is downloaded.") +
+        opt("link", "From a recipe page", "A link to a website that has this recipe.") +
+        opt("auto", "Let the bot decide", "Caption, comments and links first, the video last.") +
+      "</div>" +
+      (rr.mode === "text" ? '<label class="ed-field tok"><span>Recipe text</span><textarea class="ed-in rr-ta" id="rrText" rows="8" maxlength="' +
+        RR_MAX + '" placeholder="Paste the ingredients and the method">' + esc(rr.text) + "</textarea></label>" + paste : "") +
+      (rr.mode === "link" ? '<label class="ed-field tok"><span>Recipe page</span><input class="ed-in" id="rrLink" type="url" inputmode="url" ' +
+        'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" ' +
+        'placeholder="https://..." value="' + esc(rr.link) + '"></label>' + paste : "") +
+      (rr.err ? '<div class="note-review" role="alert">' + esc(rr.err) + "</div>" : "");
+  }
+  const rrFoot = () => '<button class="btn ghost" type="button" data-act="closeSheet">Cancel</button>' +
+    '<button class="btn" type="button" data-act="rrSend"' + (sending ? " disabled" : "") + ">" + (sending ? "Sending..." : "Read again") + "</button>";
+  // What to send, or null after setting rr.err.
+  function rrCheck() {
+    rr.err = "";
+    if (rr.mode === "text") {
+      const t = rr.text.trim();
+      if (!t) { rr.err = "Paste the recipe text first."; return null; }
+      if (t.length > RR_MAX) { rr.err = "The text is too long. Paste only the recipe."; return null; }
+      return { text: t };
+    }
+    if (rr.mode === "link") {
+      if (!rr.link.trim()) { rr.err = "Paste a link to the recipe page first."; return null; }
+      const p = parseLink(rr.link);
+      if (!p || p.error) { rr.err = "That isn't a link to a web page."; return null; }
+      if (p.plat !== "web") { rr.err = "That is an Instagram or TikTok link. Copy the recipe text from the post and use From text you paste."; return null; }
+      return { link: p.url };
+    }
+    return {};
   }
 
   let deleteTarget = null;
@@ -3373,7 +3449,7 @@
           (wake.supported ? '<div class="more-switch">' + switchRow("wakeSw", "Keep screen on", wake.on, "while a recipe is open") + "</div>" : "") +
           item("editStart", "edit", "Edit recipe", "Change the name, cuisine, type, time, ingredients or steps.") +
           item("reread", "reread", "Read again",
-            "Read the recipe again from scratch (written recipe first, video last) and replace the ingredients and steps.") +
+            "Replace the ingredients and steps: from text you paste (such as a pinned comment), a recipe page, or let the bot read the post again.") +
           '<button class="more-item danger" type="button" data-act="deleteAsk">' + icon("trash") +
             "<div><b>Delete recipe</b><span>Hide it from your recipes. You can restore it later in Settings.</span></div></button>" +
           "</div>",
@@ -3470,11 +3546,33 @@
     reread() {
       closeSheet(true);
       const r = byId.get(current.arg);
-      if (!r) return;
-      if (!confirm("Read this recipe again from scratch?\n\nThe bot looks at the caption, all comments and any recipe " +
-        "links first, and uses the video only if none has the recipe. The ingredients and steps are replaced, including " +
-        "changes you made by hand. Name, cuisine, type, time and date stay. If nothing is found, nothing changes.")) return;
-      withToken(() => sendReread(r));
+      if (r) openReread(r);
+    },
+    rrMode(el) {
+      if (!rr) return;
+      rr.mode = el.dataset.m;
+      rr.err = "";
+      renderSheet();
+      const f = $(rr.mode === "text" ? "#rrText" : "#rrLink");
+      if (f && !matchMedia("(pointer: coarse)").matches) f.focus();
+    },
+    async rrPaste() {
+      if (!rr) return;
+      try {
+        const t = await navigator.clipboard.readText();
+        if (!t) { toast("The clipboard is empty"); return; }
+        if (rr.mode === "link") rr.link = t.trim(); else rr.text = t.trim();
+        rr.err = "";
+        renderSheet();
+      } catch (_) { toast("Could not read the clipboard. Long-press the box and paste."); }
+    },
+    rrSend() {
+      if (sending || !rr) return;
+      const r = byId.get(rr.id);
+      if (!r) { rrErr("This recipe is no longer in the library."); return; }
+      const how = rrCheck();
+      if (!how) { renderSheet(); return; }
+      withToken(() => sendReread(r, how));
     },
   };
 
