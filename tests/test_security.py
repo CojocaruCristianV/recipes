@@ -1,10 +1,11 @@
-"""Safety checks: web fetching limits, the owner-only queue and secret redaction. No network."""
+"""Safety checks: web fetching limits, comment mentions. No network."""
 from __future__ import annotations
 
 import itertools
 import unittest
 from unittest import mock
 
+from recipebot import gh as ghmod
 from recipebot import web
 
 PUBLIC = "http://93.184.216.34/recipe"  # an IP literal: check_public needs no DNS lookup
@@ -99,6 +100,38 @@ class FetchDirect(unittest.TestCase):
             with self.assertRaises(web.WebError) as cm:
                 web.fetch_direct(PUBLIC, WCFG, _session(_Resp(chunks=[b"x"] * 1000)))
         self.assertNotIsInstance(cm.exception, web.Blocked)
+
+
+def _gh(owner="Owner"):
+    with mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "Owner/recipes", "GITHUB_REPOSITORY_OWNER": owner,
+                                         "GITHUB_TOKEN": "x"}):
+        return ghmod.GitHub()
+
+
+def _issue(n, login, labels=(), pr=False):
+    it = {"number": n, "user": {"login": login}, "labels": [{"name": lb} for lb in labels]}
+    if pr:
+        it["pull_request"] = {"url": "x"}
+    return it
+
+
+class Mentions(unittest.TestCase):
+    def test_handles_do_not_become_github_mentions(self):
+        self.assertEqual(ghmod.no_mentions("by @shredhappens"), "by @\u2060shredhappens")
+        self.assertEqual(ghmod.no_mentions("@chef's tip\n@other"), "@\u2060chef's tip\n@\u2060other")
+        self.assertEqual(ghmod.no_mentions("x-@y (@z)"), "x-@\u2060y (@\u2060z)")
+
+    def test_links_and_email_addresses_are_unchanged(self):
+        for text in ("https://www.tiktok.com/@user/video/7300000000000000001", "write to me@example.com", "@ 5 min"):
+            self.assertEqual(ghmod.no_mentions(text), text)
+
+    def test_every_comment_goes_through_it(self):
+        g = _gh()
+        with mock.patch.object(g, "_req") as req:
+            g.comment(12, "### Chili Oil\n\nOriginal: https://www.instagram.com/p/ABCDE12345/ by @creator")
+        body = req.call_args.kwargs["json"]["body"]
+        self.assertIn("by @\u2060creator", body)
+        self.assertIn("https://www.instagram.com/p/ABCDE12345/", body)
 
 
 if __name__ == "__main__":

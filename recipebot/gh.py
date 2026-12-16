@@ -12,6 +12,15 @@ from .config import ROOT
 
 API = "https://api.github.com"
 
+# "@name" in an issue comment notifies the GitHub user called name. The bot's comments quote
+# Instagram / TikTok handles and scraped text, which are not GitHub users, so an invisible word
+# joiner goes after such an "@". Links (".../@user/video/1") and e-mail addresses are left alone.
+_MENTION_RE = re.compile(r"(?<![\w/])@(?=[A-Za-z0-9])")
+
+
+def no_mentions(text: str) -> str:
+    return _MENTION_RE.sub("@\u2060", text)
+
 
 def _repo_from_git() -> str | None:
     try:
@@ -110,7 +119,7 @@ class GitHub:
         self.add_labels(number, [lb for lb in add if lb not in current])
 
     def comment(self, number: int, body: str) -> None:
-        self._req("POST", f"/issues/{number}/comments", json={"body": body[:60000]})
+        self._req("POST", f"/issues/{number}/comments", json={"body": no_mentions(body)[:60000]})
 
     def close(self, number: int, reason: str = "completed") -> None:
         self._req("PATCH", f"/issues/{number}", json={"state": "closed", "state_reason": reason})
