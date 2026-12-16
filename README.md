@@ -71,7 +71,7 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 
 ```
 .github/workflows/process.yml   main pipeline (issues / hourly sweep / manual); deploys the bot's changes
-.github/workflows/deploy.yml    publishes the site when index.html / recipes.json change on main by hand (merged PR, web edit)
+.github/workflows/deploy.yml    publishes the site when its files (index.html, recipes.json, sw.js...) change on main by hand (merged PR, web edit)
 .github/workflows/check.yml     tests and site checks on pushes and pull requests that change the site, data, bot, config, tests or workflows
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
 .github/workflows/migrate.yml   bulk import of migration/manifest.json in batches (every 30 min until done, then it switches itself off)
@@ -98,6 +98,8 @@ recipebot/                      Python package (python -m recipebot)
   config.py     loads config.toml over built-in defaults
 config.toml     model, fetcher order, Apify actors, web lookup, limits
 index.html      the website (static, no dependencies)
+sw.js           keeps a copy of the site on the device, so it opens without a connection (network first)
+manifest.webmanifest, icons/   name and icons for Add to Home Screen
 recipes.json    the data (starts as [])
 history.json    extraction log, written by the bot (created on the first run)
 migration/      manifest.json: the bulk import's list of links and what happened to each
@@ -219,6 +221,8 @@ Re-run an item by adding the **`retry`** label to its issue (failed or needs-rev
 ## Using the site
 
 Open the site from a **Home Screen icon** (Safari → Share → **Add to Home Screen**), not from a Safari tab. It opens full screen, and on iOS it keeps its own saved data (see "Your saved data" below).
+
+**Without a connection** the site still opens, with the recipes from your last visit (Home and Browse say *Offline*). Online it always loads the latest recipes first; the saved copy is only used when there is no connection or no answer within 4 seconds. Adding, editing and deleting need a connection, and recipe photos from other sites are not saved.
 
 ### Tabs
 
