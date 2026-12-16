@@ -1,5 +1,23 @@
 [
  {
+  "at": "2026-12-16T22:56:31+00:00",
+  "issue": 53,
+  "kind": "reread",
+  "attempt": 2,
+  "submitted": "https://www.instagram.com/p/Df7vulgTtb0/",
+  "url": "https://www.instagram.com/p/Df7vulgTtb0/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "video",
+  "video": true,
+  "media_read": "video",
+  "ms": 34386,
+  "saved": true,
+  "name": "Kewpie Mayo",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-16T22:54:29+00:00",
   "issue": 63,
   "kind": "reread",
