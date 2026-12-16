@@ -1,5 +1,97 @@
 [
   {
+    "name": "Pan Sautéed Mushrooms",
+    "cuisine": "Various",
+    "type": "Side",
+    "time": "15 min",
+    "ingredients": [
+      "~250 g white button mushrooms, sliced",
+      "~1 tbsp butter",
+      "~1 tsp fresh thyme leaves",
+      "salt to taste"
+    ],
+    "steps": [
+      "Never wash mushrooms. Wipe off any dirt with a damp paper towel.",
+      "Don’t overcrowd the pan and cook them in a single layer in a dry pan on medium-high heat without oil or butter initially.",
+      "Let them cook until they start to brown, release all of their moisture, and the water completely evaporates and they begin to brown again.",
+      "Once the water has completely evaporated and the mushrooms start to brown, reduce the heat to low (or take it off the heat) and add a touch of butter and aromatics like thyme.",
+      "Salt the mushrooms at the very end once they are off the heat."
+    ],
+    "url": "https://www.instagram.com/p/CqattGpgzeE/",
+    "author": "themodernnonna",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
+    "name": "Homemade Gnocchi With Bacon and Peas",
+    "cuisine": "Italian",
+    "type": "Main Course",
+    "time": "40 min",
+    "ingredients": [
+      "~500 g potatoes",
+      "~150 g flour",
+      "~50 g bacon, finely chopped",
+      "~1 cup frozen peas",
+      "~100 ml cream",
+      "~50 g grated cheese",
+      "Salt, to taste",
+      "Black pepper, to taste"
+    ],
+    "steps": [
+      "Peel and boil the potatoes until tender, then mash them thoroughly.",
+      "Mix the mashed potato with flour to form a pliable dough.",
+      "Roll the dough into long ropes and cut into bite-sized gnocchi pieces.",
+      "Cook the gnocchi in a pot of boiling salted water until they float to the surface.",
+      "In a skillet, fry the chopped bacon and peas together.",
+      "Pour in the cream and stir in the grated cheese until melted and creamy.",
+      "Transfer the cooked gnocchi directly into the sauce, toss together to coat, and season with salt and pepper before serving."
+    ],
+    "url": "https://www.instagram.com/p/Cqm92CxIvwJ/",
+    "author": "jamieoliver",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
+    "name": "Pistacciella",
+    "cuisine": "Italian",
+    "type": "Condiment",
+    "time": "15 min",
+    "ingredients": [
+      "200 g peeled pistachios",
+      "200 g white chocolate without added sugars",
+      "2 tbsp powdered milk",
+      "1 drop vanilla essence"
+    ],
+    "steps": [
+      "Add the peeled pistachios to a food processor and blend until a smooth paste forms, scraping down the sides as needed.",
+      "Add the melted white chocolate, milk powder, and vanilla extract.",
+      "Blend until completely smooth and homogeneous.",
+      "Pour into a jar."
+    ],
+    "url": "https://www.instagram.com/p/CtWIXKxOPod/",
+    "author": "ugar90",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-16",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
     "name": "Chickpea Coconut Curry",
     "cuisine": "Indian",
     "type": "Main",
