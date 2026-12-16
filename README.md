@@ -26,7 +26,6 @@ otherwise Gemini reads the page text. Paid pages are refused.
 For **Instagram and TikTok** the bot prefers a written recipe over the video. It tries these sources in order
 and stops at the first one that gives a complete recipe:
 
-0. **Pinned comments.** When the caption itself doesn't hold the recipe, the comments the creator pinned are read first. `apify/instagram-scraper` never returns pinned comments (it gives the newest ~15), so a second, community actor is used for this: `supreme_coder/instagram-comments-scraper`, which marks comments "pinned by author". It reads 20 comments, billed per comment (about $0.01 a post). Pinned comments count as the creator's own comments in the steps below. If that actor fails or changes, the log shows `pinned-comments-error` and the bot carries on with step 1. Settings: `pinned_actor`, `pinned_limit` and `pinned_input` under `[fetch]` (set `pinned_actor = ""` to turn it off).
 1. **Links first.** When the caption itself doesn't look like a recipe, links in the caption and in comments
    are collected, short links are expanded, duplicates removed, and they are tried in this order: caption links,
    links in the creator's comments, links in other people's comments. A page is used only when it matches the dish
@@ -41,9 +40,9 @@ and stops at the first one that gives a complete recipe:
 4. **All comments.** If nothing above had the recipe, one more Apify run (about $0.003) reads up to 30 comments, also when the caption doesn't mention them: a recipe in a later or pinned comment is not among the few that come with the post. Steps 1 and 2 run again with them.
 5. **The video or images**, read by Gemini, only when nothing above worked. Amounts that are only seen or heard are marked `~`.
 
-The issue comment says how it was read, e.g. *Extraction: pinned comment found; no video download needed.*
+The issue comment says how it was read, e.g. *Extraction: links found in the comments; all comments read; no video download needed.*
 
-**Checking what Apify returns for a post:** Actions → **probe** → Run workflow with the link. The log lists every comment's role (creator / other), whether it is pinned and whether it looks like a recipe, for both actors. Nothing is saved; it costs about $0.02.
+**Checking what Apify returns for a post:** Actions → **probe** → Run workflow with the link. The log lists every comment's role (creator / other), whether it has a pin field and whether it looks like a recipe. Nothing is saved; it costs about $0.01.
 
 **TikTok limits:** TikTok has no free comment API (yt-dlp cannot read comments), so for TikTok only the
 description, the creator's bio link and the video are used.
@@ -74,7 +73,7 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 .github/workflows/process.yml   main pipeline (issues / daily cron / manual); deploys the bot's changes
 .github/workflows/deploy.yml    publishes the site when index.html / recipes.json change on main by hand (merged PR, web edit)
 .github/workflows/check.yml     tests and site checks on every push and pull request
-.github/workflows/probe.yml     manual: what the Apify actors return for one post (debugging missed recipes)
+.github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
 .github/workflows/local.yml     optional self-hosted fallback (off by default)
 recipebot/                      Python package (python -m recipebot)
   cli.py        CLI: --url, --issue (also edit / read-again issues), --all-queued, --dry-run, --local, --force

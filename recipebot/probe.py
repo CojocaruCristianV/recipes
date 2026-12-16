@@ -152,37 +152,4 @@ def probe(url: str, cfg: dict) -> int:
     else:
         print("profile: skipped (no ownerUsername in the post result)", file=sys.stderr)
     print("\n" + report(got.get("post") or [], got.get("comments")), file=sys.stderr)
-    print("\n" + _probe_pinned(canonical, code, owner, cfg), file=sys.stderr)
     return 0
-
-
-def _probe_pinned(url: str, code: str, owner: str, cfg: dict) -> str:
-    """Runs the pinned-comments actor exactly as the bot does and shows what it returned."""
-    from . import fetchers
-
-    fcfg = cfg["fetch"]
-    actor = str(fcfg.get("pinned_actor") or "")
-    if not actor:
-        return "pinned actor: off ([fetch] pinned_actor is empty)"
-    n = int(fcfg.get("pinned_limit", 20))
-    run_input = fetchers._fill(fcfg.get("pinned_input") or {}, url, n)
-    head = f"pinned actor: {actor} input={json.dumps(run_input)}"
-    try:
-        items = fetchers._apify_run(run_input, cfg, limit=n + 10, actor=actor)
-    except Exception as e:  # noqa: BLE001 - debug tool
-        return head + f"\n  FAILED {type(e).__name__}: {str(e)[:400]}"
-    (PROBE_DIR / f"{code}_pinned.json").write_text(json.dumps(items, ensure_ascii=False, indent=2, default=str),
-                                                   encoding="utf-8")
-    lines = [head, f"  {len(items)} item(s); keys: {sorted(items[0].keys()) if items else '-'}"]
-    for i, c in enumerate(items):
-        if not isinstance(c, dict):
-            continue
-        who = fetchers._comment_author(c)
-        role = "creator" if owner and who.lower() == owner.lower() else "other"
-        text = fetchers._comment_text(c)
-        pinned = fetchers._is_pinned(c)
-        line = f"  [{i}] {role:<7} pinned={str(pinned):<5} pin={_pin_fields(c) or '-'} len={len(text)}"
-        if pinned or role == "creator":
-            line += "  text: " + text[:120].replace("\n", " / ")
-        lines.append(line)
-    return "\n".join(lines)
