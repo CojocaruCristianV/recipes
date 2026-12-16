@@ -121,7 +121,7 @@ For a long list of saved links (one per line), the bot imports them in batches i
 
 **Duplicates.** Same link: skipped. Same creator with a similar name and ingredients to a recipe already in the library: `likely-duplicate`, not imported; the extracted recipe is kept in the entry (`candidate`) so you can decide. Nothing is merged automatically. The same dish by a different creator is imported as a separate recipe. Each import run first checks the `likely-duplicate` entries again and imports the ones that are no longer duplicates under this rule, from the saved `candidate` (no Apify or Gemini use).
 
-To add held duplicates you decide to keep: `python -m recipebot --migrate-accept 297,1068` (the numbers from the list). It adds them from the saved `candidate` to `recipes.json`, marks them `imported` in the manifest, and writes both files for you to commit. Nothing is fetched and Gemini is not called.
+To add held duplicates you decide to keep: `python -m recipebot --migrate-accept 297,1068` (the numbers from the list). It adds them from the saved `candidate` to `recipes.json`, marks them `imported` in the manifest, and writes both files for you to commit. Nothing is fetched and Gemini is not called. To settle entries you do not want imported: `python -m recipebot --migrate-drop 31,66 --reason "..."`. A likely duplicate becomes `duplicate` (its saved recipe is discarded); a failed or not-a-recipe entry becomes `removed`. `recipes.json` is not touched.
 
 **Failures** are tried once more on the next run (`max_attempts = 2`) and then stay `failed` with the reason; nothing is skipped silently. Imported recipes do not appear in Extraction history or the Home notice, so those stay about your own shares; the manifest is the record for the import.
 

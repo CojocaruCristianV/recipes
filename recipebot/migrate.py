@@ -3,6 +3,8 @@
   python -m recipebot --migrate-init <links.txt>   build migration/manifest.json from a list
   python -m recipebot --migrate N [--dry-run]       import up to N pending entries, then stop
   python -m recipebot --migrate-report              counts, costs and every open entry
+  python -m recipebot --migrate-accept IDS          add chosen likely duplicates (saved recipe)
+  python -m recipebot --migrate-drop IDS            settle chosen entries without importing them
 
 Every link of the list is one entry of migration/manifest.json, with a status:
 
@@ -14,6 +16,7 @@ Every link of the list is one entry of migration/manifest.json, with a status:
                    ("candidate") for you to decide
   not-recipe       the post has no recipe (nothing to import)
   failed           could not be read after max_attempts tries (error says why)
+  removed          taken off the list on request (e.g. the post no longer exists)
   waiting-credits  pending, but the Apify free credit is too low; picked up again once
                    the monthly credit resets
 
@@ -49,7 +52,7 @@ from .processor import Item, Processor, log, sanitize
 MANIFEST = ROOT / "migration" / "manifest.json"
 
 OPEN = ("pending", "waiting-credits")
-FINAL = ("imported", "duplicate", "likely-duplicate", "not-recipe")
+FINAL = ("imported", "duplicate", "likely-duplicate", "not-recipe", "removed")
 # Outcomes that mean "try this entry again later, it was not its fault".
 RETRY_LATER = ("quota", "model-unavailable", "busy")
 STOP_RUN = ("quota", "model-unavailable")
@@ -256,6 +259,32 @@ def accept(m: dict, ids: list[int], library: list[dict]) -> list[Recipe]:
     return [r for _, r in picked]
 
 
+def drop(m: dict, ids: list[int], reason: str = "") -> list[dict]:
+    """Settle the chosen entries without importing anything. A likely-duplicate becomes duplicate
+    (its saved recipe is discarded); a failed or not-recipe entry becomes removed. Nothing in
+    recipes.json changes. Raises ValueError, changing nothing, for any other entry."""
+    by_id = {e["id"]: e for e in m["entries"]}
+    picked = []
+    for i in ids:
+        e = by_id.get(i)
+        if e is None:
+            raise ValueError(f"#{i} is not in the list")
+        if e["status"] not in ("likely-duplicate", "failed", "not-recipe"):
+            raise ValueError(f"#{i} is {e['status']}: only likely-duplicate, failed or not-recipe entries can be dropped")
+        picked.append(e)
+    for e in picked:
+        if e["status"] == "likely-duplicate":
+            e.pop("candidate", None)
+            e.pop("needs_review", None)
+            e.update(status="duplicate",
+                     error=reason or "Same recipe as one already in the library (same creator); dropped on request")
+        else:
+            e.update(status="removed", note=reason or "Removed from the list on request", was=e["status"])
+        e["updated"] = now()
+    m["updated"] = now()
+    return picked
+
+
 def run(cfg: dict, limit: int, dry_run: bool = False, path: Path = MANIFEST, sample: bool = False) -> dict:
     """Import up to `limit` entries (list order, or spread over the whole list with sample=True).
     Returns a summary dict (also logged)."""
@@ -428,7 +457,7 @@ def report(m: dict, library: list[dict]) -> str:
     c = counts(m)
     by_url = {r.get("url"): r for r in library}
     lines = [f"Entries: {len(m['entries'])}  ({m.get('source') or 'list'})"]
-    for s in ("imported", "duplicate", "likely-duplicate", "not-recipe", "failed", "waiting-credits", "pending"):
+    for s in ("imported", "duplicate", "likely-duplicate", "not-recipe", "removed", "failed", "waiting-credits", "pending"):
         lines.append(f"  {s:<17}{c.get(s, 0)}")
     review = [e for e in m["entries"] if e.get("needs_review")]
     lines.append(f"  imported but incomplete (needs review): {len(review)}")
@@ -451,7 +480,7 @@ def report(m: dict, library: list[dict]) -> str:
     errs = Counter(e.get("error_kind") or "?" for e in m["entries"] if e["status"] == "failed")
     if errs:
         lines.append("Failures: " + ", ".join(f"{k} {v}" for k, v in errs.most_common()))
-    for s in ("failed", "likely-duplicate", "not-recipe"):
+    for s in ("failed", "likely-duplicate", "not-recipe", "removed"):
         rows = [e for e in m["entries"] if e["status"] == s]
         if rows:
             lines.append(f"\n{s} ({len(rows)}):")

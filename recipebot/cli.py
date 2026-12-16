@@ -10,6 +10,7 @@
   python -m recipebot --migrate N [--spread] [--dry-run]  (bulk import: read up to N links of the list)
   python -m recipebot --migrate-report              (bulk import: counts and open entries)
   python -m recipebot --migrate-accept 297,1068     (bulk import: add chosen likely duplicates)
+  python -m recipebot --migrate-drop 31,66          (bulk import: settle entries without importing)
 """
 from __future__ import annotations
 
@@ -59,6 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Bulk import: add the likely duplicates with these numbers (e.g. 297,1068) "
                           "from their saved recipes to recipes.json and update the manifest; no fetching, "
                           "no Gemini. Writes the two files; commit them yourself")
+    src.add_argument("--migrate-drop", metavar="IDS",
+                     help="Bulk import: settle these entries without importing them (likely duplicate -> "
+                          "duplicate, failed / not a recipe -> removed); writes the manifest; recipes.json "
+                          "is not touched. --reason TEXT says why")
+    p.add_argument("--reason", default="", help="With --migrate-drop: why the entries are dropped")
     p.add_argument("--spread", action="store_true",
                    help="With --migrate: take the links spread over the whole list (test batch)")
     p.add_argument("--dry-run", action="store_true", help="Print JSON; no commit, no issue changes")
@@ -91,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
             return 1
 
-    if args.migrate_init or args.migrate is not None or args.migrate_report or args.migrate_accept:
+    if args.migrate_init or args.migrate is not None or args.migrate_report or args.migrate_accept or args.migrate_drop:
         from . import migrate, store
 
         try:
@@ -109,8 +115,17 @@ def main(argv: list[str] | None = None) -> int:
             if args.migrate_report:
                 print(migrate.report(migrate.load(), store.load()))
                 return 0
+            if args.migrate_drop:
+                ids = [int(x.lstrip("#")) for x in args.migrate_drop.replace(" ", "").split(",") if x]
+                m = migrate.load()
+                gone = migrate.drop(m, ids, args.reason.strip())
+                if not args.dry_run:
+                    migrate.MANIFEST.write_text(migrate.dumps(m), encoding="utf-8")
+                log(status="dry-run-drop" if args.dry_run else "import-dropped",
+                    entries=[f"#{e['id']} {e['status']}" for e in gone])
+                return 0
             if args.migrate_accept:
-                ids = [int(x) for x in args.migrate_accept.replace(" ", "").lstrip("#").split(",") if x]
+                ids = [int(x.lstrip("#")) for x in args.migrate_accept.replace(" ", "").split(",") if x]
                 m, library = migrate.load(), store.load()
                 new = migrate.accept(m, ids, library)
                 if not args.dry_run:
