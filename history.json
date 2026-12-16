@@ -1,5 +1,20 @@
 [
  {
+  "at": "2026-12-16T22:47:44+00:00",
+  "issue": 52,
+  "kind": "reread",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/p/DfqIVR0thF3/",
+  "url": "https://www.instagram.com/p/DfqIVR0thF3/",
+  "platform": "instagram",
+  "status": "failed",
+  "outcome": "failed",
+  "ms": 64868,
+  "error": "FetchError: Apify: not_found Post does not exist; yt-dlp: ERROR: [Instagram] DfqIVR0thF3: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in. If it is not,",
+  "error_kind": "inaccessible",
+  "saved": false
+ },
+ {
   "at": "2026-12-16T22:40:39+00:00",
   "issue": 49,
   "kind": "add",
