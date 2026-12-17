@@ -1,0 +1,22 @@
+This recipe is already in the library. Only its cuisine is checked again: it was saved with a
+broad value ("$current"), and a more specific one is better whenever the dish has one.
+
+Cuisine values already in use: $existing_cuisines
+
+- cuisine: the cuisine this dish belongs to, by its name, ingredients and method. Name a country
+  or region (Thai, Japanese, Korean, Vietnamese, Chinese, Indian, Italian...) whenever one fits,
+  also when it is not in the list above. Keep a broad value (Asian, Fusion) only for a dish that
+  really mixes cuisines or belongs to none of them, and "Various" for cuisine-neutral basics
+  (mayo, stock, a plain vinaigrette, a basic bread or cake).
+- type: "$type" (unchanged). time: "$time" (unchanged). name: the name below, unchanged.
+- Return empty lists for ingredients and steps; they are not needed.
+- is_recipe = true, caption_has_ingredients = true, caption_has_steps = true,
+  needs_review = false, review_reason = "".
+
+NAME: $name
+
+INGREDIENTS:
+$ingredients
+
+STEPS:
+$steps

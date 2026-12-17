@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from recipebot import fetchers
 from recipebot.gemini import GeminiBusy, QuotaExceeded
 
-from .helpers import FakeGemini, FakeWeb, ex, ld_page, post, processor, record, run_one, text_page
+from .helpers import (FakeGemini, FakeWeb, ex, ld_page, post, processor, record, ro_microdata_page, run_one,
+                      text_page)
 
 IG = "https://www.instagram.com/reel/ABCDE12345/?igsh=xyz"
 IG_CANON = "https://www.instagram.com/p/ABCDE12345/"
@@ -305,22 +307,111 @@ class Websites(unittest.TestCase):
         self.assertEqual(g.calls, ["web"])
         self.assertEqual(out.source, "website, page text")
 
-    def test_romanian_page_without_structured_data_uses_page_text(self):
-        # The layout of an older WordPress recipe card (microdata, no JSON-LD Recipe): a Romanian
-        # "Ingrediente" heading and grams written "gr". It used to be rejected as "not a recipe".
-        g = FakeGemini(web_=ex(name="Chocolate Biscuits", ingredients=("120 g butter",), steps=("Bake.",)))
+    def test_romanian_microdata_page_is_read_and_translated(self):
+        # An older WordPress recipe card (EasyRecipe): schema.org microdata, no JSON-LD, Romanian.
+        # It used to go through the page-text route; now its data is read and translated in one call.
+        g = FakeGemini()
         url = "https://blog.example.ro/2019/08/biscuiti.html"
-        page = ("<html><head><title>Biscuiti</title></head><body><main><article><p>Povestea retetei.</p>"
-                '<div itemscope itemtype="http://schema.org/Recipe"><div itemprop="name">Biscuiti</div>'
-                "<div>Ingrediente</div><ul><li itemprop=\"ingredients\">120 gr unt</li>"
-                "<li itemprop=\"ingredients\">75 gr zahar</li><li itemprop=\"ingredients\">180 gr faina</li>"
-                "<li itemprop=\"ingredients\">&frac12; lingurita sare</li></ul>"
-                "<ol><li itemprop=\"recipeInstructions\">Amesteca si coace.</li></ol></div></article></main></body></html>")
+        with FakeWeb({url: ro_microdata_page()}):
+            out = run_one(processor(g), url)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["translation"], "one call translates and picks cuisine and type")
+        self.assertEqual(out.source, "website, structured data, translated")
+        self.assertEqual(g.translated[0][1][:2], ["120 gr unt moale", "75 gr zahar brun"])
+        self.assertEqual(len(g.translated[0][2]), 3)
+        self.assertEqual(out.recipe.name, "English Biscuiti cu ciocolata")
+        self.assertEqual(out.recipe.ingredients[0], "the 120 gr unt moale with salt")
+        self.assertEqual(out.recipe.steps[0], "Add the Incalzeste cuptorul la 180 de grade. and mix it")
+        self.assertEqual((out.recipe.cuisine, out.recipe.type), ("Romanian", "Dessert"),
+                         "the page's own words for cuisine and category are not used")
+        self.assertEqual((out.recipe.time, out.recipe.prep_time, out.recipe.cook_time, out.recipe.servings),
+                         ("32 min", "20 min", "12 min", "10-14"))
+        self.assertEqual(out.recipe.image, "https://blog.example.ro/img/biscuiti.jpg")
+        self.assertEqual(out.trace["translation"], "ok")
+
+    def test_translation_that_drops_a_line_is_not_used(self):
+        short = ex(name="Chocolate Biscuits", ingredients=("120 g butter",), steps=("Heat the oven.",))
+        g = FakeGemini(translation=short, caption=ex(cuisine="Romanian", type_="Dessert"))
+        url = "https://blog.example.ro/2019/08/biscuiti.html"
+        with FakeWeb({url: ro_microdata_page()}), mock.patch("recipebot.processor.log") as log:
+            out = run_one(processor(g), url)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["translation", "caption"], "cuisine and type still get filled")
+        self.assertEqual(out.source, "website, structured data")
+        self.assertEqual(out.recipe.ingredients[0], "120 gr unt moale", "kept as read, nothing lost")
+        self.assertEqual(len(out.recipe.ingredients), 4)
+        self.assertEqual(out.trace["translation"], "failed")
+        skips = [c.kwargs for c in log.call_args_list if c.kwargs.get("status") == "translation-skip"]
+        self.assertEqual(len(skips), 1)
+        self.assertIn("1 ingredients and 1 steps instead of 4 and 3", skips[0]["reason"])
+
+    def test_translation_answer_unreadable_keeps_recipe(self):
+        from recipebot.gemini import GeminiError
+        g = FakeGemini(translation=GeminiError("Invalid model output after retry: x"))
+        url = "https://blog.example.ro/2019/08/biscuiti.html"
+        with FakeWeb({url: ro_microdata_page()}):
+            out = run_one(processor(g), url)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["translation", "caption"], "tried once, not again before the build")
+        self.assertEqual(out.recipe.ingredients[0], "120 gr unt moale")
+
+    def test_translation_busy_is_handled_like_other_gemini_calls(self):
+        g = FakeGemini(translation=GeminiBusy("translation", 3, "overloaded"))
+        url = "https://blog.example.ro/2019/08/biscuiti.html"
+        with FakeWeb({url: ro_microdata_page()}):
+            out = run_one(processor(g), url)
+        self.assertEqual(out.status, "busy")
+        self.assertEqual(out.step, "translation")
+        self.assertIsNone(out.recipe, "never saved untranslated because Gemini was busy")
+
+    def test_english_microdata_page_needs_no_gemini_call(self):
+        g = FakeGemini()
+        url = "https://blog.example.com/pancakes"
+        page = ("<html><head><title>Pancakes | Blog</title></head><body>"
+                '<div itemscope itemtype="https://schema.org/Recipe"><h1 itemprop="name">Fluffy Pancakes</h1>'
+                '<meta itemprop="recipeCuisine" content="American"><meta itemprop="recipeCategory" content="Breakfast">'
+                '<meta itemprop="totalTime" content="PT25M">'
+                '<ul><li itemprop="recipeIngredient">2 cups flour<li itemprop="recipeIngredient">2 eggs'
+                '<li itemprop="recipeIngredient">1 cup milk</ul>'
+                '<div itemprop="recipeInstructions"><p>Whisk the eggs and the milk.</p>'
+                "<p>Add the flour and mix until smooth.</p><p>Fry in a hot pan until golden.</p></div>"
+                "</div></body></html>")
         with FakeWeb({url: page}):
             out = run_one(processor(g), url)
         self.assertEqual(out.status, "ok", out.error)
-        self.assertEqual(g.calls, ["web"])
-        self.assertEqual(out.source, "website, page text")
+        self.assertEqual(g.calls, [])
+        self.assertEqual(out.source, "website, structured data")
+        self.assertEqual(out.recipe.ingredients, ["2 cups flour", "2 eggs", "1 cup milk"])
+        self.assertEqual(len(out.recipe.steps), 3)
+        self.assertEqual((out.recipe.cuisine, out.recipe.type, out.recipe.time), ("American", "Breakfast", "25 min"))
+
+    def test_caption_still_not_in_english_is_translated(self):
+        ro = ex(name="Prajitura cu morcovi", ingredients=("250 g faina alba de grau", "350 g morcovi rasi",
+                                                         "3 oua", "200 g zahar"),
+                steps=("Incingem cuptorul la 170 de grade.", "Amestecam ouale cu zaharul pana se albesc.",
+                       "Adaugam morcovii si faina, apoi coacem 40 de minute."), cuisine="Romanian", type_="Dessert")
+        g = FakeGemini(caption=ro)
+        out = run_one(processor(g), IG, post(caption="Prajitura cu morcovi ..."))
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["caption", "translation"])
+        self.assertEqual(out.source, "caption, translated")
+        self.assertTrue(out.recipe.ingredients[0].startswith("the 250 g"))
+        self.assertEqual((out.recipe.cuisine, out.recipe.type), ("Romanian", "Dessert"),
+                         "cuisine and type chosen while reading are kept")
+
+    def test_english_caption_is_not_translated(self):
+        g = FakeGemini(caption=ex(ingredients=("1 cup oil", "2 tbsp chili flakes", "1 tsp salt"),
+                                  steps=("Heat the oil in a pan until it shimmers.", "Pour it over the flakes and stir.")))
+        out = run_one(processor(g), IG, post(caption="Chili oil ..."))
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["caption"])
+        self.assertNotIn("translation", out.trace)
+
+    def test_type_names_that_mean_main_become_main(self):
+        for t in ("Main Course", "dinner", "Lunch", "Main"):
+            g = FakeGemini(caption=ex(type_=t))
+            out = run_one(processor(g), IG, post(caption="Chili oil ..."))
+            self.assertEqual(out.recipe.type, "Main", t)
 
     def test_recipe_text_check_in_other_languages(self):
         from recipebot import web
@@ -523,6 +614,19 @@ class ReadAgainFromTextOrLink(unittest.TestCase):
         self.assertEqual(out.after["servings"], "4 servings")
         self.assertEqual(out.after["url"], IG_CANON, "the recipe keeps its own link")
 
+    def test_given_page_in_another_language_is_translated(self):
+        old = record(IG_CANON, name="Chocolate Biscuits", ingredients=("~120 g butter",))
+        g = FakeGemini()
+        p = processor(g, [old])
+        page = "https://blog.example.ro/2019/08/biscuiti.html"
+        with FakeWeb({page: ro_microdata_page()}):
+            out = run_one(p, IG_CANON, None, kind="reread", data=self.data(link=page))
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["translation"])
+        self.assertEqual(out.source, "website, structured data, translated")
+        self.assertEqual(out.after["ingredients"][0], "the 120 gr unt moale with salt")
+        self.assertEqual(out.after["name"], "Chocolate Biscuits", "name stays")
+
     def test_link_without_a_recipe_changes_nothing(self):
         old = record(IG_CANON)
         p = processor(FakeGemini(web_=ex(is_recipe=False, ingredients=(), steps=())), [old])
@@ -611,3 +715,86 @@ class ReadAgain(unittest.TestCase):
             out = run_one(p, IG_CANON, pst, kind="reread", data=self.data())
         self.assertEqual(out.status, "nothing", out.error)
         self.assertIsNone(out.update)
+
+
+class Microdata(unittest.TestCase):
+    """schema.org microdata (itemprop attributes), read like JSON-LD."""
+
+    def read(self, html):
+        from recipebot import web
+        return web.ld_recipe(html)
+
+    def test_nested_steps_meta_values_and_unclosed_list_items(self):
+        r = self.read('<div itemscope itemtype="https://schema.org/Recipe"><h1 itemprop="name">Pancakes</h1>'
+                      '<meta itemprop="totalTime" content="PT1H5M"><meta itemprop="image" content="https://x.example/a.jpg">'
+                      '<span itemprop="author" itemscope itemtype="https://schema.org/Person"><span itemprop="name">Bob</span></span>'
+                      '<ul><li itemprop="recipeIngredient">2 cups\n   flour<li itemprop="recipeIngredient">1 egg</ul><ol>'
+                      '<li itemprop="recipeInstructions" itemscope itemtype="https://schema.org/HowToStep"><span itemprop="text">Mix.</span></li>'
+                      '<li itemprop="recipeInstructions" itemscope itemtype="https://schema.org/HowToStep">'
+                      '<span itemprop="text">Fry &amp; serve.</span></li></ol></div>')
+        self.assertEqual((r.name, r.ingredients, r.steps, r.minutes, r.image),
+                         ("Pancakes", ["2 cups flour", "1 egg"], ["Mix.", "Fry & serve."], 65, "https://x.example/a.jpg"))
+
+    def test_one_element_holding_the_whole_list(self):
+        r = self.read('<div itemscope itemtype="http://schema.org/Recipe"><span itemprop="name">Soup</span>'
+                      '<div itemprop="ingredients">1 onion<br>2 carrots<br/>1 l stock</div>'
+                      '<div itemprop="recipeInstructions"><p>Chop.</p><p>Boil 20 min.</p>'
+                      '<script>var x = "<p>not a step</p>";</script></div></div>')
+        self.assertEqual(r.ingredients, ["1 onion", "2 carrots", "1 l stock"])
+        self.assertEqual(r.steps, ["Chop.", "Boil 20 min."])
+
+    def test_older_data_vocabulary_names(self):
+        r = self.read('<div itemscope itemtype="http://data-vocabulary.org/Recipe"><h2 itemprop="name">Tea</h2>'
+                      '<img itemprop="photo" src="https://x.example/t.jpg"><span itemprop="ingredient">1 tea bag</span>'
+                      '<span itemprop="ingredient">water</span><div itemprop="instructions">Steep 3 min.</div>'
+                      '<span itemprop="yield">1 cup</span></div>')
+        self.assertEqual((r.ingredients, r.steps, r.servings, r.image),
+                         (["1 tea bag", "water"], ["Steep 3 min."], "1 cup", "https://x.example/t.jpg"))
+
+    def test_recipe_inside_another_item(self):
+        r = self.read('<div itemscope itemtype="http://schema.org/BlogPosting"><span itemprop="headline">Post</span>'
+                      '<div itemprop="hasPart" itemscope itemtype="http://schema.org/Recipe"><span itemprop="name">Inner</span>'
+                      '<span itemprop="recipeIngredient">salt</span><span itemprop="recipeInstructions">Season.</span></div></div>')
+        self.assertEqual((r.name, r.ingredients), ("Inner", ["salt"]))
+
+    def test_json_ld_comes_first_and_incomplete_microdata_is_ignored(self):
+        both = ('<script type="application/ld+json">{"@type": "Recipe", "name": "LD", "recipeIngredient": ["a"],'
+                ' "recipeInstructions": "b"}</script><div itemscope itemtype="http://schema.org/Recipe">'
+                '<span itemprop="name">MD</span><span itemprop="recipeIngredient">a</span>'
+                '<span itemprop="recipeInstructions">b</span></div>')
+        self.assertEqual(self.read(both).name, "LD")
+        self.assertIsNone(self.read('<div itemscope itemtype="http://schema.org/Recipe"><span itemprop="name">X</span>'
+                                    '<span itemprop="recipeIngredient">a</span></div>'), "no steps: not a recipe")
+        self.assertIsNone(self.read("<p>no markup</p>"))
+        self.assertIsNone(self.read('<div itemscope itemtype="http://schema.org/Recipe"><span itemprop="name">'))
+
+
+class Language(unittest.TestCase):
+    def test_looks_english(self):
+        from recipebot import web
+        english = [
+            ["Chili Oil", "1 cup oil", "2 tbsp chili flakes", "Heat the oil.", "Pour it over."],
+            ["Fluffy Pancakes", "2 cups flour", "2 eggs", "1 cup milk", "Whisk the eggs and the milk.",
+             "Add the flour and mix until smooth."],
+            ["Fried Egg", "1 egg", "Fry."],  # too short to judge: counts as English
+        ]
+        other = [
+            ["Biscuiti cu ciocolata", "120 gr unt moale", "75 gr zahar brun", "Incalzeste cuptorul la 180 de grade.",
+             "Amesteca untul cu zaharul, apoi adauga faina."],
+            ["Spaghetti alle vongole", "800 g di vongole", "400 g di pasta", "Fate soffriggere uno spicchio d'aglio.",
+             "Scolate la pasta e mescolatela con le vongole."],
+            ["Apfelkuchen", "200 g Mehl", "100 g Butter", "Den Backofen auf 180 Grad vorheizen.",
+             "Die Äpfel schälen und in Scheiben schneiden."],
+            ["Борщ", "500 г свёклы", "1 морковь", "Нарежьте свёклу и морковь.", "Варите 40 минут."],
+        ]
+        for lines in english:
+            self.assertTrue(web.looks_english(lines), lines[0])
+        for lines in other:
+            self.assertFalse(web.looks_english(lines), lines[0])
+
+    def test_type_choices_drop_merged_names(self):
+        from recipebot import clean
+        self.assertEqual(clean.type_choices(["Beef", "Dessert", "Dinner", "Main", "Main Course", "Soup"]),
+                         ["Main", "Dessert", "Soup"])
+        self.assertEqual(clean.tidy_type(" main  course "), "Main")
+        self.assertEqual(clean.tidy_type("Noodles"), "Noodles")

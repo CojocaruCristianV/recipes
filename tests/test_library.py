@@ -1,6 +1,7 @@
 """Deleting and restoring recipes, the extraction history, publishing, and the media download."""
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import subprocess
@@ -440,3 +441,70 @@ class SiteChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CuisineCheck(unittest.TestCase):
+    """--reclassify: a report only. Never writes recipes.json or anything else."""
+
+    def library(self):
+        from .helpers import record
+        recs = []
+        for i in range(5):
+            for c in ("Asian", "Asian Fusion", "Fusion", "Various", "Italian"):
+                r = record(f"https://www.instagram.com/p/{c[:3].upper()}{i:07d}/", name=f"{c} dish {i}")
+                r["cuisine"] = c
+                recs.append(r)
+        recs[0]["deleted"] = "2026-12-01"  # deleted recipes are never checked
+        return recs
+
+    def test_pick_takes_each_broad_value_in_turn(self):
+        from recipebot import reclassify
+        recs = self.library()
+        got = reclassify.pick(recs, 6)
+        self.assertEqual([r["cuisine"] for r in got], ["Asian", "Asian Fusion", "Fusion", "Various", "Asian", "Asian Fusion"])
+        self.assertTrue(all(not r.get("deleted") for r in got))
+        self.assertEqual([r["url"] for r in got], [r["url"] for r in reclassify.pick(recs, 6)], "same order every run")
+        self.assertEqual(len(reclassify.pick(recs, 100)), 19, "4 broad values x 5, one deleted")
+
+    def test_run_reports_and_writes_nothing(self):
+        import os
+        import tempfile
+        from recipebot import reclassify
+        from .helpers import ex
+
+        answers = {"Asian": "thai", "Asian Fusion": "Asian Fusion", "Fusion": "Korean", "Various": "Various"}
+
+        class FakeG:
+            def __init__(self, cfg, deadline=None):
+                self.tokens = {"in": 0, "out": 0, "calls": 0}
+                self.model = "fake-model"
+
+            def start_item(self):
+                pass
+
+            def reclassify(self, recipe, cuisines):
+                self.tokens = {"in": self.tokens["in"] + 1000, "out": self.tokens["out"] + 100,
+                               "calls": self.tokens["calls"] + 1}
+                return ex(cuisine=answers[recipe["cuisine"]])
+
+            def cost_usd(self):
+                return self.tokens["in"] * 0.375 / 1e6 + self.tokens["out"] * 1.875 / 1e6
+
+        recs = self.library()
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = os.path.join(tmp, "summary.md")
+            with mock.patch.object(store, "load", lambda *a: [dict(r) for r in recs]), \
+                    mock.patch.object(store, "write_atomic", side_effect=AssertionError("must not write")), \
+                    mock.patch.object(store, "publish", side_effect=AssertionError("must not publish")), \
+                    mock.patch.object(reclassify, "Gemini", FakeG), \
+                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO), mock.patch("sys.stderr", new_callable=io.StringIO):
+                out = reclassify.run(cfg(), 8)
+            text = open(summary, encoding="utf-8").read()
+        self.assertEqual((out["checked"], out["would_change"], out["calls"]), (8, 4, 8))
+        self.assertAlmostEqual(out["gemini_usd"], 0.0045, places=4)
+        self.assertIn("nothing was changed", text)
+        self.assertIn("| Asian | **Thai** |", text)
+        self.assertIn("| Fusion | **Korean** |", text)
+        self.assertIn("| Various | Various |", text)
+        self.assertIn("4 would change, 4 would stay.", text)

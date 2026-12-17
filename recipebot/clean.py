@@ -100,6 +100,25 @@ def _key(value: str) -> str:
     return k[:-1] if k.endswith("s") and len(k) > 3 else k
 
 
+# Type names that mean the same as another one. The website shows them as one (TYPE_ALIAS in
+# index.html); new recipes get the shared name, and these are not offered to Gemini as choices.
+TYPE_ALIAS = {
+    "main course": "Main", "main dish": "Main", "mains": "Main", "dinner": "Main", "lunch": "Main",
+    "entree": "Main", "beef": "Main", "afternoon kaffee": "Dessert", "desserts": "Dessert",
+    "side dish": "Side", "sides": "Side", "soups": "Soup", "salads": "Salad", "snacks": "Snack",
+    "drinks": "Drink",
+}
+
+
+def tidy_type(value: str) -> str:
+    return TYPE_ALIAS.get(_WS_RE.sub(" ", (value or "").strip().lower()), value)
+
+
+def type_choices(types_: list[str]) -> list[str]:
+    """The library's types without the merged names, in the same order."""
+    return list(dict.fromkeys(tidy_type(t) for t in types_))
+
+
 def normalize_category(value: str, existing: list[str], fallback: str) -> str:
     """Trim, Title Case, and map case-insensitive / plural matches to an existing value."""
     v = title_case(clean_line(value)) or fallback

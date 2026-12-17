@@ -8,9 +8,13 @@ FIELDS
 - name: short, descriptive English name of the dish or preparation, Title Case
   (e.g. "Garlic Aioli", "Quick Pickled Red Onions"). No emojis, no creator names.
 - cuisine: Title Case, singular (e.g. Romanian, Vietnamese, Mediterranean, Fusion).
+  Name the most specific cuisine the dish belongs to: a country or region (Thai, Japanese,
+  Korean, Chinese, Vietnamese, Indian, Italian...) whenever one fits. A broad value (Asian,
+  Fusion) only for a dish that really mixes cuisines or belongs to none of them.
   Use "Various" for cuisine-neutral basics such as mayo, stock or a plain vinaigrette.
 - type: Title Case, singular (e.g. Main, Soup, Salad, Condiment, Sauce, Pickle, Ferment,
-  Dressing, Spice Blend, Bread, Dessert, Drink, Breakfast, Snack, Side).
+  Dressing, Spice Blend, Bread, Dessert, Drink, Breakfast, Snack, Side). What the dish is, never
+  a meal or course name: a main dish is "Main", not "Main Course", "Dinner" or "Lunch".
 - For cuisine and type: REUSE an existing value from the lists given in the request whenever
   one fits. Invent a new value only if none fits. Never output a synonym, plural or
   differently-cased variant of an existing value.

@@ -1,0 +1,25 @@
+Translate this recipe into English. It has already been read; only the language changes.
+
+Existing cuisine values (reuse one if it fits): $existing_cuisines
+Existing type values (reuse one if it fits): $existing_types
+
+- Translate faithfully, without rewording, summarizing or adding anything. Keep every amount,
+  temperature and time exactly as given: numbers, fractions and ranges stay the same. A unit or
+  amount written as a word becomes the English word (e.g. "gr" -> "g", "o lingurita" -> "1 teaspoon").
+- Return exactly one ingredient for each ingredient below and exactly one step for each step
+  below, in the same order. Never add, drop, merge, split or reorder items.
+- Items that are already in English stay as they are.
+- name: the dish in English, Title Case. A dish known everywhere by its own name keeps it
+  (e.g. "Tiramisu", "Spaghetti alle Vongole").
+- cuisine and type: choose them for this dish as the rules say.
+- time: "$time" if given, else estimate it.
+- is_recipe = true, caption_has_ingredients = true, caption_has_steps = true,
+  needs_review = false, review_reason = "".
+
+NAME: $name
+
+INGREDIENTS ($n_ingredients, JSON list):
+$ingredients
+
+STEPS ($n_steps, JSON list):
+$steps
