@@ -152,6 +152,42 @@
   @media (min-width: 700px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; } }
   @media (min-width: 1040px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .card { position: relative; min-width: 0; }
+  /* Layouts (the chip next to Sort). l: the original tiles. m: shorter covers, about six on a phone
+     screen. s: three across. list: one line per recipe, with the time in the text. */
+  .card-time { display: none; }
+  .grid.v-m { gap: 14px 12px; }
+  .grid.v-m .cover { aspect-ratio: 16 / 10; }
+  .grid.v-m .cover-ic { top: 50%; width: 18%; }
+  .grid.v-m .card-body { padding-top: 8px; }
+  .grid.v-m .card-name { font-size: 15.5px; }
+  @media (min-width: 700px) { .grid.v-m { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 1040px) { .grid.v-m { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .grid.v-s { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+  .grid.v-s .cover { aspect-ratio: 1; border-radius: 14px; }
+  .grid.v-s .cover-ic { top: 50%; width: 30%; }
+  .grid.v-s .cover-cuisine { display: none; }
+  .grid.v-s .badge-time { left: 5px; top: 5px; height: 20px; padding: 0 6px 0 4px; font-size: 10.5px; gap: 3px; }
+  .grid.v-s .badge-time .ic { width: 11px; height: 11px; }
+  .grid.v-s .heart { top: 4px; right: 4px; width: 28px; height: 28px; }
+  .grid.v-s .heart .ic { width: 16px; height: 16px; }
+  .grid.v-s .card-body { padding: 6px 1px 0; }
+  .grid.v-s .card-name { font-size: 13.5px; line-height: 1.22; }
+  .grid.v-s .card-meta, .grid.v-s .card-match { font-size: 11.5px; }
+  @media (min-width: 700px) { .grid.v-s { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 12px; } }
+  @media (min-width: 1040px) { .grid.v-s { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .grid.v-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  @media (min-width: 900px) { .grid.v-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } }
+  .grid.v-list .card { border-bottom: 1px solid var(--line); }
+  .grid.v-list .card-link { display: flex; align-items: center; gap: 12px; padding: 10px 46px 10px 0; border-radius: 0; }
+  .grid.v-list .cover { width: 56px; height: 56px; aspect-ratio: auto; flex: none; border-radius: 12px; box-shadow: none; }
+  .grid.v-list .cover-ic { top: 50%; width: 28px; }
+  .grid.v-list .badge-time, .grid.v-list .cover-cuisine { display: none; }
+  .grid.v-list .card-body { flex: 1; min-width: 0; padding: 0; }
+  .grid.v-list .card-name { font-size: 16px; }
+  .grid.v-list .card-time { display: inline; }
+  .grid.v-list .heart { top: 50%; right: 0; transform: translateY(-50%); background: none; box-shadow: none; color: var(--muted); }
+  .grid.v-list .heart:active { transform: translateY(-50%) scale(.9); }
+  .chip.icon-only { gap: 2px; padding: 0 8px 0 10px; }
   .card-link { display: block; color: inherit; text-decoration: none; border-radius: var(--radius); }
   .card-link:active .cover { transform: scale(.98); }
   .card-body { padding: 10px 2px 0; }
@@ -212,9 +248,10 @@
     margin-top: 3px; font-size: 13px; color: var(--muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  mark { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 1px; }
+  /* Matches are shown in the full text colour, also inside grey lines, so they stay readable on the highlight. */
+  mark { background: var(--hl); color: var(--text); border-radius: 3px; padding: 0 1px; }
 
-  /* ===== browse: sticky search + toolbar ===== */
+  /* ===== browse: sticky search + filter chips ===== */
   /* Covers the notch area so content scrolling under the sticky bar is not visible there. */
   .statusbar { position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 25; }
   .browse-bar {
@@ -239,8 +276,7 @@
     display: grid; place-items: center; color: var(--muted);
   }
   .search .clear .ic { width: 18px; height: 18px; }
-  .toolbar { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .toolbar .grow { flex: 1; }
+  .res-head .grow { flex: 1; }
   .chip {
     flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
     border-radius: 17px; background: var(--chip); color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap;
@@ -254,7 +290,41 @@
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
     font-size: 16px; -webkit-appearance: none; appearance: none; border: 0;
   }
-  .search-row { display: flex; gap: 8px; align-items: center; }
+  .search-row { position: relative; display: flex; gap: 8px; align-items: center; }
+  /* Suggestions under the search box. */
+  .suggest {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; max-height: min(62vh, 460px); overflow-y: auto;
+    overscroll-behavior: contain; padding: 6px 0; border-radius: 16px; background: var(--surface); color: var(--text);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, .18), 0 0 0 1px var(--line);
+  }
+  .sg-group + .sg-group { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+  .sg-head {
+    display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 2px;
+    font-size: 12px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted);
+  }
+  .sg-head .link-btn { font-size: 13px; letter-spacing: 0; text-transform: none; }
+  .sg-row { display: flex; align-items: center; }
+  .sg-row .sg-item { flex: 1; min-width: 0; }
+  .sg-item {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px; text-align: left;
+    font-size: 16px; color: var(--text);
+  }
+  .sg-item:active, .sg-item:focus-visible { background: var(--chip); }
+  .sg-item .ic { width: 20px; height: 20px; flex: none; color: var(--muted); }
+  .sg-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sg-item small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sg-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+  .sg-x .ic { width: 16px; height: 16px; }
+  .fix-note { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+  .fix-note b { color: var(--text); }
+  .fix-note .link-btn { font-size: inherit; font-weight: 700; }
+  /* Home: a search box that opens Browse. */
+  .search-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; margin: 4px 0 16px; padding: 0 16px 0 13px;
+    border-radius: 22px; background: var(--chip); color: var(--muted); font-size: 17px; text-align: left;
+  }
+  .search-btn .ic { width: 20px; height: 20px; flex: none; }
+  .search-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .search-row .search { flex: 1; min-width: 0; }
   .filter-btn { position: relative; }
   .filter-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
@@ -262,19 +332,21 @@
     position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
     background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
   }
-  /* Active filter pills: one row that scrolls sideways, so the sticky bar stays short. */
-  .pills {
+  /* Filter chips: one row that scrolls sideways, so the sticky bar stays short. */
+  .fbar {
     display: flex; gap: 8px; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px;
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
   }
-  .pills::-webkit-scrollbar { display: none; }
-  @media (min-width: 900px) { .pills { margin: 10px -24px 0; padding: 0 24px; } }
-  .pill {
-    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 12px;
-    border-radius: 15px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 600; white-space: nowrap;
-  }
-  .pill .ic { width: 14px; height: 14px; }
-  .pill.plain { background: none; color: var(--muted); padding: 0 10px; }
+  .fbar::-webkit-scrollbar { display: none; }
+  @media (min-width: 900px) { .fbar { margin: 10px -24px 0; padding: 0 24px; flex-wrap: wrap; } }
+  .fbar .chip { gap: 5px; }
+  .fbar .chip .ic { width: 15px; height: 15px; }
+  .fbar .chip > .ic:last-child { margin-right: -4px; }
+  .chip.on { background: var(--chip-on); color: var(--chip-on-text); }
+  .chip.plain { background: none; color: var(--muted); padding: 0 8px; }
+  /* Count, sort and layout above the results. */
+  .res-head { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
+  .res-head .count { font-size: 14px; color: var(--muted); }
 
   /* ===== bottom sheet (centred dialog on wide screens) ===== */
   html.modal-open, html.modal-open body { overflow: hidden; }
@@ -298,6 +370,7 @@
   }
   .sheet-foot { flex: none; display: flex; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); }
   .sheet-foot .btn { flex: 1; }
+  .sheet-foot .btn.wide { flex: 2; white-space: nowrap; }
   @media (min-width: 700px) {
     .sheet {
       left: 50%; right: auto; top: 50%; bottom: auto; width: min(560px, calc(100% - 48px));
@@ -343,6 +416,10 @@
   .cover.hero .cover-cuisine { left: 16px; bottom: 12px; font-size: 12px; }
   .cover.hero .badge-time { left: 12px; top: 12px; }
   @media (min-width: 900px) { .cover.hero { aspect-ratio: 3 / 1; } .cover.hero .cover-ic { width: 7%; } }
+  /* No photo: a short band instead of a big picture, so the ingredients start higher up. */
+  .cover.hero.slim { aspect-ratio: auto; height: 76px; border-radius: 18px; }
+  .cover.hero.slim .cover-ic { left: auto; right: 18px; top: 50%; width: 40px; transform: translateY(-50%); }
+  @media (min-width: 900px) { .cover.hero.slim { height: 96px; } .cover.hero.slim .cover-ic { width: 48px; right: 28px; } }
   .r-title { margin: 18px 0 0; font-size: 30px; overflow-wrap: anywhere; }
   @media (min-width: 900px) { .r-title { font-size: 38px; } }
   .facts { display: flex; gap: 8px; margin: 16px 0 0; }
@@ -356,6 +433,8 @@
     background: var(--chip); color: var(--text); font-size: 15px; font-weight: 600; text-decoration: none;
   }
   .act-btn .ic { width: 18px; height: 18px; }
+  .act-btn.icon-only { width: 40px; padding: 0; justify-content: center; }
+  .act-btn.icon-only .ic { width: 20px; height: 20px; }
   .act-btn[aria-pressed="true"] .ic { fill: var(--honey); stroke: var(--honey); }
   .act-btn .when-on, .act-btn[aria-pressed="true"] .when-off { display: none; }
   .act-btn[aria-pressed="true"] .when-on { display: inline; }
@@ -379,7 +458,8 @@
   .note-review { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--radius-s); background: var(--warn-soft); color: var(--warn); font-size: 15px; }
   .seg { display: flex; gap: 4px; margin: 22px 0 14px; padding: 4px; border-radius: 14px; background: var(--chip); }
   .seg button { flex: 1; height: 38px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
-  .seg button small { font-weight: 500; opacity: .75; }
+  .seg button small { font-weight: 500; }
+  .seg button[aria-selected="true"] small { opacity: .75; }
   .seg button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
   .r-cols[data-tab="ing"] .p-steps, .r-cols[data-tab="steps"] .p-ing { display: none; }
   .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
@@ -524,6 +604,7 @@
   .list-actions .btn, .add-row .btn { height: 42px; padding: 0 16px; font-size: 15px; }
   .list-actions .btn .ic, .add-row .btn .ic { width: 18px; height: 18px; }
   .lgroup { margin: 0 0 22px; }
+  .lgroup.home { margin-top: 22px; }
   .lgroup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
   .lgroup-head .gname { min-width: 0; font: 700 18px/1.25 var(--serif); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
   .lgroup-head .icon-btn { width: 36px; height: 36px; background: none; color: var(--muted); }
@@ -535,7 +616,7 @@
   .lview button { flex: 1; height: 36px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
   .lview button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
   .cname { font-weight: 600; }
-  .csrc { display: block; margin-top: 2px; font-size: 12.5px; color: var(--faint); }
+  .csrc { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
 
   /* ===== settings ===== */
   .set-btns { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 0 8px; }
@@ -552,6 +633,73 @@
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (min-width: 900px) { .toast { bottom: 32px; } }
+
+  /* ===== week plan, collections and the recipe picker ===== */
+  .sheet-note { margin: 0 0 12px; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+  .plan-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 20px; }
+  .plan-note { margin: 0; max-width: 560px; color: var(--muted); font-size: 14px; }
+  .plan-day { margin: 0 0 16px; }
+  @media (min-width: 900px) { .plan-day { max-width: 760px; } }
+  .plan-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin: 0 0 4px; }
+  .plan-day-head h2 { margin: 0; min-width: 0; font: 700 19px/1.25 var(--serif); }
+  .plan-day-head h2 small { margin-left: 6px; font: 500 14px var(--sans); color: var(--muted); }
+  .plan-empty { margin: 0; font-size: 14px; color: var(--muted); }
+  .plan-list, .pick-list {
+    list-style: none; margin: 0; padding: 0; overflow: hidden;
+    border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .plan-row { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+  .plan-row + .plan-row, .pick-row + .pick-row { border-top: 1px solid var(--line); }
+  .plan-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 12px; color: var(--text); text-decoration: none; }
+  .icon-btn.small { width: 40px; height: 40px; border-radius: 20px; }
+  .icon-btn.small .ic { width: 18px; height: 18px; }
+  .plan-row .icon-btn { background: none; color: var(--muted); }
+  .mini-cover, .mini-ic {
+    flex: none; width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: linear-gradient(140deg, var(--c1), var(--c2)); color: rgba(255, 255, 255, .95);
+  }
+  .mini-cover .ic { width: 22px; height: 22px; }
+  .mini-ic { background: var(--chip); color: var(--accent-ink); }
+  .pick-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+  .pick-txt b { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .pick-txt small { margin-top: 1px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px 8px 12px; color: var(--text); }
+  .pick-row .box {
+    flex: 0 0 24px; height: 24px; border-radius: 12px; border: 2px solid var(--faint);
+    display: grid; place-items: center; transition: background .15s ease, border-color .15s ease;
+  }
+  .pick-row[aria-checked="true"] { background: var(--accent-soft); }
+  .pick-row[aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); }
+  .pick-row[aria-checked="true"] .box::after {
+    content: ""; width: 6px; height: 11px; margin-top: -2px;
+    border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .pick-h { margin: 16px 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); }
+  .pick-search {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px;
+    border-radius: 22px; background: var(--chip); color: var(--muted);
+  }
+  .pick-search .ic { width: 20px; height: 20px; flex: none; }
+  .pick-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font: 17px var(--sans); color: var(--text); -webkit-appearance: none; appearance: none; }
+  .day-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .day-btn {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 56px; padding: 8px 14px;
+    border-radius: var(--radius-s); background: var(--chip); color: var(--text); text-align: left;
+  }
+  .day-btn b { font-weight: 600; }
+  .day-btn small { font-size: 13px; color: var(--muted); }
+  .day-btn[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-text); }
+  .day-btn[aria-pressed="true"] small { color: inherit; opacity: .85; }
+  .coll-bar { display: flex; gap: 8px; margin: -4px -16px 16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .coll-bar::-webkit-scrollbar { display: none; }
+  @media (min-width: 900px) { .coll-bar { flex-wrap: wrap; margin: -4px 0 18px; padding: 0; overflow: visible; } }
+  .coll-acts { margin: 0 0 16px; }
+  .coll-new { display: flex; gap: 8px; margin: 14px 0 0; }
+  .coll-new .ed-in { flex: 1; }
+  .act-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
+  .r-colls { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+  .r-colls .ic { width: 16px; height: 16px; flex: none; }
+  .r-colls .link-btn { padding: 2px 0; }
 
   /* ===== editing ===== */
   .ed-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 16px 0 0; }
@@ -664,6 +812,16 @@
 
   /* ================= icons (inline SVG, drawn in code) ================= */
   const ICON = {
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+    person: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.9-3.6 3.9-5.8 7.5-5.8s6.6 2.2 7.5 5.8"/>',
+    rows: '<rect x="3.5" y="5" width="5" height="5" rx="1.2"/><path d="M11.5 7.5h9"/><rect x="3.5" y="14" width="5" height="5" rx="1.2"/><path d="M11.5 16.5h9"/>',
+    tilesS: '<rect x="3.5" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="16" y="3.5" width="4.5" height="4.5" rx="1"/>' +
+      '<rect x="3.5" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="16" y="9.75" width="4.5" height="4.5" rx="1"/>' +
+      '<rect x="3.5" y="16" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="16" width="4.5" height="4.5" rx="1"/><rect x="16" y="16" width="4.5" height="4.5" rx="1"/>',
+    tilesM: '<rect x="3.5" y="3.5" width="7.5" height="4.5" rx="1"/><rect x="13" y="3.5" width="7.5" height="4.5" rx="1"/><rect x="3.5" y="9.75" width="7.5" height="4.5" rx="1"/>' +
+      '<rect x="13" y="9.75" width="7.5" height="4.5" rx="1"/><rect x="3.5" y="16" width="7.5" height="4.5" rx="1"/><rect x="13" y="16" width="7.5" height="4.5" rx="1"/>',
+    tilesL: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.5"/>',
     home: '<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v10.5a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9"/>',
     browse: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
     heart: '<path d="M12 20s-7.2-4.4-8.9-9.1C2 7.6 4.1 4.5 7.3 4.5c1.9 0 3.5 1 4.7 2.7 1.2-1.7 2.8-2.7 4.7-2.7 3.2 0 5.3 3.1 4.2 6.4C19.2 15.6 12 20 12 20z"/>',
@@ -903,18 +1061,52 @@
     },
   };
 
+  // Collections of recipes, such as "Weeknight": [{ id, name, ids: [<recipe code>, newest first] }],
+  // in the order they were made. A recipe added to a collection is saved too.
+  const colls = {
+    list: (() => {
+      const v = store.get("collections", []);
+      return (Array.isArray(v) ? v : []).filter((c) => c && typeof c.id === "string" && typeof c.name === "string" && c.name.trim())
+        .map((c) => ({ id: c.id, name: c.name.trim().slice(0, 40), ids: Array.isArray(c.ids) ? [...new Set(c.ids.filter((x) => typeof x === "string"))] : [] }));
+    })(),
+    save() { store.set("collections", this.list); },
+    get(id) { return this.list.find((c) => c.id === id) || null; },
+    named(name) { const n = fold(name.trim()); return this.list.find((c) => fold(c.name) === n) || null; },
+    of(rid) { return this.list.filter((c) => c.ids.includes(rid)); },
+    // Recipes of a collection that are in the library, newest first.
+    recipes(c) { return c.ids.map((x) => byId.get(x)).filter(Boolean); },
+    make(name) {
+      const n = name.replace(/\s+/g, " ").trim().slice(0, 40);
+      if (!n) return null;
+      let c = this.named(n);
+      if (!c) { c = { id: "c" + Date.now().toString(36), name: n, ids: [] }; this.list.push(c); this.save(); }
+      return c;
+    },
+    // Adds the recipe (and saves it), or takes it out. True when added.
+    toggle(c, rid) {
+      const i = c.ids.indexOf(rid);
+      if (i >= 0) c.ids.splice(i, 1);
+      else { c.ids.unshift(rid); if (!saved.has(rid)) saved.toggle(rid); }
+      this.save();
+      return i < 0;
+    },
+  };
+
   // Browse search, sort and filters, remembered between visits.
   // A function, so every reset gets fresh arrays (the filter lists are changed in place).
-  const browseDefault = () => ({ q: "", ing: false, sort: "new", types: [], cuisines: [], savedOnly: false, review: true });
+  const browseDefault = () => ({ q: "", sort: "new", types: [], cuisines: [], mains: [], times: [], ings: [], authors: [], savedOnly: false, review: true });
   const bstate = (() => {
     const s = store.get("browse", {});
     const o = browseDefault();
     if (s && typeof s === "object") {
       if (typeof s.q === "string") o.q = s.q;
-      if (typeof s.ing === "boolean") o.ing = s.ing;
       if (typeof s.sort === "string") o.sort = s.sort;
       if (Array.isArray(s.types)) o.types = s.types.filter((x) => typeof x === "string");
       if (Array.isArray(s.cuisines)) o.cuisines = s.cuisines.filter((x) => typeof x === "string");
+      if (Array.isArray(s.mains)) o.mains = s.mains.filter((x) => typeof x === "string");
+      if (Array.isArray(s.times)) o.times = s.times.filter((x) => typeof x === "string");
+      if (Array.isArray(s.ings)) o.ings = s.ings.filter((x) => typeof x === "string" && x.trim().length >= 2).slice(0, 8);
+      if (Array.isArray(s.authors)) o.authors = s.authors.filter((x) => typeof x === "string");
       if (typeof s.savedOnly === "boolean") o.savedOnly = s.savedOnly;
       if (typeof s.review === "boolean") o.review = s.review;
     }
@@ -1029,6 +1221,59 @@
   })();
   /* ---- shopping list: items and trips (end) ---- */
 
+  /* ---- week plan (start) ---- */
+  // The week plan: [{ id: <recipe code>, day: "YYYY-MM-DD", or "" for any day }], in the order added.
+  // A recipe can be planned on several days. Days are local dates. Plain helpers only, so
+  // scripts/check-plan.mjs can test them.
+  const PLAN = (() => {
+    const pad = (n) => String(n).padStart(2, "0");
+    const dayKey = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    // n days from the date of now: ["2026-12-17", "2026-12-18", ...].
+    function days(now, n) {
+      const out = [], d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      for (let i = 0; i < n; i++) { out.push(dayKey(d)); d.setDate(d.getDate() + 1); }
+      return out;
+    }
+    const valid = (e) => !!e && typeof e.id === "string" && !!e.id && (e.day === "" || /^\d{4}-\d{2}-\d{2}$/.test(e.day));
+    // A stored plan, with anything unreadable and repeats left out.
+    function clean(list) {
+      const out = [];
+      (Array.isArray(list) ? list : []).forEach((e) => { if (valid(e) && !has(out, e.id, e.day)) out.push({ id: e.id, day: e.day }); });
+      return out;
+    }
+    const has = (list, id, day) => list.some((e) => e.id === id && e.day === day);
+    // Adds the recipe on that day, or takes it off when it is already there. True when added.
+    function toggle(list, id, day) {
+      const i = list.findIndex((e) => e.id === id && e.day === day);
+      if (i >= 0) list.splice(i, 1); else list.push({ id, day });
+      return i < 0;
+    }
+    // Moves entry i to another day; when the recipe is already on that day the two become one.
+    function move(list, i, day) {
+      const e = list[i];
+      if (!e || e.day === day) return;
+      if (has(list, e.id, day)) list.splice(i, 1); else e.day = day;
+    }
+    const past = (e, today) => e.day !== "" && e.day < today;
+    // Recipes still to cook (today, later and any day), with how many times each: [[id, n]], in plan order.
+    function upcoming(list, today) {
+      const m = new Map();
+      list.forEach((e) => { if (!past(e, today)) m.set(e.id, (m.get(e.id) || 0) + 1); });
+      return [...m.entries()];
+    }
+    return { dayKey, days, clean, has, toggle, move, past, upcoming };
+  })();
+  /* ---- week plan (end) ---- */
+
+  // Week plan, on this device: see PLAN.
+  const plan = {
+    list: PLAN.clean(store.get("plan", [])),
+    save() { store.set("plan", this.list); },
+    today() { return PLAN.dayKey(new Date()); },
+    // Days this recipe is planned on, today onwards ("" is any day).
+    daysOf(id) { const t = this.today(); return this.list.filter((e) => e.id === id && !PLAN.past(e, t)).map((e) => e.day); },
+  };
+
   // Shopping list, grouped by recipe: [{ id: <code>, name, items: [{ t: text, c: checked }] }].
   // The recipe name is stored too, so a group still has a title if the recipe is later removed.
   // Stored on this device only (localStorage), like the rest of your saved data.
@@ -1114,7 +1359,7 @@
     const TSP = 4.92892;
     unit("tsp", "vol", TSP, "tsp tsps teaspoon teaspoons", { us: true });
     unit("tbsp", "vol", TSP * 3, "tbsp tbsps tbs tbl tablespoon tablespoons", { us: true });
-    unit("cup", "vol", TSP * 48, "cup cups", { us: true });
+    unit("cup", "vol", TSP * 48, "cup cups c", { us: true });
     unit("fl oz", "vol", 29.5735, "floz");
     unit("ml", "vol", 1, "ml mls milliliter milliliters millilitre millilitres");
     unit("cl", "vol", 10, "cl");
@@ -1126,11 +1371,18 @@
     unit("oz", "wt", 28.3495, "oz ounce ounces", { imp: true });
     unit("lb", "wt", 453.592, "lb lbs pound pounds", { imp: true });
     [
-      "clove cloves", "can cans tin tins", "bottle bottles", "bunch bunches", "handful handfuls", "pinch pinches",
+      "clove cloves", "can cans tin tins", "bottle bottles btl", "bunch bunches", "handful handfuls handfull", "pinch pinches",
       "sprig sprigs", "slice slices", "head heads", "drizzle drizzles", "dash dashes", "stick sticks", "sheet sheets",
-      "jar jars", "pack packs packet packets package packages", "piece pieces", "stalk stalks", "knob knobs",
+      "jar jars", "pack packs packet packets package packages", "piece pieces pc pcs", "stalk stalks", "knob knobs",
       "splash splashes", "sprinkle sprinkles", "cube cubes", "fillet fillets", "glug glugs", "scoop scoops",
+      "block blocks", "portion portions", "serving servings", "tub tubs", "box boxes", "bundle bundles", "bag bags",
     ].forEach((s) => { const w = s.split(" "); unit(w[0], "n", 1, s, { pl: w[1] }); });
+    // "10 basil leaves" is basil, counted in leaves; "bay leaves" stay bay leaves.
+    const LEAF = { unit: "leaf", kind: "n", f: 1, pl: "leaves" };
+    const LEAFY = new Set("basil mint parsley cilantro coriander thyme sage marjoram oregano dill tarragon shiso perilla spinach kale rocket arugula lettuce".split(" "));
+    // "1 no onion", "2 nos eggs": just a number.
+    const NUMBER_WORDS = new Set(["no", "nos"]);
+    const SPOON_RE = new RegExp("(\\d|[" + VCH + "])\\s*([Tt])\\.?(?=\\s)", "g");
     // Units that can also come after the name: "3 garlic cloves".
     const TAIL_UNITS = new Set(["clove", "cloves", "stalk", "stalks", "sprig", "sprigs"]);
     // "juice of 1 lemon" counts lemons.
@@ -1142,7 +1394,7 @@
       [/\bas (?:needed|required)\b/g, "as needed"],
       [/\boptional(?:ly)?\b/g, "optional"],
       [/\b(?:a )?generous amount\b/g, "generous amount"],
-      [/\ba (?:little|bit|few)\b(?: of\b)?/g, null],
+      [/\b(?:a (?:little|bit|few)|few)\b(?: of\b)?/g, null],
       [/\b(?:for|to) (?:serv|garnish|decorat|dust|fry|boil|greas|brush|drizzl|top|finish|sprinkl|coat)[a-z]*\b/g, null],
     ];
     // Preparation and size words, dropped from the name: "finely chopped fresh parsley" is parsley.
@@ -1150,6 +1402,7 @@
       "peeled deseeded seeded halved quartered cubed softened melted beaten sifted drained rinsed large small medium big " +
       "whole organic thinly thickly lightly packed heaping heaped level generous about approx approximately good quality " +
       "very torn trimmed pitted zested juiced smashed some fried boiled poached scrambled toasted roasted").split(" "));
+    const OR_ADJ = new Set("dried frozen canned cooked uncooked raw chicken vegetable veggie red white green yellow black light dark sweet".split(" "));
     const WORDMAP = { chilli: "chili", chile: "chili", chillies: "chilis", chiles: "chilis", chilies: "chilis", yoghurt: "yogurt" };
     // Different names for the same thing, compared after the last word is made singular.
     const SYN = {
@@ -1170,6 +1423,7 @@
 
     function singular(w) {
       if (w.length < 4 || KEEP_S.has(w) || /(?:ss|us)$/.test(w)) return w;
+      if (/(?:lea|loa|hal)ves$/.test(w)) return w.slice(0, -3) + "f";
       if (/ies$/.test(w)) return w.slice(0, -3) + "y";
       if (/(?:oes|ches|shes|xes)$/.test(w)) return w.slice(0, -2);
       if (/s$/.test(w)) return w.slice(0, -1);
@@ -1201,22 +1455,29 @@
 
     // Unit after the amount, with an optional size word before it ("large pinch") and "of" after it.
     // Without an amount only counted units followed by "of" count ("handful of parsley" = 1 handful).
+    // These also count without "of": "handful mint leaves" is a handful.
+    const BARE_UNITS = new Set(["handful", "bunch", "pinch", "dash", "splash", "drizzle", "sprinkle", "knob"]);
     const UNIT_RE = /^(?:(?:large|small|medium|big|generous|heaping|heaped|level|scant|good|whole|rounded)\s+)?([a-z]+)\.?(?![\p{L}])\s*(?:of\s+)?/u;
     function readUnit(s, hadQty) {
       const m = s.match(UNIT_RE);
+      if (m && hadQty && NUMBER_WORDS.has(m[1])) return { u: null, rest: s.slice(m[0].length) };
       const u = m && UNITS[m[1]];
       if (!u) return { u: null, rest: s };
-      if (!hadQty && (u.kind !== "n" || !/\bof\s*$/.test(m[0]))) return { u: null, rest: s };
+      if (!hadQty && (u.kind !== "n" || !(/\bof\s*$/.test(m[0]) || BARE_UNITS.has(u.unit)))) return { u: null, rest: s };
       return { u, rest: s.slice(m[0].length) };
     }
 
     // Base name: { key (for matching), name (for display), u (a unit found after the name) } or null.
     function cleanName(s, u) {
-      let w = s.replace(/[^\p{L}\p{N}\s']/gu, " ").replace(/\s+for\s.*$/, "").split(/\s+/).filter(Boolean);
-      while (w.length && (w[0] === "of" || w[0] === "the")) w.shift();
+      let w = s.replace(/[^\p{L}\p{N}\s']/gu, " ").replace(/\s+for\s.*$/, "").replace(/\s+cut\s+(?:into|in)\s.*$/, "").split(/\s+/).filter(Boolean);
+      while (w.length && /^(?:of|the|an?)$/.test(w[0])) w.shift();
       w = w.filter((x) => !DROP.has(fold(x)));
       while (w.length && /^(?:of|and|or|the)$/.test(w[w.length - 1])) w.pop();
       if (!u && w.length > 1 && TAIL_UNITS.has(fold(w[w.length - 1]))) u = UNITS[fold(w.pop())];
+      if (w.length > 1 && /^lea(?:f|ves)$/.test(fold(w[w.length - 1])) && LEAFY.has(fold(w[w.length - 2]))) {
+        w.pop();
+        if (!u) u = LEAF;
+      }
       if (!w.length || w.every((x) => /^\d/.test(x))) return null;
       const kw = w.map((x) => { const f = fold(x); return WORDMAP[f] || f; });
       kw[kw.length - 1] = singular(kw[kw.length - 1]);
@@ -1232,7 +1493,9 @@
       const raw = [{ key: "=" + fold(orig), name: orig, qty: null, u: null, est: false, notes: [], raw: true }];
       if (!orig || /\btbd\b/i.test(orig)) return raw;
       const est = /^~/.test(orig);
-      let t = orig.normalize("NFC").toLowerCase().replace(/[~*]/g, "").replace(/\bfl\.?\s*oz\b/g, "floz");
+      // "2 T miso" is tablespoons and "1/2 t salt" teaspoons: only the case tells them apart.
+      let t = orig.normalize("NFC").replace(SPOON_RE, (m, d, x) => d + (x === "T" ? " tbsp" : " tsp"))
+        .toLowerCase().replace(/[~*]/g, "").replace(/\bfl\.?\s*oz\b/g, "floz");
       const notes = [];
       VAGUE.forEach(([re, label]) => {
         t = t.replace(re, (m) => {
@@ -1244,7 +1507,8 @@
       for (let p = ""; p !== t;) { p = t; t = t.replace(/\([^()]*\)|\[[^[\]]*\]/g, " "); }
       t = t.replace(/[()[\]]/g, " ");
       // What follows a comma is preparation ("garlic, minced"); "or ..." is an alternative.
-      let head = t.split(/[,;]/)[0].split(/\s+or\s+/)[0].replace(/\s+plus\s.*$/, "").replace(/\s+/g, " ").trim();
+      const alts = t.split(/[,;]/)[0].replace(/\s+plus\s.*$/, "").split(/\s+or\s+/);
+      let head = alts[0].replace(/\s+/g, " ").trim();
       const jz = head.match(/^(juice|zest) of (.+)$/);
       if (jz) {
         const q = readQty(jz[2]);
@@ -1255,9 +1519,14 @@
         }
       }
       const q = readQty(head);
+      if (q.qty != null) q.rest = q.rest.replace(/^an?\s+/, ""); // "1/2 a lemon"
       const un = readUnit(q.rest, q.qty != null);
       const qty = q.qty == null && un.u ? 1 : q.qty;
       head = un.rest.trim();
+      // A first choice of only describing words goes with the second's noun: "chicken or vegetable stock".
+      if (alts.length > 1 && head && head.split(" ").every((x) => OR_ADJ.has(x) || DROP.has(x))) {
+        head += " " + alts[1].trim().split(/\s+/).slice(1).join(" ");
+      }
       const names = qty == null && /\s(?:and|&)\s/.test(head) ? head.split(/\s(?:and|&)\s/) : [head];
       const out = [];
       names.forEach((n) => {
@@ -1278,71 +1547,158 @@
       if (hit[0] === 1) w += 1;
       return hit[1] ? (w ? w + " " + hit[1] : hit[1]) : String(w);
     }
-    // US volume in cups, tablespoons and teaspoons: 51 tsp -> "1 cup + 1 tbsp".
+    // Rounded up to a step, or down when that is nearer and less than 7% under: 1 cup + 1 tbsp is "1 cup",
+    // 1.05 lemons is 1, 1.5 lemons is 2.
+    function ceilTo(x, step) {
+      const up = Math.max(step, Math.ceil(x / step - 1e-9) * step), down = Math.floor(x / step + 1e-9) * step;
+      return down >= step && down >= x * 0.93 && x - down < up - x ? down : up;
+    }
+    // US volume the way it is measured: under a tablespoon in teaspoons, under 1/4 cup in tablespoons,
+    // otherwise in cups (the usual measuring cups: quarters and thirds, and eighths under 1/2 cup): 5 tsp -> "2 tbsp".
     function usVol(ml) {
-      let tsp = ml / TSP;
-      const parts = [];
-      if (tsp / 48 >= 0.25 - 1e-3) {
-        const c = tsp / 48;
-        const cups = Math.max(Math.floor(c * 4 + 1e-3) / 4, Math.floor(c * 3 + 1e-3) / 3);
-        parts.push(fmtNum(cups) + (cups > 1 ? " cups" : " cup"));
-        tsp = Math.max(0, tsp - cups * 48);
+      const tsp = ml / TSP;
+      if (tsp < 2.9) {
+        const v = ceilTo(tsp, tsp < 0.5 ? 1 / 8 : 1 / 4);
+        if (v < 3) return fmtNum(v) + " tsp";
       }
-      const tb = Math.floor(tsp / 3 + 1e-3);
-      if (tb > 0) { parts.push(tb + " tbsp"); tsp -= tb * 3; }
-      const ts = Math.round(tsp * 8) / 8;
-      if (ts > 0) parts.push(fmtNum(ts) + " tsp");
-      return parts.length ? parts.join(" + ") : "1/8 tsp";
+      if (tsp < 11.5) {
+        const v = ceilTo(tsp / 3, 1 / 2);
+        if (v < 4) return fmtNum(v) + " tbsp";
+      }
+      const c = tsp / 48;
+      const v = Math.min(ceilTo(c, c < 0.45 ? 1 / 8 : 1 / 4), ceilTo(c, 1 / 3));
+      return fmtNum(v) + (v > 1 ? " cups" : " cup");
     }
     function metric(v, small, big) {
-      if (v >= 1000) return Math.round(v / 10) / 100 + " " + big;
-      return (v < 10 ? Math.round(v * 10) / 10 : Math.round(v)) + " " + small;
+      if (v >= 995) return Math.round(v / 10) / 100 + " " + big;
+      const step = v >= 200 ? 10 : v >= 50 ? 5 : v >= 10 ? 1 : 0.5;
+      return Math.round(Math.max(step, Math.round(v / step) * step) * 10) / 10 + " " + small;
     }
     function impWt(g) {
       const oz = g / UNITS.oz.f;
-      return oz >= 16 ? fmtNum(Math.round(oz / 4) / 4) + " lb" : fmtNum(Math.round(oz * 4) / 4) + " oz";
+      return oz >= 16 ? fmtNum(ceilTo(oz / 16, 1 / 4)) + " lb" : fmtNum(ceilTo(oz, oz < 4 ? 1 / 4 : 1 / 2)) + " oz";
     }
 
+    // What is bought for an ingredient: an egg for a yolk; water of any kind is water.
+    const BUY = {
+      "egg yolk": "egg", "egg white": "egg", "large egg yolk": "egg", "large egg white": "egg", "lemon juice": "lemon", "lime juice": "lime",
+      cornflour: "cornstarch", "corn starch": "cornstarch", "light soy sauce": "soy sauce", "regular soy sauce": "soy sauce", "all purpose soy sauce": "soy sauce",
+      "cooking oil": "neutral oil", "vegetable oil": "neutral oil", "neutral cooking oil": "neutral oil", "frying oil": "neutral oil",
+      "flat leaf parsley": "parsley", "italian parsley": "parsley", "flat leaf italian parsley": "parsley", "italian flat leaf parsley": "parsley",
+    };
+    const WATER_WORDS = new Set("pasta noodle cooking reserved salted boiling hot warm cold ice lukewarm tap filtered".split(" "));
+    function buyKey(key) {
+      if (BUY[key]) return BUY[key];
+      if (/(?:^|\s)egg (?:yolk|white)$/.test(key)) return "egg"; // "raw egg yolk"
+      const w = key.split(" ");
+      if (w.length > 1 && w[w.length - 1] === "water" && w.slice(0, -1).every((x) => WATER_WORDS.has(x))) return "water";
+      return key;
+    }
+    // Usually in the kitchen already: listed last, and not counted as items to buy.
+    const HOME = new Set(["water", "salt", "black pepper"]);
+    // Counted the way they are bought: garlic in cloves (a teaspoon minced or 5 g is about a clove; a bare
+    // number is cloves), spring onions (a stalk, or 2 tbsp chopped, is one), lemons (about 3 tbsp of juice each)
+    // and limes (2 tbsp), coconut milk in 400 ml cans.
+    const AS = {
+      garlic: { u: UNITS.clove, n: 1, vol: TSP, wt: 5 },
+      "spring onion": { u: null, units: { stalk: 1 }, vol: TSP * 6 },
+      lemon: { u: null, units: { lemon: 1 }, vol: TSP * 9 },
+      lime: { u: null, units: { lime: 1 }, vol: TSP * 6 },
+      "lemon zest": { u: { unit: "lemon", kind: "n", f: 1, pl: "lemons" }, n: 1 },
+      "lime zest": { u: { unit: "lime", kind: "n", f: 1, pl: "limes" }, n: 1 },
+      "orange zest": { u: { unit: "orange", kind: "n", f: 1, pl: "oranges" }, n: 1 },
+      "coconut milk": { u: UNITS.can, vol: 400 },
+      "coconut cream": { u: UNITS.can, vol: 400 },
+    };
+    // Grams per ml, to add cups to grams. Liquids are shown as a volume, the rest as a weight.
+    const DENSITY = {}, LIQUID = new Set();
+    [[0.53, "all purpose flour|bread flour|cake flour|whole wheat flour|self raising flour|self rising flour|cornstarch|corn starch|potato starch"],
+      [0.85, "sugar|caster sugar"], [0.93, "brown sugar|light brown sugar|dark brown sugar"], [0.5, "powdered sugar|icing sugar"],
+      [0.96, "butter|unsalted butter|salted butter"], [0.42, "parmesan|pecorino romano|pecorino"], [0.8, "rice"], [1.2, "salt"],
+      [1.04, "yogurt|greek yogurt|plain yogurt"],
+      [0.92, "~olive oil|oil|neutral oil|sesame oil|toasted sesame oil|canola oil|sunflower oil|avocado oil|coconut oil"],
+      [1, "~water|milk|whole milk|heavy cream|double cream|cream|chicken stock|chicken broth|beef stock|beef broth|vegetable stock|vegetable broth|stock|broth"],
+      [1.42, "~honey"], [1.32, "~maple syrup"], [1.15, "~soy sauce"],
+    ].forEach(([d, names]) => {
+      const liquid = names.charAt(0) === "~";
+      names.replace(/^~/, "").split("|").forEach((n) => { DENSITY[n] = d; if (liquid) LIQUID.add(n); });
+    });
+    // Tiny amounts, left out when there is a real amount: "1 tsp + 1 pinch" is "1 tsp".
+    const MINOR = new Set(["pinch", "dash", "splash", "drizzle", "sprinkle", "glug", "knob"]);
+
     // Adds up the parts of one entry.
-    function total(parts) {
-      const a = { vol: 0, volN: 0, volUS: true, volE: false, wt: 0, wtN: 0, wtImp: true, wtE: false,
-        cnt: 0, cntN: 0, cntE: false, units: new Map(), notes: [] };
+    function total(key, parts) {
+      const a = { vol: 0, volN: 0, volUS: true, wt: 0, wtN: 0, wtImp: true, cnt: 0, cntN: 0, units: new Map(), notes: [],
+        optional: parts.length > 0 && parts.every((p) => p.notes.includes("optional")) };
+      const as = AS[key];
       parts.forEach((p) => {
-        p.notes.forEach((n) => { if (!a.notes.includes(n)) a.notes.push(n); });
+        p.notes.forEach((n) => { if (n !== "optional" && !a.notes.includes(n)) a.notes.push(n); });
         if (p.qty == null) return;
-        const u = p.u;
-        if (!u) { a.cnt += p.qty; a.cntN++; a.cntE = a.cntE || p.est; }
-        else if (u.kind === "vol") { a.vol += p.qty * u.f; a.volN++; a.volUS = a.volUS && !!u.us; a.volE = a.volE || p.est; }
-        else if (u.kind === "wt") { a.wt += p.qty * u.f; a.wtN++; a.wtImp = a.wtImp && !!u.imp; a.wtE = a.wtE || p.est; }
+        let u = p.u, q = p.qty;
+        if (as) {
+          if (!u && as.n) { u = as.u; q *= as.n; }
+          else if (u && u.kind === "vol" && as.vol) { q = q * u.f / as.vol; u = as.u; }
+          else if (u && u.kind === "wt" && as.wt) { q = q * u.f / as.wt; u = as.u; }
+          else if (u && as.units && as.units[u.unit]) { q *= as.units[u.unit]; u = as.u; }
+        }
+        if (!u) { a.cnt += q; a.cntN++; }
+        else if (u.kind === "vol") { a.vol += q * u.f; a.volN++; a.volUS = a.volUS && !!u.us; }
+        else if (u.kind === "wt") { a.wt += q * u.f; a.wtN++; a.wtImp = a.wtImp && !!u.imp; }
         else {
-          const x = a.units.get(u.unit) || { n: 0, e: false, u };
-          x.n += p.qty;
-          x.e = x.e || p.est;
+          const x = a.units.get(u.unit) || { n: 0, u };
+          x.n += q;
           a.units.set(u.unit, x);
         }
       });
+      // "3 sausages" and "2 pieces sausage" are 5.
+      if (a.cntN && a.units.has("piece")) { a.cnt += a.units.get("piece").n; a.units.delete("piece"); }
+      // A volume and a weight of the same thing are one amount, when its weight per ml is known.
+      const d = DENSITY[key];
+      if (d && a.volN && a.wtN) {
+        if (LIQUID.has(key)) { a.vol += a.wt / d; a.wtN = 0; a.volUS = a.volUS && a.wtImp; }
+        else { a.wt += a.vol * d; a.volN = 0; a.wtImp = a.wtImp && a.volUS; }
+      }
       return a;
     }
-    // "1 cup + 1 tbsp + 1 bunch", "5", "~170 g", "1 pinch + to taste".
+    // One amount per kind, rounded up to what is bought: "2 + 1 bunch", "1 1/2 tbsp", "270 g", "to taste".
+    // Notes ("to taste", "for serving") only show when there is no amount.
     function amountText(a) {
-      const out = [], t = (e, s) => (e ? "~" : "") + s;
-      if (a.volN) out.push(t(a.volE, a.volUS ? usVol(a.vol) : metric(a.vol, "ml", "l")));
-      if (a.wtN) out.push(t(a.wtE, a.wtImp ? impWt(a.wt) : metric(a.wt, "g", "kg")));
-      if (a.cntN) out.push(t(a.cntE, fmtNum(a.cnt)));
-      a.units.forEach((x) => out.push(t(x.e, fmtNum(x.n) + " " + (x.n > 1 ? x.u.pl : x.u.unit))));
-      return out.concat(a.notes).join(" + ");
+      const out = [], minor = [];
+      if (a.cntN) out.push(fmtNum(ceilTo(a.cnt, 1)));
+      a.units.forEach((x) => {
+        const n = ceilTo(x.n, 1);
+        (MINOR.has(x.u.unit) ? minor : out).push(fmtNum(n) + " " + (n > 1 ? x.u.pl : x.u.unit));
+      });
+      if (a.wtN) out.push(a.wtImp ? impWt(a.wt) : metric(a.wt, "g", "kg"));
+      if (a.volN) out.push(a.volUS ? usVol(a.vol) : metric(a.vol, "ml", "l"));
+      const text = (out.length ? out : minor).join(" + ") || a.notes.join(", ");
+      return a.optional ? (text ? text + " (optional)" : "optional") : text;
     }
 
-    // Shopping list groups -> one flat list, sorted by name:
-    // [{ key, name, amount, text, refs: [[group, item]], done, sources: [recipe names] }].
+    // The name in the singular or plural to go with the number: "Eggs - 5", "Egg - 1".
+    function isPlural(n) {
+      let w = fold(n.split(" ").pop());
+      w = WORDMAP[w] || w;
+      return singular(w) !== w;
+    }
+    function nameFor(names, count) {
+      const last = (n, k) => { const w = n.split(" "); w.push(agree(w.pop(), k)); return w.join(" "); };
+      if (count > 1) return names.find(isPlural) || last(names[0], 2);
+      return names.find((n) => !isPlural(n)) || last(names[0], 1);
+    }
+
+    // Shopping list groups -> one flat list, sorted by name, with the things usually at home last:
+    // [{ key, name, amount, text, refs: [[group, item]], done, home, sources: [recipe names] }].
     // The amount counts the lines still to buy; an entry is done when all of its lines are ticked off.
     function combine(groups) {
       const map = new Map();
       groups.forEach((g, gi) => g.items.forEach((it, ii) => {
         parseLine(it.t).forEach((p) => {
-          let e = map.get(p.key);
-          if (!e) { e = { key: p.key, raw: !!p.raw, names: [], parts: [], refs: [], src: [] }; map.set(p.key, e); }
-          if (!e.names.includes(p.name)) e.names.push(p.name);
+          const key = p.raw ? p.key : buyKey(p.key);
+          let e = map.get(key);
+          if (!e) { e = { key, raw: !!p.raw, names: [], parts: [], refs: [], src: [] }; map.set(key, e); }
+          const name = key === p.key ? p.name : cap(key);
+          if (!e.names.includes(name)) e.names.push(name);
           e.parts.push(Object.assign({ c: it.c }, p));
           if (!e.refs.some((r) => r[0] === gi && r[1] === ii)) e.refs.push([gi, ii]);
           const sn = g.name || "Recipe";
@@ -1352,16 +1708,12 @@
       return [...map.values()].map((e) => {
         const open = e.parts.filter((p) => !p.c);
         const done = !open.length;
-        const a = total(done ? e.parts : open);
+        const a = total(e.key, done ? e.parts : open);
         const amount = e.raw ? "" : amountText(a);
-        let name = e.names[0];
-        if (!e.raw && e.names.length > 1 && a.cntN) {
-          // "Eggs - 5", but "Egg - 1".
-          const pl = e.names.find((n) => fold(n) !== e.key), sg = e.names.find((n) => fold(n) === e.key);
-          name = (a.cnt > 1 ? pl : sg) || name;
-        }
-        return { key: e.key, name, amount, text: name + (amount ? " \u2014 " + amount : ""), refs: e.refs, done, sources: e.src };
-      }).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: "base" }));
+        const name = !e.raw && a.cntN ? nameFor(e.names, ceilTo(a.cnt, 1)) : e.names[0];
+        return { key: e.key, name, amount, text: name + (amount ? " \u2014 " + amount : ""), refs: e.refs, done,
+          home: HOME.has(e.key), sources: e.src };
+      }).sort((x, y) => (x.home - y.home) || x.name.localeCompare(y.name, undefined, { sensitivity: "base" }));
     }
 
     /* --- Recipe page: amounts multiplied and converted; the rest of each line stays as written. --- */
@@ -1388,7 +1740,7 @@
       "sheet sheets jar jars pack packs packet packets package packages piece pieces stalk stalks knob knobs splash splashes " +
       "cube cubes fillet fillets scoop scoops egg eggs onion onions lemon lemons lime limes orange oranges carrot carrots " +
       "potato potatoes tomato tomatoes shallot shallots cucumber cucumbers avocado avocados banana bananas apple apples " +
-      "tortilla tortillas").split(" ").forEach((w, i, a) => { if (i % 2 === 0) pair(w, a[i + 1]); });
+      "tortilla tortillas block blocks portion portions serving servings tub tubs box boxes bundle bundles bag bags").split(" ").forEach((w, i, a) => { if (i % 2 === 0) pair(w, a[i + 1]); });
     function agree(word, n) {
       const low = word.toLowerCase(), to = n > 1 ? PL[low] : SG[low];
       if (!to) return word;
@@ -1572,6 +1924,64 @@
     scrollTimer = setTimeout(() => { try { sessionStorage.setItem("rb.scroll", JSON.stringify(scrolls)); } catch (_) {} }, 150);
   }
 
+  /* ---- categories (start) ---- */
+  // Tidier categories for browsing, worked out on the site at no cost. recipes.json is not changed;
+  // the edit form still shows the type as stored, because the bot compares it when an edit is saved.
+  // Tested by scripts/check-categories.mjs. No regex lookbehind: older iPhones cannot parse it.
+  const CAT = (() => {
+    // Type names that mean the same thing are shown as one.
+    const TYPE_ALIAS = {
+      "main course": "Main", "main dish": "Main", "mains": "Main", "dinner": "Main", "lunch": "Main", "entree": "Main",
+      "beef": "Main", "afternoon kaffee": "Dessert", "desserts": "Dessert", "side dish": "Side", "sides": "Side",
+      "soups": "Soup", "salads": "Salad", "snacks": "Snack", "drinks": "Drink",
+    };
+    const tidyType = (t) => TYPE_ALIAS[fold(t).trim()] || t;
+
+    // Main ingredients, from the name and the ingredient lines. Lines for serving or garnish, or
+    // marked optional, are skipped, and so are stock, sauce and the like ("chicken stock" is not chicken).
+    const NOT = "(?!\\s*(?:stock|broth|bouillon|base|powder|cubes?|fat|seasoning|sauce|bones?)\\b)";
+    const MAINS = [
+      ["Chicken", "\\bchicken\\b" + NOT],
+      ["Pasta", "\\b(?:pasta|spaghetti|spaghettoni|penne|linguine|rigatoni|fusilli|tagliatelle|lasagn\\w*|orzo|gnocchi|macaroni|maccheroni|" +
+        "fettuccine|pappardelle|bucatini|ravioli|tortellini|conchiglie|orecchiette|paccheri|cavatappi|ditalini|farfalle|mafaldine|" +
+        "campanelle|casarecce|ziti|calamarata|tortiglioni|mezze maniche|radiatori|gemelli|lumache|pastina|stelline)\\b"],
+      ["Pork", "\\b(?:pork\\b" + NOT + "|(?:bacon|pancetta|guanciale|prosciutto|speck|sausages?|ham|chorizo|lardons?|nduja|salami|" +
+        "mortadella|pepperoni|kielbasa|bratwurst)\\b)"],
+      ["Noodles", "\\b(?:noodles?|ramen|udon|soba|somen|lo mein|chow mein|pad thai|vermicelli|japchae)\\b"],
+      ["Fish & seafood", "\\b(?:salmon|tuna|cod|fish|shrimps?|prawns?|scallops?|mussels?|clams?|squid|calamari|octopus|crab|lobster|" +
+        "sea ?bass|trout|halibut|mackerel|sardines?|haddock|vongole|langoustines?|seafood|monkfish|tilapia|snapper|bream)\\b" + NOT],
+      ["Beef", "\\b(?:beef\\b" + NOT + "|(?:steaks?|brisket|veal|oxtail|chuck|pot roast)\\b)"],
+      ["Rice", "\\b(?:rice\\b(?!\\s*(?:vinegar|wine|paper|flour|noodles?|vermicelli|sticks?|cakes?|cooker|krispies|malt|syrup)\\b)|" +
+        "(?:risotto|arborio|carnaroli|paella|biryani)\\b)"],
+      ["Beans & lentils", "\\b(?:chickpeas?|garbanzos?|lentils?|cannellini|butterbeans?|beans?)\\b(?!\\s*(?:sprouts?|paste|sauce|curd|thread|flour)\\b)"],
+      ["Potatoes", "\\b(?:potato(?:es)?|spuds?)\\b(?!\\s*(?:starch|flour|noodles?|glass noodles|chips)\\b)"],
+      ["Mushrooms", "\\bmushrooms?\\b" + NOT],
+      ["Tofu", "\\b(?:tofu|tempeh)\\b"],
+      ["Lamb", "\\b(?:lamb|mutton)\\b" + NOT],
+      ["Turkey & duck", "\\b(?:turkey|duck)\\b" + NOT],
+    ].map(([k, re]) => [k, new RegExp(re)]);
+    // Eggs only count when the name says so: most recipes use a couple of eggs somewhere.
+    const EGGS = /\b(?:eggs?\b(?!\s*(?:noodles?|wash|rolls?)\b)|uova|huevos|omelett?e|frittata|shakshuka|quiche|tamago)\b/;
+    const SKIP_LINE = /\b(?:to serve|for serving|serve with|for garnish|to garnish|optional)\b/;
+    // Words that look like a main ingredient but are not one here: vanilla beans, salmon steaks.
+    const tidyLine = (x) => x
+      .replace(/\b(?:vanilla|green|long|coffee|string|runner|french|jelly|cocoa|fermented black|black bean garlic) beans?\b/g, " ")
+      .replace(/\b(salmon|tuna|swordfish|halibut|cod|cauliflower|cabbage|celeriac) steaks?\b/g, "$1");
+    const MAIN_NAMES = MAINS.map(([k]) => k).concat("Eggs");
+    function mainsOf(name, lines) {
+      const nm = tidyLine(fold(name));
+      const ls = lines.map(fold).filter((x) => !SKIP_LINE.test(x)).map(tidyLine);
+      const out = MAINS.filter(([, re]) => re.test(nm) || ls.some((x) => re.test(x))).map(([k]) => k);
+      if (EGGS.test(nm)) out.push("Eggs");
+      return out;
+    }
+
+    const TIMES = [["u30", "Up to 30 min"], ["30-60", "30 min to 1 h"], ["o60", "Over 1 h"]];
+    const timeBucket = (min) => (min == null ? "" : min <= 30 ? "u30" : min <= 60 ? "30-60" : "o60");
+    return { tidyType, mainsOf, MAIN_NAMES, TIMES, timeBucket };
+  })();
+  /* ---- categories (end) ---- */
+
   /* ================= data ================= */
   let recipes = [];          // newest first, active only (deleted recipes are left out everywhere)
   let byId = new Map();      // recipe id -> active recipe
@@ -1589,7 +1999,8 @@
       if (seen.has(id)) return;
       seen.add(id);
       out.push({
-        name: str(r.name), cuisine: str(r.cuisine), type: str(r.type), time: str(r.time),
+        name: str(r.name), cuisine: str(r.cuisine), type: CAT.tidyType(str(r.type)), time: str(r.time),
+        _rawType: str(r.type),
         ingredients: arr(r.ingredients), steps: arr(r.steps), url: str(r.url),
         author: /^[A-Za-z0-9._]{1,30}$/.test(str(r.author)) ? str(r.author) : "",
         source: /^https?:\/\/\S+$/i.test(str(r.source)) ? str(r.source) : "",
@@ -1604,8 +2015,11 @@
     out.sort((a, b) => b.added.localeCompare(a.added) || a._i - b._i);
     out.forEach((r, i) => {
       r._ord = i;
+      r._mains = CAT.mainsOf(r.name, r.ingredients);
+      r._tb = CAT.timeBucket(r._min);
       r._ingF = r.ingredients.map(fold);
       r._headF = fold(r.name + "\n" + r.cuisine + "\n" + r.type);
+      r._nameW = fold(r.name).split(/[^a-z0-9]+/).filter(Boolean);
       r._hay = r._headF + "\n" + r._ingF.join("\n") + (r.author ? "\n" + fold(r.author) : "");
     });
     return out;
@@ -1614,12 +2028,175 @@
   /* ================= search ================= */
   const searchTerms = (q) => [...new Set(fold(q).split(/\s+/).filter(Boolean))];
 
-  // Normal search: every word must appear in the name, cuisine, type or ingredients.
-  // Ingredient-only: every word must appear in at least one ingredient.
-  function matchSearch(r, terms, ingOnly) {
-    if (!terms.length) return true;
-    if (ingOnly) return terms.every((t) => r._ingF.some((x) => x.includes(t)));
+  // Every word must appear in the name, cuisine, type, ingredients or creator.
+  function matchSearch(r, terms) {
     return terms.every((t) => r._hay.includes(t));
+  }
+
+  /* ================= search: ingredient filters, typo fixes, suggestions, recent searches ================= */
+  // An ingredient filter ("with lemon") matches an ingredient line that has the name as whole
+  // words, singular or plural: "tomato" matches "2 tomatoes" and "tomato paste", "egg" not "eggplant".
+  const ingReCache = new Map();
+  function ingRe(term) {
+    let re = ingReCache.get(term);
+    if (re) return re;
+    let t = fold(term).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+    if (/ies$/.test(t)) t = t.slice(0, -3) + "y";
+    else if (/(?:[sxz]|ch|sh|o)es$/.test(t)) t = t.slice(0, -2);
+    else if (/[^s]s$/.test(t)) t = t.slice(0, -1);
+    re = new RegExp("\\b" + (/[^aeiou]y$/.test(t) ? t.slice(0, -1) + "(?:y|ies)" : t + "(?:e?s)?") + "\\b");
+    ingReCache.set(term, re);
+    return re;
+  }
+  const hasIngredient = (r, term) => { const re = ingRe(term); return r._ingF.some((x) => re.test(x)); };
+
+  // Ingredient names for suggestions, read with the shopping list parser: { label, n }, most used
+  // first. Built a few recipes at a time after the page loads, so it never holds up typing.
+  let ingVocab = null, ingBuild = null;
+  function buildIngredients(all) {
+    if (!ingBuild) ingBuild = { i: 0, m: new Map(), list: recipes };
+    const b = ingBuild, end = all ? b.list.length : Math.min(b.list.length, b.i + 60);
+    for (; b.i < end; b.i++) {
+      const seen = new Set();
+      b.list[b.i].ingredients.forEach((l) => (SHOP.parseLine(l) || []).forEach((x) => {
+        if (!x.key || seen.has(x.key) || /\d/.test(x.key)) return;
+        seen.add(x.key);
+        const e = b.m.get(x.key) || { label: x.name.toLowerCase(), w: fold(x.name).split(/[^a-z0-9]+/).filter(Boolean), n: 0 };
+        e.n++;
+        b.m.set(x.key, e);
+      }));
+    }
+    if (b.i < b.list.length) return false;
+    ingVocab = [...b.m.values()].filter((e) => e.n >= 2).sort((x, y) => y.n - x.n);
+    ingBuild = null;
+    return true;
+  }
+  function warmSearch() {
+    if (ingVocab || !recipes.length) return;
+    if (!buildIngredients(false)) setTimeout(warmSearch, 20);
+  }
+  const ingredientNames = () => { if (!ingVocab) buildIngredients(true); return ingVocab; };
+
+  // Words in the library (names, cuisines, types, ingredients, creators) -> number of recipes, for typo fixes.
+  let wordIdx = null;
+  function libraryWords() {
+    if (wordIdx) return wordIdx;
+    wordIdx = new Map();
+    recipes.forEach((r) => new Set(r._hay.split(/[^a-z]+/)).forEach((w) => { if (w.length >= 3) wordIdx.set(w, (wordIdx.get(w) || 0) + 1); }));
+    return wordIdx;
+  }
+  // Edit distance, a swap of two neighbouring letters counting as one edit. Stops early once it is over max.
+  function editDistance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let low = i;
+      for (let j = 1; j <= b.length; j++) {
+        let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (prev2 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+        cur.push(v);
+        if (v < low) low = v;
+      }
+      if (low > max) return max + 1;
+      prev2 = prev;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  // Typos: a search word in no recipe is swapped for the closest word that is, when one is close
+  // enough: one typo in a word of 4 to 6 letters, two in a longer one ("spageti" -> "spaghetti").
+  // A word in only one or two recipes (a typo in a recipe, say "parmesean") gets a "Did you mean"
+  // when a close word is in at least ten times as many. Returns { fix, hint }.
+  const fixCache = new Map();
+  function checkWord(t) {
+    if (fixCache.has(t)) return fixCache.get(t);
+    const res = { fix: "", hint: "" };
+    if (t.length >= 4 && /^[a-z]+$/.test(t)) {
+      const found = recipes.reduce((n, r) => n + (r._hay.includes(t) ? 1 : 0), 0);
+      if (found <= 2) {
+        const max = t.length >= 7 ? 2 : 1;
+        let best = "", bestD = 9, bestN = 0;
+        libraryWords().forEach((n, w) => {
+          if (w === t || (found && n < found * 10)) return;
+          const d = editDistance(t, w, max);
+          if (d <= max && (d < bestD || (d === bestD && n > bestN))) { best = w; bestD = d; bestN = n; }
+        });
+        if (found) res.hint = best; else res.fix = best;
+      }
+    }
+    fixCache.set(t, res);
+    return res;
+  }
+  // The search words, with typos fixed: { terms, fixes: [[typed, used]], hints: [[typed, maybe]] },
+  // cached for the current text.
+  let qCache = { q: null };
+  function queryTerms() {
+    if (qCache.q === bstate.q) return qCache;
+    const fixes = [], hints = [];
+    const terms = searchTerms(bstate.q).map((t) => {
+      const c = checkWord(t);
+      if (c.fix) fixes.push([t, c.fix]);
+      if (c.hint) hints.push([t, c.hint]);
+      return c.fix || t;
+    });
+    qCache = { q: bstate.q, terms: [...new Set(terms)], fixes, hints };
+    return qCache;
+  }
+  // Search data built from the recipes is thrown away when the recipes change.
+  function resetSearchData() {
+    ingVocab = null; ingBuild = null; wordIdx = null; fixCache.clear(); qCache = { q: null };
+  }
+
+  // Recent searches, newest first (this device only).
+  let recentQ = (() => { const v = store.get("recentQ", []); return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).slice(0, 8) : []; })();
+  function rememberSearch(q) {
+    q = String(q || "").trim();
+    if (q.length < 2) return;
+    recentQ = [q].concat(recentQ.filter((x) => fold(x) !== fold(q))).slice(0, 8);
+    store.set("recentQ", recentQ, true);
+  }
+
+  // Suggestions for the text in the search box: [[group, [{ act, k, v, label, n, ic }]]]. Filters to
+  // add come first (a word that starts a cuisine, main ingredient, type, ingredient or creator), then
+  // recipes whose name matches.
+  // The counts are for the recipes the filters already on leave.
+  function suggestions(text) {
+    const words = searchTerms(text);
+    if (!words.length) return [];
+    const base = recipes.filter((r) => matchFilters(r));
+    const fitsW = (ws) => words.every((w) => ws.some((x) => x.startsWith(w)));
+    const fits = (label) => fitsW(fold(label).split(/[^a-z0-9]+/));
+    const tally = (vals) => {
+      const m = new Map();
+      base.forEach((r) => vals(r).forEach((v) => { if (v) m.set(v, (m.get(v) || 0) + 1); }));
+      return [...m.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]));
+    };
+    const out = [];
+    const group = (title, items) => { if (items.length) out.push([title, items]); };
+    const pick = (k, max, ic) => tally((r) => groupVals(r, k)).filter(([v]) => fits(groupLabel(k, v)) && !bstate[FIELD[k]].includes(v))
+      .slice(0, max).map(([v, n]) => ({ act: "sgPick", k, v, label: groupLabel(k, v), n, ic }));
+    group("Cuisine", pick("cuisine", 3, "globe"));
+    group("Main ingredient", pick("main", 2, "main"));
+    group("Type", pick("type", 2, "dish"));
+    const whole = words.join(" ");
+    const ings = ingredientNames().filter((e) => fitsW(e.w) && !bstate.ings.includes(e.label))
+      .sort((a, b) => (fold(b.label) === whole) - (fold(a.label) === whole) || b.n - a.n).slice(0, 4)
+      .map((e) => ({ act: "sgPick", k: "ing", v: e.label, label: "with " + e.label, n: base.filter((r) => hasIngredient(r, e.label)).length, ic: "list" }));
+    // Several words that are all in ingredients: one row that adds each as an ingredient filter.
+    if (words.length > 1 && words.every((w) => w.length >= 3 && recipes.some((r) => hasIngredient(r, w)))) {
+      ings.unshift({ act: "sgAllIngs", k: "ing", v: whole, label: "with " + words.join(" + "),
+        n: base.filter((r) => words.every((w) => hasIngredient(r, w))).length, ic: "list" });
+    }
+    group("Ingredients", ings.filter((e) => e.n));
+    if (words.length === 1) {
+      const w = words[0].replace(/^@/, "");
+      group("Creator", tally((r) => [r.author]).filter(([a]) => w && fold(a).startsWith(w) && !bstate.authors.includes(a)).slice(0, 2)
+        .map(([a, n]) => ({ act: "sgPick", k: "author", v: a, label: "@" + a, n, ic: "person" })));
+    }
+    group("Recipes", base.filter((r) => fitsW(r._nameW)).slice(0, 3).map((r) =>
+      ({ act: "sgRecipe", k: "", v: r._id, label: r.name, n: r.author ? "@" + r.author : "", ic: coverStyle(r)[2] || "dish" })));
+    return out;
   }
 
   // Returns a function that escapes text and wraps every accent-insensitive match in <mark>.
@@ -1656,13 +2233,13 @@
     };
   }
 
-  // Line under the card name listing the ingredients that matched, for words not already in the name,
-  // cuisine or type. With Ingredients only on, it lists matches for every word.
-  function matchLine(r, terms, ingOnly, hl) {
-    if (!terms.length) return "";
-    const need = ingOnly ? terms : terms.filter((t) => !r._headF.includes(t));
-    if (!need.length) return "";
-    const hits = r.ingredients.filter((_, i) => need.some((t) => r._ingF[i].includes(t)));
+  // Line under the card name listing the ingredients that matched: search words not already in the
+  // name, cuisine or type, and the ingredient filters.
+  function matchLine(r, terms, hl) {
+    const need = terms.filter((t) => !r._headF.includes(t));
+    const res = bstate.ings.map(ingRe);
+    if (!need.length && !res.length) return "";
+    const hits = r.ingredients.filter((_, i) => need.some((t) => r._ingF[i].includes(t)) || res.some((re) => re.test(r._ingF[i])));
     if (!hits.length) return "";
     return '<div class="card-match">' + hits.slice(0, 2).map((x) => hl(x.replace(/^~\s*/, ""))).join(", ") +
       (hits.length > 2 ? ", ..." : "") + "</div>";
@@ -1681,13 +2258,22 @@
   const sortList = (list, key) => list.slice().sort(sortDef(key)[2]);
 
   /* ================= filters ================= */
-  const FIELD = { type: "types", cuisine: "cuisines" }; // filter group -> bstate list
+  const FIELD = { cuisine: "cuisines", main: "mains", type: "types", time: "times" }; // filter group with a picker -> bstate list
+  const FLISTS = Object.assign({ ing: "ings", author: "authors" }, FIELD); // every filter list
+  const GROUP_TITLE = { cuisine: "Cuisine", main: "Main ingredient", type: "Type", time: "Time" };
+  // A recipe's values in a group (a recipe can have several main ingredients).
+  const groupVals = (r, g) => (g === "main" ? r._mains : g === "time" ? (r._tb ? [r._tb] : []) : r[g] ? [r[g]] : []);
+  const groupLabel = (g, v) => (g === "time" ? (CAT.TIMES.find(([k]) => k === v) || [v, v])[1] : v);
 
   // Within a group values are OR-ed (Main or Soup); groups are AND-ed.
   // skip: one group to ignore, so a group's chip counts show what tapping that chip would give.
   function matchFilters(r, skip) {
-    if (skip !== "type" && bstate.types.length && !bstate.types.includes(r.type)) return false;
-    if (skip !== "cuisine" && bstate.cuisines.length && !bstate.cuisines.includes(r.cuisine)) return false;
+    for (const g in FIELD) {
+      const sel = bstate[FIELD[g]];
+      if (skip !== g && sel.length && !groupVals(r, g).some((v) => sel.includes(v))) return false;
+    }
+    if (skip !== "ing" && bstate.ings.length && !bstate.ings.every((t) => hasIngredient(r, t))) return false;
+    if (skip !== "author" && bstate.authors.length && !bstate.authors.includes(r.author)) return false;
     if (skip !== "saved" && bstate.savedOnly && !saved.has(r._id)) return false;
     if (skip !== "review" && !bstate.review && r.needs_review) return false;
     return true;
@@ -1695,35 +2281,41 @@
 
   // Recipes matching the search and every filter group except `skip`.
   function pool(skip) {
-    const terms = searchTerms(bstate.q);
-    return recipes.filter((r) => matchSearch(r, terms, bstate.ing) && matchFilters(r, skip));
+    const terms = queryTerms().terms;
+    return recipes.filter((r) => matchSearch(r, terms) && matchFilters(r, skip));
   }
 
-  // Values for a type / cuisine group as [value, count]. Every value in the data is listed (most
-  // common first) so chips do not jump around; selected values that are no longer in the data stay
-  // listed so they can be removed.
+  // Values in a group as [value, count]. Every value in the data is listed (most common first;
+  // times shortest first) so chips do not jump around; selected values that are no longer in the
+  // data stay listed so they can be removed.
   function facet(g) {
     const all = new Map();
-    recipes.forEach((r) => { if (r[g]) all.set(r[g], (all.get(r[g]) || 0) + 1); });
+    if (g === "time") CAT.TIMES.forEach(([k]) => all.set(k, 0));
+    recipes.forEach((r) => groupVals(r, g).forEach((v) => all.set(v, (all.get(v) || 0) + 1)));
     bstate[FIELD[g]].forEach((v) => { if (!all.has(v)) all.set(v, 0); });
     const cnt = new Map();
-    pool(g).forEach((r) => { if (r[g]) cnt.set(r[g], (cnt.get(r[g]) || 0) + 1); });
-    return [...all.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([v]) => [v, cnt.get(v) || 0]);
+    pool(g).forEach((r) => groupVals(r, g).forEach((v) => cnt.set(v, (cnt.get(v) || 0) + 1)));
+    const list = [...all.entries()];
+    if (g !== "time") list.sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]));
+    return list.filter(([v, n]) => n || bstate[FIELD[g]].includes(v)).map(([v]) => [v, cnt.get(v) || 0]);
   }
 
-  // Active filters as pills: [label, group, value].
+  // Active filters: [label, group, value].
   function activeFilters() {
     const out = [];
-    bstate.types.forEach((v) => out.push([v, "type", v]));
-    bstate.cuisines.forEach((v) => out.push([v, "cuisine", v]));
+    bstate.ings.forEach((v) => out.push(["with " + v, "ing", v]));
+    bstate.authors.forEach((v) => out.push(["@" + v, "author", v]));
+    for (const g in FIELD) bstate[FIELD[g]].forEach((v) => out.push([groupLabel(g, v), g, v]));
     if (bstate.savedOnly) out.push(["Saved only", "saved", ""]);
     if (!bstate.review) out.push(["Hiding needs review", "review", ""]);
     return out;
   }
 
-  function clearFilters() {
+  function clearFilters(g) {
     const d = browseDefault();
-    Object.assign(bstate, { types: d.types, cuisines: d.cuisines, savedOnly: d.savedOnly, review: d.review });
+    if (g) { bstate[FIELD[g]] = []; return; }
+    Object.assign(bstate, { types: d.types, cuisines: d.cuisines, mains: d.mains, times: d.times, ings: d.ings, authors: d.authors,
+      savedOnly: d.savedOnly, review: d.review });
   }
 
   // Returns true when the data changed (or the first load failed) and the view must re-render.
@@ -1735,6 +2327,7 @@
       return p ? p.kind === "delete" : !!r.deleted;
     };
     recipes = allRecipes.filter((r) => !isDeleted(r));
+    resetSearchData();
     byId = new Map(recipes.map((r) => [r._id, r]));
     deletedById = new Map(allRecipes.filter(isDeleted).map((r) => [r._id, r]));
   }
@@ -1759,6 +2352,7 @@
       applyDeletes();
       checkPending();
       loadHistory(); // the bot writes both files in one commit; Home shows what needs attention
+      setTimeout(warmSearch, 1500); // ingredient names for search suggestions, in small steps
       return true;
     } catch (e) {
       if (rawText != null) return false; // keep showing what we have
@@ -1867,7 +2461,9 @@
     // fails to load, the generated cover stays).
     const img = cls === "hero" && r.image ? '<img class="cover-img" src="' + esc(r.image) + '" alt="" loading="lazy" ' +
       'referrerpolicy="no-referrer" onerror="this.remove()">' : "";
-    return '<div class="cover' + (cls ? " " + cls : "") + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
+    // Without a photo the recipe page gets a short band instead of a big picture.
+    const slim = cls === "hero" && !r.image ? " slim" : "";
+    return '<div class="cover' + (cls ? " " + cls : "") + slim + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
       icon(ic, "cover-ic", 1.6) + img +
       (r._min != null ? '<span class="badge-time" title="Estimated time">' + icon("clock") + esc(timeEst(r)) + "</span>" : "") +
       (r.cuisine ? '<span class="cover-cuisine">' + esc(r.cuisine) + "</span>" : "") + "</div>";
@@ -1883,14 +2479,25 @@
   // opts.match(r): optional extra line, e.g. the ingredients that matched the search.
   function card(r, opts) {
     const hl = (opts && opts.hl) || esc;
-    const meta = [r.cuisine, r.type].filter(Boolean).map(hl).join(" \u00b7 ");
+    const meta = [r.cuisine, r.type].filter(Boolean).map(hl).join(" \u00b7 ") +
+      (r._min != null ? '<span class="card-time">' + (r.cuisine || r.type ? " \u00b7 " : "") + esc(timeEst(r)) + "</span>" : "");
     return '<article class="card"><a class="card-link" href="#/r/' + encodeURIComponent(r._id) + '">' + cover(r) +
       '<div class="card-body"><h3 class="card-name">' + hl(r.name) + "</h3>" +
       '<div class="card-meta">' + meta + (r.needs_review ? '<span class="tag-review">Review</span>' : "") + "</div>" +
       (opts && opts.match ? opts.match(r) : "") + "</div></a>" + heartBtn(r) + "</article>";
   }
 
-  const grid = (list, opts) => '<div class="grid">' + list.map((r) => card(r, opts)).join("") + "</div>";
+  // How Browse and Saved show recipes: a list, or small / medium / large tiles. Remembered on this device.
+  const LAYOUTS = [["list", "List", "rows"], ["s", "Small tiles", "tilesS"], ["m", "Medium tiles", "tilesM"], ["l", "Large tiles", "tilesL"]];
+  let layout = (() => { const v = store.get("layout", "m"); return LAYOUTS.some(([k]) => k === v) ? v : "m"; })();
+  function layoutSelect() {
+    const cur = LAYOUTS.find(([k]) => k === layout);
+    return '<label class="chip select icon-only" title="Layout">' + icon(cur[2]) + '<span class="sr">Layout: ' + esc(cur[1]) + "</span>" +
+      icon("chevDown") + '<select id="layout" aria-label="Layout">' +
+      LAYOUTS.map(([k, label]) => '<option value="' + k + '"' + (k === layout ? " selected" : "") + ">" + esc(label) + "</option>").join("") +
+      "</select></label>";
+  }
+  const grid = (list, opts) => '<div class="grid v-' + layout + '">' + list.map((r) => card(r, opts)).join("") + "</div>";
 
   const EMPTY_SITE = '<div class="state"><b>Nothing here yet</b>Share an Instagram recipe from your phone, or paste its link here. ' +
     "It will show up in a minute or two." +
@@ -1938,46 +2545,66 @@
     return [...m.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]));
   }
 
+  // Home shows the most common cuisines; "All" shows the rest (until you leave the page).
+  const HOME_CUISINES = 8;
+  let homeAllCuisines = false;
   function viewHome() {
     if (!recipes.length) return head("Recipes", "", homeBtns) + offlineNote() + attentionNote() + EMPTY_SITE;
     const cont = recentIds.map((id) => byId.get(id)).filter(Boolean).slice(0, 10);
     const shuffle = recipes.length > SPOT_N
       ? '<button class="link-btn" type="button" data-act="shuffle">' + icon("shuffle") + "Shuffle</button>" : "";
-    const tiles = counts("cuisine").map(([c, n]) => {
+    const allC = counts("cuisine");
+    const tiles = (homeAllCuisines ? allC : allC.slice(0, HOME_CUISINES)).map(([c, n]) => {
       const [c1, c2, ic] = cuisineStyle(c);
       return '<button class="tile" type="button" data-act="cuisineTile" data-v="' + esc(c) + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
         icon(ic || "globe", "", 1.6) + "<span><b>" + esc(c) + "</b><small>" + esc(plural(n, "recipe")) + "</small></span></button>";
     }).join("");
+    const allBtn = allC.length > HOME_CUISINES ? '<button class="link-btn" type="button" data-act="allCuisines" aria-expanded="' + homeAllCuisines + '">' +
+      (homeAllCuisines ? "Fewer" : "All " + allC.length) + "</button>" : "";
     const types = counts("type").map(([t, n]) =>
       '<button class="chip" type="button" data-act="typeTile" data-v="' + esc(t) + '">' + esc(t) + " <small>" + n + "</small></button>").join("");
-    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + offlineNote() + attentionNote() +
+    const mainCount = new Map();
+    recipes.forEach((r) => r._mains.forEach((m) => mainCount.set(m, (mainCount.get(m) || 0) + 1)));
+    const mains = [...mainCount.entries()].sort((a, b) => b[1] - a[1]).map(([m, n]) =>
+      '<button class="chip" type="button" data-act="mainTile" data-v="' + esc(m) + '">' + esc(m) + " <small>" + n + "</small></button>").join("");
+    const quick = recipes.filter((r) => r._tb === "u30").length;
+    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) +
+      '<button class="search-btn" type="button" data-act="homeSearch">' + icon("browse") + "<span>Search recipes, ingredients, cuisines</span></button>" +
+      offlineNote() + attentionNote() +
+      rowSection("Planned for today", [...new Set(plan.list.filter((e) => e.day === plan.today()).map((e) => e.id))].map((id) => byId.get(id)).filter(Boolean),
+        '<a class="link-btn" href="#/plan">' + icon("calendar") + "Week plan</a>") +
       rowSection("In the spotlight", spotlight(), shuffle, "spot") +
       rowSection("Continue cooking", cont) +
       rowSection("Recently added", recipes.slice(0, 10), recipes.length > 10 ? '<button class="link-btn" type="button" data-act="seeNewest">See all</button>' : "") +
-      (tiles ? '<section class="h-sec"><div class="h-sec-head"><h2>Browse by cuisine</h2></div><div class="tiles">' + tiles + "</div></section>" : "") +
-      (types ? '<section class="h-sec"><div class="h-sec-head"><h2>Types</h2></div><div class="chip-wrap">' + types + "</div></section>" : "");
+      (tiles ? '<section class="h-sec"><div class="h-sec-head"><h2>Browse by cuisine</h2>' + allBtn + '</div><div class="tiles">' + tiles + "</div></section>" : "") +
+      (mains ? '<section class="h-sec"><div class="h-sec-head"><h2>Main ingredient</h2></div><div class="chip-wrap">' + mains + "</div></section>" : "") +
+      (types ? '<section class="h-sec"><div class="h-sec-head"><h2>Types</h2></div><div class="chip-wrap">' + types +
+        (quick ? '<button class="chip" type="button" data-act="quickTile">' + icon("clock") + "Up to 30 min <small>" + quick + "</small></button>" : "") +
+        "</div></section>" : "");
   }
 
   /* ----- browse ----- */
   function browseResults() {
-    const terms = searchTerms(bstate.q);
-    const shown = sortList(recipes.filter((r) => matchSearch(r, terms, bstate.ing) && matchFilters(r)), bstate.sort);
+    const { terms, fixes, hints } = queryTerms();
+    const shown = sortList(recipes.filter((r) => matchSearch(r, terms) && matchFilters(r)), bstate.sort);
     const total = recipes.length;
     const count = shown.length === total ? plural(total, "recipe") : shown.length + " of " + plural(total, "recipe");
+    const fixNote = (fixes.length ? '<p class="fix-note" role="status">Showing results for ' +
+      fixes.map(([a, b]) => "<b>" + esc(b) + "</b> (you typed " + esc(a) + ")").join(", ") + "</p>" : "") +
+      hints.map(([a, b]) => '<p class="fix-note">Did you mean <button class="link-btn" type="button" data-act="useHint" data-a="' + esc(a) +
+        '" data-b="' + esc(b) + '">' + esc(b) + "</button>?</p>").join("");
     if (!shown.length) {
-      const html = '<div class="state"><b>No matches</b>' +
-        (bstate.ing && terms.length > 1 ? "With Ingredients only on, every word has to be in the ingredients. " : "") +
+      const html = fixNote + '<div class="state"><b>No matches</b>' +
         (activeFilters().length ? "Try another word or remove a filter." : "Try another word.") +
         '<br><button class="btn ghost" type="button" data-act="clearBrowse">Clear search and filters</button></div>';
       return { html, count };
     }
-    const hl = highlighter(terms);
-    // With Ingredients only on, the name and meta are not searched, so they are not highlighted either.
-    const opts = { hl: bstate.ing ? esc : hl, match: (r) => matchLine(r, terms, bstate.ing, hl) };
+    const hl = highlighter(terms.concat(bstate.ings.map(fold)));
+    const opts = { hl, match: (r) => matchLine(r, terms, hl) };
     bList = shown;
     bOpts = opts;
     const n = Math.min(shown.length, bShown);
-    return { html: grid(shown.slice(0, n), opts) + moreBtn(shown.length - n), count };
+    return { html: fixNote + grid(shown.slice(0, n), opts) + moreBtn(shown.length - n), count };
   }
 
   /* ----- browse paging ----- */
@@ -2019,11 +2646,64 @@
     return icon("sliders") + (n ? '<span class="nbadge">' + n + "</span>" : "");
   }
 
-  function pillsHtml() {
-    const act = activeFilters();
-    return act.map(([label, g, v]) => '<button class="pill" type="button" data-act="rmFilter" data-g="' + g + '" data-v="' + esc(v) +
-      '" aria-label="Remove filter ' + esc(label) + '">' + esc(label) + icon("x") + "</button>").join("") +
-      (act.length > 1 ? '<button class="pill plain" type="button" data-act="fClear">Clear all</button>' : "");
+  // Suggestions under the search box (while it has focus): filters and recipes for the text typed, or
+  // recent searches while it is empty. Taps inside do not take the focus away from the search box.
+  function suggestHtml(text) {
+    if (!String(text || "").trim()) {
+      if (!recentQ.length) return "";
+      return '<div class="sg-group"><div class="sg-head"><span>Recent searches</span>' +
+        '<button class="link-btn" type="button" data-act="sgClearRecent">Clear</button></div>' +
+        recentQ.map((q) => '<div class="sg-row"><button class="sg-item" type="button" data-act="sgRecent" data-v="' + esc(q) + '">' +
+          icon("history") + '<span class="sg-label">' + esc(q) + "</span></button>" +
+          '<button class="sg-x" type="button" data-act="sgForget" data-v="' + esc(q) + '" aria-label="Remove ' + esc(q) + ' from recent searches">' +
+          icon("x") + "</button></div>").join("") + "</div>";
+    }
+    return suggestions(text).map(([title, items]) => '<div class="sg-group"><div class="sg-head"><span>' + esc(title) + "</span></div>" +
+      items.map((it) => '<button class="sg-item" type="button" data-act="' + it.act + '" data-k="' + it.k + '" data-v="' + esc(it.v) + '">' +
+        icon(it.ic) + '<span class="sg-label">' + esc(it.label) + "</span>" + (it.n !== "" ? "<small>" + esc(String(it.n)) + "</small>" : "") + "</button>").join("") +
+      "</div>").join("");
+  }
+  function showSuggest() {
+    const box = $("#suggest"), q = $("#q");
+    if (!box || !q) return;
+    const html = document.activeElement === q ? suggestHtml(q.value) : "";
+    box.innerHTML = html;
+    box.hidden = !html;
+    q.setAttribute("aria-expanded", String(!!html));
+  }
+  function hideSuggest() {
+    const box = $("#suggest"), q = $("#q");
+    if (box) { box.hidden = true; box.innerHTML = ""; }
+    if (q) q.setAttribute("aria-expanded", "false");
+  }
+  // After a suggestion: empty search box, keyboard down, results from the top.
+  function afterPick() {
+    clearTimeout(qTimer);
+    bstate.q = "";
+    saveBrowse();
+    const q = $("#q");
+    if (q) { q.value = ""; q.blur(); }
+    hideSuggest();
+    updateResults();
+  }
+
+  // The row of filter chips under the search box. A group chip shows what is picked ("Italian +1")
+  // and opens a picker for that group; Saved and Ingredients only switch on and off.
+  function fbarHtml() {
+    const n = activeFilters().length;
+    const group = (g) => {
+      const sel = bstate[FIELD[g]];
+      const label = sel.length ? groupLabel(g, sel[0]) + (sel.length > 1 ? " +" + (sel.length - 1) : "") : GROUP_TITLE[g];
+      return '<button class="chip' + (sel.length ? " on" : "") + '" type="button" data-act="fGroup" data-g="' + g + '" aria-haspopup="dialog">' +
+        (sel.length ? '<span class="sr">' + GROUP_TITLE[g] + ": </span>" : "") + esc(label) + icon("chevDown") + "</button>";
+    };
+    // Ingredient and creator filters come from search suggestions; tapping one removes it.
+    const rm = (g, v, label) => '<button class="chip on" type="button" data-act="rmChip" data-g="' + g + '" data-v="' + esc(v) +
+      '" aria-label="Remove filter ' + esc(label) + '">' + esc(label) + icon("x") + "</button>";
+    return (n ? '<button class="chip plain" type="button" data-act="fClearAll">' + icon("x") + "Clear</button>" : "") +
+      bstate.ings.map((v) => rm("ing", v, "with " + v)).join("") + bstate.authors.map((v) => rm("author", v, "@" + v)).join("") +
+      Object.keys(FIELD).map(group).join("") +
+      '<button class="chip" type="button" data-act="fSavedChip" aria-pressed="' + bstate.savedOnly + '">' + icon("heart") + "Saved</button>";
   }
 
   // Updates the results, count, filter badge and pills in place, so the search box keeps focus
@@ -2037,8 +2717,8 @@
     el.innerHTML = res.html;
     if (!keepPage) {
       // New search or filter: show its first results, just under the search bar (only ever scrolls up).
-      const bar = $("#bbar");
-      const y = window.scrollY + el.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : 0);
+      const bar = $("#bbar"), top = $("#rhead") || el;
+      const y = window.scrollY + top.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : 0);
       if (y < window.scrollY) window.scrollTo(0, Math.max(0, y));
     }
     watchMore();
@@ -2049,9 +2729,9 @@
     fb.innerHTML = filterBtnInner();
     fb.classList.toggle("on", n > 0);
     fb.setAttribute("aria-label", n ? "Filters, " + n + " on" : "Filters");
-    const pills = $("#pills");
-    pills.innerHTML = pillsHtml();
-    pills.hidden = !n;
+    const fbar = $("#fbar"), x = fbar.scrollLeft;
+    fbar.innerHTML = fbarHtml();
+    fbar.scrollLeft = x;
   }
 
   function viewBrowse() {
@@ -2059,56 +2739,62 @@
     const res = browseResults();
     const s = sortDef(bstate.sort);
     const n = activeFilters().length;
-    return head("Browse", '<span id="bcount">' + esc(res.count) + "</span>", addBtn) + offlineNote() +
+    return head("Browse", "", addBtn) + offlineNote() +
       '<div class="browse-bar" id="bbar">' +
         '<div class="search-row">' +
           '<label class="search">' + icon("browse") +
-            '<input id="q" type="search" value="' + esc(bstate.q) + '" placeholder="Search recipes or ingredients" ' +
-            'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search">' +
+            '<input id="q" type="search" role="combobox" value="' + esc(bstate.q) + '" placeholder="Search recipes" ' +
+            'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search recipes, ingredients, cuisines" ' +
+            'aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">' +
             '<button class="clear" id="qclear" type="button" data-act="clearSearch" aria-label="Clear search"' +
             (bstate.q ? "" : " hidden") + ">" + icon("x") + "</button>" +
           "</label>" +
           '<button class="icon-btn filter-btn' + (n ? " on" : "") + '" id="fbtn" type="button" data-act="openFilters" aria-haspopup="dialog" ' +
             'aria-label="' + (n ? "Filters, " + n + " on" : "Filters") + '">' + filterBtnInner() + "</button>" +
+          '<div class="suggest" id="suggest" role="region" aria-label="Suggestions" hidden></div>' +
         "</div>" +
-        '<div class="toolbar">' +
-          '<button class="chip" type="button" data-act="ingOnly" aria-pressed="' + bstate.ing + '">Ingredients only</button>' +
-          '<span class="grow"></span>' +
-          '<label class="chip select">' + icon("sort") + '<span id="sortLabel">' + esc(s[1]) + "</span>" + icon("chevDown") +
-            '<select id="sort" aria-label="Sort">' +
-            SORTS.map(([k, label]) => '<option value="' + k + '"' + (k === s[0] ? " selected" : "") + ">" + esc(label) + "</option>").join("") +
-            "</select></label>" +
-        "</div>" +
-        '<div class="pills" id="pills"' + (n ? "" : " hidden") + ">" + pillsHtml() + "</div>" +
+        '<div class="fbar" id="fbar" role="group" aria-label="Filters">' + fbarHtml() + "</div>" +
       "</div>" +
-      '<h2 class="sr">Results</h2><div id="results">' + res.html + "</div>";
+      '<div class="res-head" id="rhead"><h2 class="sr">Results</h2><span class="count" id="bcount">' + esc(res.count) + "</span>" +
+        '<span class="grow"></span>' +
+        '<label class="chip select">' + icon("sort") + '<span id="sortLabel">' + esc(s[1]) + "</span>" + icon("chevDown") +
+          '<select id="sort" aria-label="Sort">' +
+          SORTS.map(([k, label]) => '<option value="' + k + '"' + (k === s[0] ? " selected" : "") + ">" + esc(label) + "</option>").join("") +
+          "</select></label>" + layoutSelect() +
+      "</div>" +
+      '<div id="results">' + res.html + "</div>";
   }
 
   /* ----- filter sheet ----- */
+  // One group's chips; with a title in the full filter sheet, without one in its own picker.
+  function chipGroup(g, title) {
+    const list = facet(g);
+    if (!list.length) return "";
+    const sel = bstate[FIELD[g]];
+    return '<section class="fgroup">' + (title ? "<h3>" + title + "</h3>" : "") + '<div class="chip-wrap">' + list.map(([v, c]) => {
+      const on = sel.includes(v);
+      return '<button class="chip" type="button" data-act="fChip" data-g="' + g + '" data-v="' + esc(v) + '" aria-pressed="' + on + '"' +
+        (!on && !c ? " disabled" : "") + ">" + esc(groupLabel(g, v)) + " <small>" + c + "</small></button>";
+    }).join("") + "</div></section>";
+  }
+
   function filterSheetBody() {
-    const chipGroup = (g, title) => {
-      const list = facet(g);
-      if (!list.length) return "";
-      const sel = bstate[FIELD[g]];
-      return '<section class="fgroup"><h3>' + title + '</h3><div class="chip-wrap">' + list.map(([v, c]) => {
-        const on = sel.includes(v);
-        return '<button class="chip" type="button" data-act="fChip" data-g="' + g + '" data-v="' + esc(v) + '" aria-pressed="' + on + '"' +
-          (!on && !c ? " disabled" : "") + ">" + esc(v) + " <small>" + c + "</small></button>";
-      }).join("") + "</div></section>";
-    };
     const savedCount = pool("saved").filter((r) => saved.has(r._id)).length;
     const reviewCount = recipes.filter((r) => r.needs_review).length;
-    return chipGroup("cuisine", "Cuisine") + chipGroup("type", "Type") +
+    return Object.keys(FIELD).map((g) => chipGroup(g, GROUP_TITLE[g])).join("") +
       '<section class="fgroup">' +
         switchRow("fSaved", "Saved only", bstate.savedOnly, String(savedCount)) +
         (reviewCount ? switchRow("fReview", "Show recipes that need review", bstate.review, String(reviewCount)) : "") +
       "</section>";
   }
 
-  function filterSheetFoot() {
+  // g: the group of a one-group picker, whose Clear only clears that group.
+  function filterSheetFoot(g) {
     const n = pool().length;
-    return '<button class="btn ghost" type="button" data-act="fClear"' + (activeFilters().length ? "" : " disabled") + ">Clear all</button>" +
-      '<button class="btn" type="button" data-act="closeSheet">' + (n ? "Show " + plural(n, "recipe") : "No matches") + "</button>";
+    const any = g ? bstate[FIELD[g]].length : activeFilters().length;
+    return '<button class="btn ghost" type="button" data-act="fClear"' + (g ? ' data-g="' + g + '"' : "") + (any ? "" : " disabled") + ">" +
+      (g ? "Clear" : "Clear all") + "</button>" +
+      '<button class="btn wide" type="button" data-act="closeSheet">' + (n ? "Show " + plural(n, "recipe") : "No matches") + "</button>";
   }
 
   // After any filter change: remember it, update Browse behind the sheet and redraw the sheet.
@@ -2119,11 +2805,166 @@
   }
 
   /* ----- saved ----- */
+  // The collection shown on the Saved tab ("" for every saved recipe), remembered on this device.
+  let savedColl = (() => { const v = store.get("savedColl", ""); return typeof v === "string" ? v : ""; })();
+  const savedList = () => recipes.filter((r) => saved.has(r._id)).sort((a, b) => (saved.map[b._id] || 0) - (saved.map[a._id] || 0));
   function viewSaved() {
     // Most recently saved first. Saved codes whose recipe is no longer in recipes.json are skipped.
-    const list = recipes.filter((r) => saved.has(r._id)).sort((a, b) => (saved.map[b._id] || 0) - (saved.map[a._id] || 0));
-    if (!list.length) return head("Saved") + '<div class="state"><b>No saved recipes yet</b>Tap the heart on any recipe to keep it here.</div>';
-    return head("Saved", esc(plural(list.length, "recipe"))) + grid(list);
+    const all = savedList();
+    const c = colls.get(savedColl);
+    if (!c) savedColl = "";
+    if (!all.length && !colls.list.length) {
+      return head("Saved") + '<div class="state"><b>No saved recipes yet</b>Tap the heart on any recipe to keep it here.' +
+        '<div class="state-act"><button class="btn ghost" type="button" data-act="collNew">' + icon("plus") + "New collection</button></div></div>";
+    }
+    const chip = (id, name, n) => '<button class="chip" type="button" data-act="collShow" data-c="' + esc(id) + '" aria-pressed="' + (savedColl === id) + '">' +
+      esc(name) + " <small>" + n + "</small></button>";
+    const bar = '<div class="coll-bar" role="group" aria-label="Collections">' + chip("", "All saved", all.length) +
+      colls.list.map((x) => chip(x.id, x.name, colls.recipes(x).length)).join("") +
+      '<button class="chip" type="button" data-act="collNew">' + icon("plus") + "New collection</button></div>";
+    if (c) {
+      const list = colls.recipes(c);
+      return head("Saved", esc(c.name + " \u00b7 " + plural(list.length, "recipe")), '<div class="head-btns">' + layoutSelect() +
+          '<button class="icon-btn small" type="button" data-act="collMenu" aria-label="Rename or delete ' + esc(c.name) + '">' + icon("more") + "</button></div>") +
+        bar + '<div class="coll-acts"><button class="btn ghost" type="button" data-act="collPick">' + icon("plus") + "Add recipes</button></div>" +
+        (list.length ? '<h2 class="sr">Recipes</h2>' + grid(list) : '<div class="state"><b>Nothing in ' + esc(c.name) + " yet</b>Tap Add recipes, or open a recipe and choose Collections in its menu.</div>");
+    }
+    return head("Saved", esc(plural(all.length, "recipe")), '<div class="head-btns">' + layoutSelect() + "</div>") + bar +
+      (all.length ? '<h2 class="sr">Recipes</h2>' + grid(all) : '<div class="state"><b>No saved recipes yet</b>Tap the heart on any recipe to keep it here.</div>');
+  }
+
+  // Collections of one recipe: tick the ones it belongs to, or make a new one. rid null: only make one.
+  let collTarget = null, planMoving = -1;
+  function openCollSheet(rid) {
+    collTarget = rid;
+    openSheet({
+      title: rid ? "Collections" : "New collection",
+      body: collBody,
+      foot: () => '<button class="btn wide" type="button" data-act="closeSheet">Done</button>',
+      onClose: () => { collTarget = null; refresh(); },
+    });
+    if (!rid || !colls.list.length) { const el = $("#collName"); if (el) el.focus(); }
+  }
+  function collBody() {
+    const r = collTarget && byId.get(collTarget);
+    const rows = r ? colls.list.map((c) => {
+      const on = c.ids.includes(r._id);
+      return '<button class="pick-row" type="button" role="checkbox" aria-checked="' + on + '" data-act="collToggle" data-c="' + esc(c.id) + '">' +
+        '<span class="mini-ic">' + icon("folder") + '</span><span class="pick-txt"><b>' + esc(c.name) + "</b><small>" +
+        plural(colls.recipes(c).length, "recipe") + '</small></span><span class="box" aria-hidden="true"></span></button>';
+    }).join("") : "";
+    return (r ? '<p class="sheet-note">' + esc(r.name) + "</p>" : "") +
+      (rows ? '<div class="pick-list">' + rows + "</div>" : '<p class="sheet-note">Group recipes, such as Weeknight or Guests. ' +
+        "Collections are kept on this device, like your saved recipes.</p>") +
+      '<div class="coll-new"><input class="ed-in" id="collName" maxlength="40" autocomplete="off" placeholder="New collection" aria-label="Name of a new collection">' +
+      '<button class="btn" type="button" data-act="collCreate">Add</button></div>';
+  }
+
+  // Picks recipes for a day of the plan or a collection: a search box, then saved and recently opened
+  // recipes (or the recipes whose name matches). p: { title, on(id), toggle(id) -> on }.
+  let picker = null, pickTimer = 0;
+  function openPicker(p) {
+    picker = Object.assign({ q: "" }, p);
+    openSheet({
+      title: p.title,
+      body: () => '<label class="pick-search">' + icon("browse") + '<input id="pickQ" type="search" autocomplete="off" ' +
+        'placeholder="Search recipes" aria-label="Search recipes" value="' + esc(picker.q) + '"></label><div id="pickRes">' + pickerRes() + "</div>",
+      foot: () => '<button class="btn wide" type="button" data-act="closeSheet">Done</button>',
+      onClose: () => { picker = null; refresh(); },
+    });
+  }
+  function pickRow(r) {
+    const [c1, c2, ic] = coverStyle(r);
+    return '<button class="pick-row" type="button" role="checkbox" aria-checked="' + picker.on(r._id) + '" data-act="pickToggle" data-id="' + esc(r._id) + '">' +
+      '<span class="mini-cover" style="--c1:' + c1 + ";--c2:" + c2 + '">' + icon(ic) + '</span><span class="pick-txt"><b>' + esc(r.name) + "</b><small>" +
+      esc([r.cuisine, timeEst(r), r.author && "@" + r.author].filter(Boolean).join(" \u00b7 ")) + '</small></span><span class="box" aria-hidden="true"></span></button>';
+  }
+  function pickerRes() {
+    const groupOf = (title, list) => (list.length ? '<h3 class="pick-h">' + title + '</h3><div class="pick-list">' + list.map(pickRow).join("") + "</div>" : "");
+    const q = fold(picker.q).trim();
+    if (q) {
+      const terms = q.split(/[^a-z0-9]+/).filter(Boolean);
+      const hits = recipes.filter((r) => terms.every((t) => r._nameW.some((w) => w.startsWith(t))));
+      return hits.length ? groupOf(hits.length > 60 ? "First 60 of " + hits.length : plural(hits.length, "recipe"), hits.slice(0, 60))
+        : '<p class="sheet-note">No recipe name matches \u201c' + esc(picker.q.trim()) + "\u201d.</p>";
+    }
+    const sv = savedList();
+    const rc = recentIds.map((id) => byId.get(id)).filter((r) => r && !saved.has(r._id));
+    return (groupOf("Saved", sv) + groupOf("Recently opened", rc)) || '<p class="sheet-note">Search for a recipe by name.</p>';
+  }
+
+  /* ----- week plan ----- */
+  const PLAN_DAYS = 7;
+  // ["Today", "Wednesday 17 Dec"], ["Friday 19 Dec", ""], ["Any day", ""].
+  function dayName(day) {
+    if (!day) return ["Any day", ""];
+    const [y, m, d] = day.split("-").map(Number);
+    const long = new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
+    const next = PLAN.days(new Date(), 2);
+    return day === next[0] ? ["Today", long] : day === next[1] ? ["Tomorrow", long] : [long, ""];
+  }
+  const dayText = (day) => dayName(day)[0];
+  // For the day buttons: ["Today", "17 Dec"], ["Friday", "19 Dec"], ["Any day", ""].
+  function dayShort(day) {
+    if (!day) return ["Any day", ""];
+    const [y, m, d] = day.split("-").map(Number), dt = new Date(y, m - 1, d);
+    const t = dayName(day)[0];
+    return [t === "Today" || t === "Tomorrow" ? t : dt.toLocaleDateString("en-GB", { weekday: "long" }),
+      dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })];
+  }
+  function viewPlan() {
+    const today = plan.today(), list = plan.list;
+    const later = [...new Set(list.map((e) => e.day).filter((d) => d && d >= today))];
+    const days = [...new Set(PLAN.days(new Date(), PLAN_DAYS).concat(later))].sort().concat([""]);
+    const row = ([e, i]) => {
+      const r = byId.get(e.id), d = !r && deletedById.get(e.id);
+      const name = r ? r.name : d ? d.name : "A recipe that is no longer in the library";
+      const [c1, c2, ic] = r ? coverStyle(r) : ["#9a8b7c", "#7d6f62", "dish"];
+      const main = '<span class="mini-cover" style="--c1:' + c1 + ";--c2:" + c2 + '">' + icon(ic) + '</span><span class="pick-txt"><b>' + esc(name) + "</b><small>" +
+        esc(r ? [r.cuisine, r.type, timeEst(r)].filter(Boolean).join(" \u00b7 ") : d ? "Recipe deleted" : "") + "</small></span>";
+      return '<li class="plan-row">' + (r ? '<a class="plan-link" href="#/r/' + encodeURIComponent(r._id) + '">' + main + "</a>" : '<div class="plan-link">' + main + "</div>") +
+        '<button class="icon-btn small" type="button" data-act="planMove" data-i="' + i + '" aria-label="Move ' + esc(name) + ' to another day">' + icon("calendar") + "</button>" +
+        '<button class="icon-btn small" type="button" data-act="planRm" data-i="' + i + '" aria-label="Remove ' + esc(name) + " from " + esc(dayText(e.day)) + '">' + icon("x") + "</button></li>";
+    };
+    const entries = (test) => list.map((e, i) => [e, i]).filter(([e]) => test(e));
+    const section = (key, title, small, rows, btn) => '<section class="plan-day" aria-labelledby="pd-' + key + '"><div class="plan-day-head"><h2 id="pd-' + key + '">' +
+      esc(title) + (small ? " <small>" + esc(small) + "</small>" : "") + "</h2>" + btn + "</div>" +
+      (rows.length ? '<ul class="plan-list">' + rows.map(row).join("") + "</ul>" : '<p class="plan-empty">Nothing planned</p>') + "</section>";
+    const past = entries((e) => PLAN.past(e, today));
+    const up = PLAN.upcoming(list, today).filter(([id]) => byId.has(id));
+    const n = up.length;
+    const top = '<div class="plan-top">' +
+      '<button class="btn" type="button" data-act="planToList"' + (n ? "" : " disabled") + ">" + icon("list") +
+        (n ? "Add " + plural(n, "recipe") + " to the shopping list" : "Add to the shopping list") + "</button>" +
+      '<p class="plan-note">' + (list.length ? "Adds the ingredients of every recipe from today on. A recipe planned on two days is added at twice the amounts."
+        : "Plan what to cook in the coming days: tap Add next to a day, or Plan on a recipe page. Then add everything to the shopping list in one go.") + "</p></div>";
+    return head("Week plan", esc(n ? plural(n, "recipe") + " to cook" : "Nothing planned yet")) + top +
+      (past.length ? section("past", "Earlier", "", past, '<button class="chip" type="button" data-act="planClearPast">Clear</button>') : "") +
+      days.map((d) => {
+        const [title, small] = dayName(d);
+        return section(d || "any", title, small, entries((e) => e.day === d),
+          '<button class="chip" type="button" data-act="planAdd" data-day="' + d + '" aria-label="Add a recipe to ' + esc(dayText(d)) + '">' + icon("plus") + "Add</button>");
+      }).join("");
+  }
+  // Days to choose from: the next week and "Any day". mode "toggle" (a recipe on several days) or "move".
+  function dayButtons(isOn, act) {
+    return '<div class="day-grid">' + PLAN.days(new Date(), PLAN_DAYS).concat([""]).map((d) => {
+      const [t, small] = dayShort(d);
+      return '<button class="day-btn" type="button" data-act="' + act + '" data-day="' + d + '" aria-pressed="' + isOn(d) + '"><b>' + esc(t) + "</b>" +
+        (small ? "<small>" + esc(small) + "</small>" : "") + "</button>";
+    }).join("") + "</div>";
+  }
+  // From a recipe page: tick the days to cook it.
+  let planTarget = null;
+  function openPlanSheet(r) {
+    planTarget = r._id;
+    openSheet({
+      title: "Plan this recipe",
+      body: () => '<p class="sheet-note">' + esc(r.name) + " \u00b7 pick one or more days.</p>" +
+        dayButtons((d) => PLAN.has(plan.list, r._id, d), "planDay"),
+      foot: () => '<a class="btn ghost" href="#/plan">Open plan</a><button class="btn wide" type="button" data-act="closeSheet">Done</button>',
+      onClose: () => { planTarget = null; refresh(); },
+    });
   }
 
   /* ----- shopping list ----- */
@@ -2164,19 +3005,23 @@
       "</div>" + tripNote();
     if (listView === "combined") {
       // One flat list: the same ingredient from several recipes is one entry with the amounts added up.
-      // Ticking an entry ticks every list line behind it.
+      // Ticking an entry ticks every list line behind it. Water, salt and pepper come last, under their own
+      // heading, and are not counted as items to buy.
       const list = SHOP.combine(shop.groups);
-      const left = list.filter((e) => !e.done).length;
-      const rows = list.map((e) => {
+      const buy = list.filter((e) => !e.home), home = list.filter((e) => e.home);
+      const left = buy.filter((e) => !e.done).length;
+      const row = (e) => {
         const refs = e.refs.map((x) => x[0] + ":" + x[1]).join(",");
         return '<li><button class="ing' + (e.done ? " on" : "") + '" type="button" role="checkbox" aria-checked="' + e.done +
           '" data-act="tickComb" data-r="' + refs + '"><span class="box" aria-hidden="true"></span><span class="txt">' +
           '<span class="cname">' + esc(e.name) + "</span>" + (e.amount ? " \u2014 " + esc(e.amount) : "") +
           (shop.groups.length > 1 ? '<span class="csrc">' + esc(e.sources.join(", ")) + "</span>" : "") +
           "</span></button></li>";
-      }).join("");
+      };
       return head("Shopping list", esc(left ? plural(left, "item") + " to buy" : "All done")) + sw + actions +
-        '<ul class="ings">' + rows + "</ul>";
+        (buy.length ? '<ul class="ings">' + buy.map(row).join("") + "</ul>" : "") +
+        (home.length ? '<section class="lgroup home"><h2 class="lgroup-head"><span class="gname">Usually at home</span></h2>' +
+          '<ul class="ings">' + home.map(row).join("") + "</ul></section>" : "");
     }
     const groups = shop.groups.map((g, gi) => {
       const name = esc(g.name || "Recipe");
@@ -2213,7 +3058,7 @@
           : '<button class="btn ghost" type="button" data-act="tokAdd">Add token</button>') + "</div></section>";
   }
 
-  // Everything under the "rb." prefix: saved recipes, ticks, shopping list, recent, preferences.
+  // Everything under the "rb." prefix: saved recipes, collections, week plan, ticks, shopping list, recent, preferences.
   function exportData() {
     const data = {};
     store.keys().forEach((k) => { data[k] = store.get(k, null); });
@@ -2248,7 +3093,7 @@
       toast("That file is not a recipes backup");
       return;
     }
-    if (!confirm("Replace the saved recipes, ticks and shopping list on this device with this backup?")) return;
+    if (!confirm("Replace the saved recipes, collections, week plan, ticks and shopping list on this device with this backup?")) return;
     store.keys().forEach((k) => store.remove(k));
     Object.keys(obj.data).forEach((k) => { if (/^[A-Za-z]+$/.test(k)) store.set(k, obj.data[k], true); });
     askPersist();
@@ -2319,6 +3164,19 @@
     return r._plat === "instagram" ? ["Instagram", "insta"] : r._plat === "tiktok" ? ["TikTok", "tiktok"] : ["Website", "globe"];
   }
 
+  // "Plan", "Today", "Friday", "2 days".
+  function planLabel(r) {
+    const ds = plan.daysOf(r._id);
+    return !ds.length ? "Plan" : ds.length > 1 ? plural(ds.length, "day") : dayShort(ds[0])[0];
+  }
+  // "In Weeknight, Guests" under the buttons, each opening that collection on the Saved tab.
+  function collLine(r) {
+    const cs = colls.of(r._id);
+    if (!cs.length) return "";
+    return '<p class="r-colls">' + icon("folder") + "<span>In " + cs.map((c) =>
+      '<button class="link-btn" type="button" data-act="collGo" data-c="' + esc(c.id) + '">' + esc(c.name) + "</button>").join(", ") + "</span></p>";
+  }
+
   function viewRecipe(id) {
     const r = byId.get(id);
     const backBtn = '<button class="back" type="button" data-act="back">' + icon("back") + "Back</button>";
@@ -2387,9 +3245,12 @@
       '<div class="r-actions">' +
         '<button class="act-btn" type="button" data-act="save" data-id="' + esc(r._id) + '" aria-pressed="' + saved.has(r._id) + '">' +
           icon("heart") + '<span class="when-off">Save</span><span class="when-on">Saved</span></button>' +
-        '<button class="act-btn" type="button" data-act="share">' + icon("share") + "Share</button>" +
-        (link ? '<a class="act-btn" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + icon(link[1]) + esc(link[0]) + "</a>" : "") +
-      "</div>" + (times ? '<p class="r-times">' + esc(times) + "</p>" : "") +
+        '<button class="act-btn' + (plan.daysOf(r._id).length ? " on" : "") + '" type="button" data-act="planOpen" aria-haspopup="dialog">' + icon("calendar") +
+          esc(planLabel(r)) + "</button>" +
+        '<button class="act-btn icon-only" type="button" data-act="share" title="Share">' + icon("share") + '<span class="sr">Share</span></button>' +
+        (link ? '<a class="act-btn icon-only" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="Open on ' + esc(link[0]) + '">' + icon(link[1]) +
+          '<span class="sr">Open on ' + esc(link[0]) + "</span></a>" : "") +
+      "</div>" + collLine(r) + (times ? '<p class="r-times">' + esc(times) + "</p>" : "") +
       pendingNote(r) +
       (r.needs_review ? '<div class="note-review">This recipe needs review: some amounts or steps may be missing. Gaps are marked TBD.</div>' : "") +
       '<div class="seg" role="tablist" aria-label="Recipe sections">' +
@@ -2493,7 +3354,7 @@
 
   // The editable part of a recipe, in the same shape the bot compares (edits.view in Python).
   const editView = (r) => ({
-    name: r.name, cuisine: r.cuisine, type: r.type, time: r.time,
+    name: r.name, cuisine: r.cuisine, type: r._rawType, time: r.time,
     ingredients: r.ingredients.slice(), steps: r.steps.slice(), needs_review: r.needs_review,
   });
   const tidy = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
@@ -3349,8 +4210,8 @@
     }
   }
 
-  const VIEWS = { "": viewHome, browse: viewBrowse, saved: viewSaved, list: viewList, r: viewRecipe, history: viewHistory };
-  const TABS = [["", "Home", "home"], ["browse", "Browse", "browse"], ["saved", "Saved", "heart"], ["list", "List", "list"]];
+  const VIEWS = { "": viewHome, browse: viewBrowse, saved: viewSaved, plan: viewPlan, list: viewList, r: viewRecipe, history: viewHistory };
+  const TABS = [["", "Home", "home"], ["browse", "Browse", "browse"], ["saved", "Saved", "heart"], ["plan", "Plan", "calendar"], ["list", "List", "list"]];
 
   function renderTabs() {
     const active = current.name === "r" ? null : current.name;
@@ -3467,7 +4328,10 @@
   // Shopping list as plain text, only the items still to buy, in the view that is on screen.
   function listText() {
     if (listView === "combined") {
-      return SHOP.combine(shop.groups).filter((e) => !e.done).map((e) => "- " + e.text).join("\n");
+      const list = SHOP.combine(shop.groups).filter((e) => !e.done);
+      const lines = (l) => l.map((e) => "- " + e.text).join("\n");
+      const buy = list.filter((e) => !e.home), home = list.filter((e) => e.home);
+      return [lines(buy), home.length ? "Usually at home\n" + lines(home) : ""].filter(Boolean).join("\n\n");
     }
     return shop.groups.map((g) => {
       const items = g.items.filter((it) => !it.c);
@@ -3500,11 +4364,70 @@
       // Lists that depend on saved state are redrawn so the card disappears straight away.
       if (current.name === "saved") refresh();
       else if (current.name === "browse" && bstate.savedOnly) updateResults(true);
-      toast(on ? "Saved" : "Removed from Saved");
+      toast(on ? "Saved" : "Removed from Saved", on ? { label: "Add to collection", fn: () => openCollSheet(id) } : null);
     },
-    ingOnly(el) {
-      bstate.ing = !bstate.ing;
-      el.setAttribute("aria-pressed", String(bstate.ing));
+    // Home search box: opens Browse within this tap, so the search box can take the focus and iOS shows the keyboard.
+    homeSearch() {
+      clearTimeout(qTimer);
+      Object.assign(bstate, browseDefault(), { sort: bstate.sort });
+      saveBrowse();
+      scrolls.browse = 0;
+      histIdx++;
+      history.pushState({ idx: histIdx }, "", "#/browse");
+      route();
+      const q = $("#q");
+      if (q) q.focus();
+    },
+    // Search suggestions.
+    sgPick(el) {
+      const g = el.dataset.k, v = el.dataset.v, list = bstate[FLISTS[g]];
+      if (!list || !v) return;
+      if (!list.includes(v)) list.push(v);
+      afterPick();
+    },
+    sgAllIngs(el) {
+      searchTerms(el.dataset.v).forEach((w) => { if (!bstate.ings.includes(w)) bstate.ings.push(w); });
+      afterPick();
+    },
+    sgRecipe(el) {
+      rememberSearch($("#q") ? $("#q").value : bstate.q);
+      hideSuggest();
+      go("#/r/" + encodeURIComponent(el.dataset.v));
+    },
+    sgRecent(el) {
+      clearTimeout(qTimer);
+      const q = $("#q");
+      bstate.q = el.dataset.v;
+      if (q) { q.value = bstate.q; q.blur(); }
+      rememberSearch(bstate.q);
+      saveBrowse();
+      hideSuggest();
+      updateResults();
+    },
+    // "Did you mean": swaps that word in the search box.
+    useHint(el) {
+      clearTimeout(qTimer);
+      const a = el.dataset.a, b = el.dataset.b;
+      bstate.q = bstate.q.split(/\s+/).map((w) => (fold(w) === a ? b : w)).join(" ");
+      const q = $("#q");
+      if (q) q.value = bstate.q;
+      saveBrowse();
+      updateResults();
+    },
+    sgForget(el) {
+      recentQ = recentQ.filter((x) => x !== el.dataset.v);
+      store.set("recentQ", recentQ, true);
+      showSuggest();
+    },
+    sgClearRecent() {
+      recentQ = [];
+      store.set("recentQ", recentQ, true);
+      showSuggest();
+    },
+    rmChip(el) {
+      const list = FLISTS[el.dataset.g];
+      if (!list) return;
+      bstate[list] = bstate[list].filter((x) => x !== el.dataset.v);
       saveBrowse();
       updateResults();
     },
@@ -3516,6 +4439,7 @@
       const q = $("#q");
       if (q) { q.value = ""; q.focus(); }
       updateResults();
+      showSuggest();
     },
     // Keeps the chosen sort; clears the search, Ingredients only and every filter.
     clearBrowse() {
@@ -3525,7 +4449,22 @@
       refresh();
     },
     openFilters() {
-      openSheet({ title: "Filters", body: filterSheetBody, foot: filterSheetFoot });
+      openSheet({ title: "Filters", body: filterSheetBody, foot: () => filterSheetFoot() });
+    },
+    fGroup(el) {
+      const g = el.dataset.g;
+      if (!FIELD[g]) return;
+      openSheet({ title: GROUP_TITLE[g], body: () => chipGroup(g, ""), foot: () => filterSheetFoot(g) });
+    },
+    fSavedChip() {
+      bstate.savedOnly = !bstate.savedOnly;
+      saveBrowse();
+      updateResults();
+    },
+    fClearAll() {
+      clearFilters();
+      saveBrowse();
+      updateResults();
     },
     closeSheet() { closeSheet(); },
     fChip(el) {
@@ -3535,15 +4474,8 @@
       if (i >= 0) list.splice(i, 1); else list.push(el.dataset.v);
       afterFilter();
     },
-    rmFilter(el) {
-      const g = el.dataset.g, v = el.dataset.v;
-      if (FIELD[g]) bstate[FIELD[g]] = bstate[FIELD[g]].filter((x) => x !== v);
-      else if (g === "saved") bstate.savedOnly = false;
-      else if (g === "review") bstate.review = true;
-      afterFilter();
-    },
-    fClear() {
-      clearFilters();
+    fClear(el) {
+      clearFilters(FIELD[el.dataset.g] ? el.dataset.g : "");
       afterFilter();
     },
     // Recipe page. These update the page in place so the scroll position does not move.
@@ -3561,6 +4493,159 @@
       sel.clear(r._id);
       document.querySelectorAll(".ing.pickable.on").forEach((b) => { b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
       syncSel(r);
+    },
+    // Week plan.
+    planOpen() { const r = byId.get(current.arg); if (r) openPlanSheet(r); },
+    planDay(el) {
+      if (!planTarget) return;
+      PLAN.toggle(plan.list, planTarget, el.dataset.day);
+      plan.save();
+      renderSheet();
+    },
+    planAdd(el) {
+      const day = el.dataset.day;
+      openPicker({
+        title: day ? "Cook on " + dayText(day) : "Cook any day",
+        on: (id) => PLAN.has(plan.list, id, day),
+        toggle: (id) => { const on = PLAN.toggle(plan.list, id, day); plan.save(); return on; },
+      });
+    },
+    planRm(el) {
+      const i = +el.dataset.i, e = plan.list[i];
+      if (!e) return;
+      plan.list.splice(i, 1);
+      plan.save();
+      refresh();
+      const r = byId.get(e.id);
+      toast("Removed " + (r ? r.name : "the recipe") + " from " + dayText(e.day), {
+        label: "Undo", fn: () => { if (!PLAN.has(plan.list, e.id, e.day)) plan.list.splice(Math.min(i, plan.list.length), 0, e); plan.save(); refresh(); },
+      });
+    },
+    planMove(el) {
+      const i = +el.dataset.i, e = plan.list[i];
+      if (!e) return;
+      const r = byId.get(e.id);
+      planMoving = i;
+      openSheet({
+        title: "Move to another day",
+        body: () => (r ? '<p class="sheet-note">' + esc(r.name) + "</p>" : "") + dayButtons((d) => d === e.day, "planMoveTo"),
+        onClose: () => { planMoving = -1; },
+      });
+    },
+    planMoveTo(el) {
+      if (planMoving < 0) return;
+      PLAN.move(plan.list, planMoving, el.dataset.day);
+      plan.save();
+      closeSheet();
+      refresh();
+    },
+    planClearPast() {
+      const t = plan.today(), before = plan.list.slice();
+      plan.list = plan.list.filter((e) => !PLAN.past(e, t));
+      plan.save();
+      refresh();
+      toast("Cleared earlier days", { label: "Undo", fn: () => { plan.list = before; plan.save(); refresh(); } });
+    },
+    // Every recipe still to cook, into the shopping list: at its own amounts and units, times the
+    // number of days it is planned on.
+    planToList() {
+      let n = 0, items = 0, already = 0;
+      PLAN.upcoming(plan.list, plan.today()).forEach(([id, k]) => {
+        const r = byId.get(id);
+        if (!r) return;
+        const f = scaleOf(id) * k;
+        const res = shop.add(r, r.ingredients.map((x) => SHOP.scaleLine(x, f, units)));
+        n++;
+        items += res.added + res.unticked;
+        already += res.already;
+      });
+      if (!n) return;
+      renderTabs();
+      toast(items ? "Added " + plural(items, "item") + " from " + plural(n, "recipe") + (already ? " (" + already + " already there)" : "")
+        : "Everything is already on the shopping list", { label: "View list", fn: () => go("#/list") });
+    },
+    // Picker rows (a day of the plan, a collection).
+    pickToggle(el) {
+      if (!picker) return;
+      const on = picker.toggle(el.dataset.id);
+      document.querySelectorAll('.pick-row[data-act="pickToggle"]').forEach((b) => {
+        if (b.dataset.id === el.dataset.id) b.setAttribute("aria-checked", String(on));
+      });
+    },
+    // Collections.
+    collOpen() { const r = byId.get(current.arg); if (r) { closeSheet(true); openCollSheet(r._id); } },
+    collNew() { openCollSheet(null); },
+    collToggle(el) {
+      const c = colls.get(el.dataset.c);
+      if (!c || !collTarget) return;
+      colls.toggle(c, collTarget);
+      renderSheet();
+    },
+    collCreate() {
+      const inp = $("#collName");
+      const c = inp && colls.make(inp.value);
+      if (!c) { if (inp) inp.focus(); return; }
+      if (collTarget) {
+        if (!c.ids.includes(collTarget)) colls.toggle(c, collTarget);
+        renderSheet();
+        toast("Added to " + c.name);
+        return;
+      }
+      // From the Saved tab: show the new collection and pick its recipes straight away.
+      savedColl = c.id;
+      store.set("savedColl", savedColl, true);
+      closeSheet(true);
+      refresh();
+      ACTIONS.collPick();
+    },
+    collShow(el) {
+      savedColl = el.dataset.c || "";
+      store.set("savedColl", savedColl, true);
+      refresh();
+    },
+    collGo(el) {
+      savedColl = el.dataset.c || "";
+      store.set("savedColl", savedColl, true);
+      go("#/saved");
+    },
+    collPick() {
+      const c = colls.get(savedColl);
+      if (!c) return;
+      openPicker({ title: "Add to " + c.name, on: (id) => c.ids.includes(id), toggle: (id) => colls.toggle(c, id) });
+    },
+    collMenu() {
+      const c = colls.get(savedColl);
+      if (!c) return;
+      openSheet({
+        title: c.name,
+        body: () => '<label class="ed-field"><span>Name</span><input class="ed-in" id="collRename" maxlength="40" autocomplete="off" value="' + esc(c.name) + '"></label>' +
+          '<p class="sheet-note">Deleting the collection keeps its recipes in Saved.</p>',
+        foot: () => '<button class="btn danger" type="button" data-act="collDelete">Delete</button>' +
+          '<button class="btn wide" type="button" data-act="collRenameSave">Save name</button>',
+      });
+    },
+    collRenameSave() {
+      const c = colls.get(savedColl), inp = $("#collRename");
+      const n = inp ? inp.value.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+      if (!c || !n) return;
+      const other = colls.named(n);
+      if (other && other !== c) { toast("There is already a collection called " + other.name); return; }
+      c.name = n;
+      colls.save();
+      closeSheet();
+      refresh();
+    },
+    collDelete() {
+      const c = colls.get(savedColl);
+      if (!c || !confirm("Delete the collection " + c.name + "? Its recipes stay in Saved.")) return;
+      const i = colls.list.indexOf(c);
+      colls.list.splice(i, 1);
+      colls.save();
+      savedColl = "";
+      store.set("savedColl", "", true);
+      closeSheet();
+      refresh();
+      toast("Deleted " + c.name, { label: "Undo", fn: () => { colls.list.splice(i, 0, c); colls.save(); refresh(); } });
     },
     toastAct() {
       const a = toastAct;
@@ -3691,6 +4776,9 @@
     },
     // Home.
     typeTile(el) { browseWith({ types: [el.dataset.v] }); },
+    mainTile(el) { browseWith({ mains: [el.dataset.v] }); },
+    quickTile() { browseWith({ times: ["u30"] }); },
+    allCuisines() { homeAllCuisines = !homeAllCuisines; refresh(); },
     cuisineTile(el) { browseWith({ cuisines: [el.dataset.v] }); },
     seeNewest() { browseWith({ sort: "new" }); },
     // Next spotlight pick; only that row is redrawn and scrolled back to its start.
@@ -3739,6 +4827,7 @@
         title: "More",
         body: () => '<div class="more-list">' +
           (wake.supported ? '<div class="more-switch">' + switchRow("wakeSw", "Keep screen on", wake.on, "while a recipe is open") + "</div>" : "") +
+          item("collOpen", "folder", "Collections", "Add this recipe to a collection, such as Weeknight or Guests.") +
           item("editStart", "edit", "Edit recipe", "Change the name, cuisine, type, time, ingredients or steps.") +
           item("reread", "reread", "Read again",
             "Replace the ingredients and steps: from text you paste (such as a pinned comment), a recipe page, or let the bot read the post again.") +
@@ -3871,15 +4960,37 @@
   // Search box: short debounce, then update the results only.
   let qTimer = 0;
   document.addEventListener("input", (e) => {
+    if (e.target.id === "pickQ" && picker) {
+      picker.q = e.target.value;
+      clearTimeout(pickTimer);
+      pickTimer = setTimeout(() => { const el = $("#pickRes"); if (el && picker) el.innerHTML = pickerRes(); }, 120);
+      return;
+    }
     if (onEditInput(e.target)) return;
     if (e.target.id !== "q") return;
     const v = e.target.value;
     $("#qclear").hidden = !v;
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { bstate.q = v.trim(); saveBrowse(); updateResults(); }, 120);
+    // Suggestions first, then the results in a separate step, so neither holds up the next key press for long.
+    qTimer = setTimeout(() => {
+      showSuggest();
+      qTimer = setTimeout(() => { bstate.q = v.trim(); saveBrowse(); updateResults(); }, 0);
+    }, 120);
   });
+  // The search box: suggestions while it has focus; leaving it keeps the search in Recent searches.
+  document.addEventListener("focusin", (e) => { if (e.target.id === "q") { warmSearch(); showSuggest(); } });
+  document.addEventListener("focusout", (e) => {
+    if (e.target.id !== "q") return;
+    rememberSearch(e.target.value);
+    hideSuggest();
+  });
+  // A tap in the suggestions would otherwise move the focus off the search box (and hide them) first.
+  document.addEventListener("mousedown", (e) => { if (e.target.closest && e.target.closest("#suggest")) e.preventDefault(); });
   document.addEventListener("keydown", (e) => {
     if (e.target.id === "q" && e.key === "Enter") e.target.blur(); // hides the iOS keyboard
+    if (e.key === "Enter" && e.target.id === "collName") { e.preventDefault(); ACTIONS.collCreate(); }
+    if (e.key === "Enter" && e.target.id === "collRename") { e.preventDefault(); ACTIONS.collRenameSave(); }
+    if (e.key === "Enter" && e.target.id === "pickQ") e.target.blur();
     if (e.key === "Escape" && sheet) closeSheet();
     onEditKey(e);
   });
@@ -3894,6 +5005,18 @@
       units = e.target.value === "metric" || e.target.value === "us" ? e.target.value : "";
       store.set("units", units, true);
       refresh();
+    } else if (id === "layout") {
+      if (!LAYOUTS.some(([k]) => k === e.target.value)) return;
+      // Keep the recipe at the top of the screen where it is.
+      const bar = $("#bbar"), top = bar ? bar.getBoundingClientRect().bottom : 0;
+      const first = [...document.querySelectorAll(".grid .card")].find((c) => c.getBoundingClientRect().bottom > top + 1);
+      const href = first && first.querySelector("a").getAttribute("href");
+      const off = first ? Math.max(first.getBoundingClientRect().top, top) : 0;
+      layout = e.target.value;
+      store.set("layout", layout, true);
+      refresh();
+      const again = href && [...document.querySelectorAll(".grid .card a")].find((a) => a.getAttribute("href") === href);
+      if (again) window.scrollBy(0, again.closest(".card").getBoundingClientRect().top - off);
     } else if (id === "sort") {
       bstate.sort = sortDef(e.target.value)[0];
       $("#sortLabel").textContent = sortDef(bstate.sort)[1];

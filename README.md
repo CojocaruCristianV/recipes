@@ -107,6 +107,8 @@ tests/          Python tests: python -m unittest discover -s tests -t . -v
 scripts/check-site.mjs       checks the index.html script and recipes.json before publishing
 scripts/check-shopping.mjs   examples for the combined shopping list and the recipe page's 2x / metric / US amounts (node scripts/check-shopping.mjs)
 scripts/check-list.mjs       shopping list add / dedup / trip tests (node scripts/check-list.mjs)
+scripts/check-categories.mjs examples for the site's tidier types, main ingredients and time ranges (node scripts/check-categories.mjs)
+scripts/check-plan.mjs       week plan tests: days, planning on several days, moving, what goes to the list (node scripts/check-plan.mjs)
 ```
 
 ## Importing a list of recipes
@@ -228,9 +230,10 @@ Open the site from a **Home Screen icon** (Safari → Share → **Add to Home Sc
 
 | Tab | What it shows |
 |---|---|
-| **Home** | **Needs attention** (only when something does: recipes that failed or are stuck, and a reminder when the GitHub token is about to expire), **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** tiles and **Types** chips. Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
+| **Home** | A **search box** (opens Browse ready to type), **Needs attention** (only when something does: recipes that failed or are stuck, and a reminder when the GitHub token is about to expire), **Planned for today** (when the week plan has something today), **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** (the 8 biggest; **All** shows the rest), **Main ingredient** chips and **Types** chips (plus *Up to 30 min*). Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
 | **Browse** | Every recipe with search, filters and sort. The **+** button adds a recipe from a link. |
-| **Saved** | Recipes you saved with the heart, most recently saved first. |
+| **Saved** | Recipes you saved with the heart, most recently saved first, and your **collections** (chips above the recipes). The layout chip works here too. |
+| **Plan** | The **week plan**: what to cook today and the next 6 days, plus *Any day*. One button adds it all to the shopping list. |
 | **List** | Your shopping list. The badge shows how many items are still to buy. |
 
 On a phone the tabs sit at the bottom; on a wide screen they move to a bar at the top.
@@ -238,13 +241,18 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 ### Search, filters and sort
 
 - **Search** looks at the name, cuisine, type, ingredients and the creator's username. Accents are ignored (`creme` finds *Crème Brûlée*), and every word you type must match. Matches are highlighted, and if a word only matched an ingredient, that ingredient is shown under the card.
-- **Ingredients only** searches the ingredients alone, and every word must appear in an ingredient. `garlic lemon` finds recipes that use both.
-- **Filters** (the sliders button) open a sheet with cuisine, type, *Saved only*, and *Show recipes that need review*. The number on each chip is how many recipes you would get. Active filters appear as pills under the search bar; tap a pill to remove it.
-- **Sort**: Newest, Oldest, A-Z, Fewest ingredients.
-- Search, filters and sort are remembered for your next visit.
+- **Suggestions** appear under the search box as you type: a cuisine, main ingredient, type, ingredient (*with chicken thighs*) or creator (*@name*) to add as a filter, and recipes whose name matches. `garlic lemon` also offers *with garlic + lemon*, which adds both as ingredient filters. The numbers are how many recipes you would get with the filters already on. With the box empty, it shows your **recent searches** (this device only; remove one with ×, or **Clear**).
+- **Typos**: a word that is in no recipe is swapped for the closest one that is (`spageti` shows *spaghetti*, with a note saying so). A word in only one or two recipes gets a *Did you mean* link when a close word is far more common.
+- **Filter chips** under the search box: **Cuisine**, **Main ingredient**, **Type** and **Time** (up to 30 min, 30 min to 1 h, over 1 h) each open a picker; the chip then shows what you picked (*Italian +1*). **Saved** switches on and off. Ingredient and creator filters from suggestions show as dark chips; tap one to remove it. **Clear** removes them all.
+- **Main ingredient** is worked out on the site from the name and the ingredients (chicken, pasta, pork, noodles, fish & seafood, beef, rice, beans & lentils, potatoes, mushrooms, tofu, eggs, lamb, turkey & duck). Stock, sauces, serving suggestions and optional lines don't count, so *chicken stock* is not chicken. Eggs only count when the name says so.
+- **Types** that mean the same thing are shown as one: *Main Course*, *Dinner* and *Beef* as **Main**, *Afternoon Kaffee* as **Dessert**. `recipes.json` keeps what the bot wrote, and **Edit** shows that.
+- The **sliders** button opens every filter in one sheet, plus *Saved only* and *Show recipes that need review*. The number on each chip is how many recipes you would get.
+- **Sort** (Newest, Oldest, A-Z, Fewest ingredients) and **layout** (List, Small, Medium or Large tiles) sit above the results. Medium shows about six recipes on a phone screen.
+- Search, filters, sort and layout are remembered for your next visit.
 
 ### Recipe page
 
+- A recipe without a photo opens with a short coloured band instead of a big picture, so the ingredients start higher up.
 - Covers are coloured by **cuisine** (Italian red, French indigo, Greek blue, Mexican green, Indian saffron...) with a cuisine icon. A cuisine without its own colour gets a fixed colour worked out from its name, plus the recipe type's icon.
 - Under the title: *by @creator* (opens their Instagram profile) and, when the recipe was taken from a website, *Recipe from site.com* (opens that page).
 - The facts row shows the estimated time (`~1 h 15 min`), number of ingredients and number of steps. Times come from captions or are guessed from the video, so they are shown with `~`.
@@ -253,8 +261,8 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 - **½× 1× 2× 3×** above the ingredients multiply the amounts (and the servings, when known). The units menu shows them **as written**, in **metric** (cups and ounces to ml and g) or in **US** units (ml and g to cups, spoons, oz and lb); teaspoons and tablespoons are kept in both. Oven temperatures in the steps are converted too (180 °C = 350 °F). Only amounts are changed; the rest of each line stays as written, and amounts inside the steps are not multiplied. **Add to shopping list** adds the amounts as shown. The multiplier is kept per recipe while the app is open; the units choice is remembered.
 - Amounts starting with `~` are estimates (usually read from a video) and are shown in grey. `TBD:` marks a missing detail and is highlighted; recipes with gaps also get a *Review* tag.
 - Servings and prep / cook time are shown when the source had them; a photo is shown when a recipe website provided one.
-- **Save**, **Share** (the iOS share sheet; on a computer the link is copied) and **Instagram** / **TikTok** / **Website** (opens the original).
-- **Keep screen on**, **Edit**, **Read again** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
+- **Save**, **Plan** (pick the days to cook it; the button then shows the day), **Share** (the round share icon: the iOS share sheet; on a computer the link is copied) and the round **Instagram** / **TikTok** / **Website** icon (opens the original). When the recipe is in collections, *In Weeknight, Guests* under the buttons opens them.
+- **Keep screen on**, **Collections**, **Edit**, **Read again** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
 - Each recipe has its own link (`…/recipes/#/r/<code>`), so a shared link opens straight on that recipe.
 - You come back to the same scroll position and tab when you return to a page.
 
@@ -273,16 +281,35 @@ The **Keep screen on** switch in the recipe page's **More** (⋯) menu stops the
 - A toast confirms *Added N items* (with **View list**), and the added rows show **On list**. Items already on the list are never added twice: adding one again only unticks it if you had ticked it off.
 - The List tab has two views and remembers which one you used last:
   - **By recipe**: items grouped by recipe. Adding the same recipe again does not create duplicates; an item you had ticked off is unticked instead. The × next to a recipe removes its whole group.
-  - **Combined**: one flat list, A-Z. The same ingredient from different recipes is one entry with the amounts added up (`Eggs — 5`). The recipes it comes from are shown under it in grey.
+  - **Combined**: one flat list, A-Z, showing how much to buy. The same ingredient from different recipes is one entry with the amounts added up (`Eggs — 5`). The recipes it comes from are shown under it. Water, salt and black pepper come last under **Usually at home**, and are not counted as items to buy.
 - How Combined matches ingredients:
-  - Case, accents, plurals, preparation words (chopped, minced, fresh...), brackets and anything after a comma are ignored, so `1 tablespoon of parsley`, `1 cup chopped parsley` and `a bunch of parsley` are all **Parsley**. A few names that mean the same thing are merged too (spring onions, green onions and scallions; parmesan cheese and parmesan; pepper and black pepper).
-  - Volumes (tsp, tbsp, cup, ml, l) and weights (g, kg, oz, lb) are converted and added; volume and weight are never mixed. Counted units (cloves, bunches, pinches, cans...) are added per unit, and vague amounts (to taste, for serving) come last: `Parsley — 1 cup + 1 tbsp + 1 bunch`, `Salt — 2 pinches + to taste`.
-  - Ranges count the larger number (`4-5 carrots` is 5). If any part is an estimate (`~`), the total is shown with `~`.
+  - Case, accents, plurals, preparation words (chopped, minced, fresh, cut into...), brackets and anything after a comma are ignored, so `1 tablespoon of parsley`, `1 cup chopped parsley` and `a bunch of parsley` are all **Parsley**. Names that mean the same thing are merged too: spring onions, green onions and scallions; parmesan cheese and parmesan; pepper and black pepper; basil leaves and basil (bay leaves stay bay leaves); any kind of water (hot, pasta cooking water...).
+  - Some things are listed the way they are bought: egg yolks and whites as **Eggs**, lemon and lime juice as lemons and limes (about 3 and 2 tbsp of juice each), garlic in cloves (a plain number, or 1 tsp minced, is a clove), chopped spring onion as spring onions (2 tbsp each), coconut milk in 400 ml cans, light soy sauce as soy sauce, cornflour as cornstarch, cooking / vegetable oil as neutral oil.
+  - Volumes (tsp, tbsp, cup, ml, l) and weights (g, kg, oz, lb) are converted and added. For about 50 common ingredient names the weight per cup is known (flour, sugar, butter, oils, water, milk, rice, parmesan...), so cups and grams of the same thing become one amount: a weight for solids, a volume for liquids.
+  - Totals are rounded to what you measure or buy: spoons up to the next 1/4 tsp or 1/2 tbsp, cups to the usual measuring cups, metric to 1, 5 or 10 g / ml, and counts up to whole items (half a lemon is 1 lemon). Just under a step counts, so 1 cup + 1 tbsp is `1 cup`; 1 tbsp + 1 1/2 tsp is `1 1/2 tbsp`.
+  - Notes (to taste, for serving) and tiny amounts (a pinch, a dash) only show when there is no other amount. `(optional)` shows only when every recipe says so. `~` is not shown.
+  - Unit words such as `T` (tbsp), `t` (tsp), `C` (cup), `pcs`, `no`, `btl`, block, portion, serving, tub, bag and bundle are understood.
+  - Ranges count the larger number (`4-5 carrots` is 5). `chicken or vegetable stock` is chicken stock.
   - `salt and pepper` becomes two entries. Lines it cannot read, such as `TBD:` lines, are listed as they are.
+  - **By recipe** always shows every line exactly as written.
 - Tap an item to tick it off. In Combined, ticking an entry ticks every line behind it.
 - **Shopping trips.** Ticks belong to a trip. While you shop, a banner shows *Shopping trip in progress · X of Y ticked*; ticks survive closing the app. A trip ends when you tap **Untick all** (keeps the items, unticks them), **Remove bought** (deletes ticked items) or **Start a new trip now**. If ticks are more than 6 hours old, the banner says they are from your last trip, and the first tick of the next trip unticks the old ones automatically. Each of these actions has an **Undo** in its toast.
 - Recipes you delete are marked *Recipe deleted* on the list rather than removed silently; tap × to remove them.
 - **Copy / Share** sends the items still to buy, in the view on screen, as plain text: the share sheet on a phone (Notes, Messages, Reminders), the clipboard on a computer.
+
+### Week plan
+
+- On a recipe page tap **Plan** and pick one or more days: today, the next 6 days, or **Any day**. Tap a day again to take it off.
+- The **Plan** tab lists each day with its recipes. **Add** next to a day opens a picker: your saved and recently opened recipes, or search by name; tick as many as you like. On a recipe row, the calendar icon moves it to another day and × removes it (with **Undo**).
+- **Add N recipes to the shopping list** adds the ingredients of every recipe from today on, at the amounts and units you last chose on its page. A recipe planned on two days is added at twice the amounts. Lines already on the list are not added twice.
+- Days that have passed move to **Earlier**; **Clear** removes them (with **Undo**). Nothing is deleted on its own.
+- The plan is kept on this device, like the shopping list, and is part of Export/Import.
+
+### Collections
+
+- Group recipes into collections such as *Weeknight* or *Guests*. After you save a recipe, the toast offers **Add to collection**; it is also under **More** (⋯) → **Collections** on a recipe page. Tick the collections it belongs to, or type a name to make a new one. A recipe added to a collection is saved too.
+- On the **Saved** tab, the chips switch between **All saved** and each collection. In a collection, **Add recipes** opens the same picker as the week plan, and the ⋯ button renames or deletes it (deleting keeps the recipes in Saved, with **Undo**). **New collection** makes one and lets you pick its recipes straight away.
+- Removing the heart does not take a recipe out of its collections.
 
 ### Adding a recipe from the site
 
@@ -370,9 +397,9 @@ A row goes away when the recipe is added after all, or when you tap **Dismiss** 
 
 ### Your saved data
 
-Saved recipes, ticks, the shopping list, recently opened recipes and your Browse settings are stored **only on the device and browser you use**, in `localStorage`. Nothing is sent to GitHub, and nothing syncs between devices.
+Saved recipes, collections, the week plan, ticks, the shopping list, recently opened recipes and your Browse settings are stored **only on the device and browser you use**, in `localStorage`. Nothing is sent to GitHub, and nothing syncs between devices.
 
-Because the site has no server of its own, **the shopping list and its trip are per device**: there is no cross-device sync. Use **Copy / Share** to send the list to another device, or Export/Import below.
+Because the site has no server of its own, **the shopping list, its trip and the week plan are per device**: there is no cross-device sync. Use **Copy / Share** to send the list to another device, or Export/Import below.
 
 The only exception is what you send yourself with **Edit**, **Read again**, **Delete** / **Restore** or **+**: those create issues in the repo. The GitHub token they use is stored under its own key (`recipes-token`), separate from the rest, and it is never exported.
 
