@@ -30,6 +30,11 @@
   "description": "Delete a deleted recipe for good (cannot be undone)"
  },
  {
+  "name": "cover",
+  "color": "c5def5",
+  "description": "Switch a recipe between its photo and the colour cover"
+ },
+ {
   "name": "queued",
   "color": "fbca04",
   "description": "Waiting to be processed"

@@ -643,7 +643,7 @@ class Processor:
             return self.process_edit(item, state, cuisines, types_)
         if item.kind == "reread":
             return self.process_reread(item, state, cuisines, types_)
-        if item.kind in ("delete", "restore", "purge"):
+        if item.kind in ("delete", "restore", "purge", "cover"):
             return self.process_delete(item, state)
         if not item.url:
             return Outcome(item, "failed", error="No link found in the issue. Share an Instagram post, a TikTok "
@@ -772,6 +772,19 @@ class Processor:
                 return store.REMOVE
 
             return out("ok", before=current, after={}, update=store.Update(item.canonical, purge))
+        if kind == "cover":
+            want = data.get("cover")
+            if want not in ("colour", ""):
+                return out("invalid", error="Unknown cover choice. Choose it again on the website.")
+            if want == "" and not current.get("image"):
+                return out("invalid", error="This recipe has no photo yet, so it keeps the colour cover.")
+
+            def set_cover(cur: dict) -> dict:
+                return {**cur, "cover": want}
+
+            after = Recipe.model_validate(set_cover(current)).to_json()
+            state[item.canonical] = after
+            return out("ok", before=current, after=after, update=store.Update(item.canonical, set_cover))
 
         def apply(cur: dict) -> dict:
             return edits.build_delete(cur, today) if kind == "delete" else edits.build_restore(cur)
@@ -1000,7 +1013,7 @@ class Processor:
             if idx >= limit or time.monotonic() - start > budget:
                 stopped = stopped or "budget"
                 break
-            if stopped and item.kind not in ("edit", "delete", "restore", "purge"):
+            if stopped and item.kind not in ("edit", "delete", "restore", "purge", "cover"):
                 continue  # Gemini stopped this run; these need no Gemini, the rest stays queued
             t0 = time.monotonic()
             out = self.process_one(item, known, cuisines, types_, state)
@@ -1232,7 +1245,7 @@ class Processor:
         return f"https://{owner.lower()}.github.io/{name}/#/r/{urlnorm.recipe_id(url)}"
 
     def _apply_success(self, o: Outcome) -> None:
-        if o.kind in ("delete", "restore", "purge"):
+        if o.kind in ("delete", "restore", "purge", "cover"):
             self._apply_delete_success(o)
             return
         if o.kind in ("edit", "reread"):
@@ -1293,6 +1306,12 @@ class Processor:
                      "It was removed from recipes.json and cannot be restored from the website. Sharing its "
                      "link again adds it as a new recipe."]
             site = ""
+        elif o.kind == "cover":
+            colour = r.get("cover") == "colour"
+            changed = before.get("cover", "") != r.get("cover", "")
+            lines = [f"### Cover: {r.get('name', '')}",
+                     ("It now shows the colour cover." if colour else "It now shows the photo.") if changed
+                     else "It already showed that cover, so nothing changed."]
         elif o.kind == "restore":
             changed = bool(before.get("deleted"))
             lines = [f"### Restored: {r.get('name', '')}",

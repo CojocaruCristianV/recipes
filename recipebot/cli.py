@@ -54,8 +54,17 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Check again the cuisine of N recipes saved with a broad one (Asian, Fusion...) "
                           "with one small Gemini call each, and list the proposed changes; writes nothing "
                           "unless --apply is given")
+    src.add_argument("--covers", type=int, metavar="N",
+                     help="Photo covers: for N Instagram recipes without a photo, download the post's cover "
+                          "photo, ask Gemini where the food is and crop around it; a preview in "
+                          ".covers-preview/ unless --apply is given")
+    p.add_argument("--recent", type=int, default=0, metavar="DAYS",
+                   help="With --covers: only recipes added in the last DAYS days (after each processing run)")
+    p.add_argument("--only", default="",
+                   help="With --covers: only these post codes (comma separated), e.g. DOFwHOeDkrU,CrS0cKog-jo")
     p.add_argument("--apply", action="store_true",
-                   help="With --reclassify: save the more specific cuisines to recipes.json (commit and push)")
+                   help="With --reclassify: save the more specific cuisines to recipes.json (commit and push). "
+                        "With --covers: commit the photos and recipes.json")
     p.add_argument("--reason", default="", help="With --migrate-drop: why the entries are dropped")
     p.add_argument("--spread", action="store_true",
                    help="With --migrate: take the links spread over the whole list (test batch)")
@@ -86,6 +95,24 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001
             log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
             return 1
+
+    if args.covers is not None:
+        from . import covers
+
+        only = [c.strip() for c in args.only.split(",") if c.strip()] or None
+        try:
+            out = covers.run(cfg, args.covers, apply=args.apply, only=only, recent_days=args.recent)
+        except PublishError as e:
+            log(status="error", error=sanitize(e))
+            return 3
+        except Exception as e:  # noqa: BLE001
+            log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
+            return 1
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"saved={out['saved']}\n")
+        return 0 if out["checked"] or not out["stopped"] else 1
 
     if args.reclassify is not None:
         from . import reclassify

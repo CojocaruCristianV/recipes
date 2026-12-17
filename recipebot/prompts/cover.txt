@@ -1,0 +1,12 @@
+This is the cover photo of a recipe video or post called "${name}".
+
+The photo will be cropped into a small tile on a recipe website, centred on the food.
+
+1. food_visible: true if the dish (finished, or the food being cooked) is clearly visible and
+   recognisable in the photo, big enough to fill a small tile once cropped. False if the photo
+   mostly shows a person, a face, hands without food, a title card, text, a logo, packaging,
+   or if the food is tiny, blurred or hidden.
+2. box: the tightest box around the food: [ymin, xmin, ymax, xmax] on a 0-1000 scale of the photo.
+   If several dishes are shown, the box covers the main one. Leave out people, text and
+   empty background. Use [0, 0, 1000, 1000] when no food is visible.
+3. reason: a few words on what the photo shows.

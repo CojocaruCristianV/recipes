@@ -50,7 +50,7 @@ jobs:
       contents: write
       issues: write
     outputs:
-      published: ${{ steps.run.outputs.published }}
+      published: ${{ steps.run.outputs.published == 'true' || (steps.covers.outputs.saved != '' && steps.covers.outputs.saved != '0') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -94,6 +94,17 @@ jobs:
           fi
           python -m recipebot --all-queued
           if [ "${first:-0}" != "0" ]; then echo "published=true" >> "$GITHUB_OUTPUT"; fi
+
+      # A photo cropped around the food for recipes added in the last 3 days (one small Gemini
+      # image call each; recipebot/covers.py). A failure here never affects the recipes.
+      - name: Photos for new recipes
+        id: covers
+        if: ${{ !cancelled() && steps.run.outcome != 'skipped' && inputs.list_models != true }}
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ inputs.model || vars.GEMINI_MODEL }}
+        run: python -m recipebot --covers 10 --recent 3 --apply
 
   deploy:
     needs: process

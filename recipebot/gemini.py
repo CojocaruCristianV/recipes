@@ -13,7 +13,7 @@ from string import Template
 from pydantic import ValidationError
 
 from .fetchers import MediaFile
-from .models import Extraction
+from .models import CoverCheck, Extraction
 
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 
@@ -184,15 +184,16 @@ class Gemini:
             raise GeminiBusy(step, self.busy_retries, "no time left in this run")
         return left
 
-    def _config(self, model: str, light: bool = False, step: str = ""):
+    def _config(self, model: str, light: bool = False, step: str = "", schema=Extraction, system: bool = True):
         from google.genai import types
 
         kw: dict = dict(
-            system_instruction=self.system,
             response_mime_type="application/json",
-            response_schema=Extraction,
+            response_schema=schema,
             temperature=float(self.cfg["temperature"]),
         )
+        if system:
+            kw["system_instruction"] = self.system
         left = self._remaining(step)
         if left is not None and (self._timeout_s <= 0 or left - 10 < self._timeout_s):
             # Never let one request run past the run deadline.
@@ -318,17 +319,36 @@ class Gemini:
             except (TypeError, ValueError):
                 return 0
 
-        self.tokens["in"] += n("prompt_token_count")
-        self.tokens["out"] += n("candidates_token_count") + n("thoughts_token_count")
+        tin, tout = n("prompt_token_count"), n("candidates_token_count") + n("thoughts_token_count")
+        self.tokens["in"] += tin
+        self.tokens["out"] += tout
         self.tokens["calls"] += 1
+        p_in, p_out = self.price(getattr(self, "models", None) and self.model or "")
+        self._usd = getattr(self, "_usd", 0.0) + (tin * p_in + tout * p_out) / 1_000_000
+
+    def price(self, model: str, today: str | None = None) -> tuple[float, float]:
+        """Paid-tier [input, output] USD per million tokens for `model` (config [gemini.prices],
+        [gemini.prices_after] from prices_change_date; else price_in_per_m / price_out_per_m)."""
+        today = today or time.strftime("%Y-%m-%d")
+        tables = [self.cfg.get("prices") or {}]
+        change = str(self.cfg.get("prices_change_date") or "")
+        if change and today >= change:
+            tables.insert(0, self.cfg.get("prices_after") or {})
+        for t in tables:
+            p = t.get(model)
+            if isinstance(p, (list, tuple)) and len(p) == 2:
+                return float(p[0]), float(p[1])
+        return float(self.cfg.get("price_in_per_m", 0)), float(self.cfg.get("price_out_per_m", 0))
 
     def cost_usd(self, tokens: dict | None = None) -> float:
-        """Estimated cost of `tokens` (default: this run's) at the prices in [gemini]."""
-        t = tokens if tokens is not None else self.tokens
-        return (t.get("in", 0) * float(self.cfg.get("price_in_per_m", 0)) +
-                t.get("out", 0) * float(self.cfg.get("price_out_per_m", 0))) / 1_000_000
+        """Estimated paid-tier cost: of this run so far, at each answering model's price; or of
+        `tokens` (a part of the run, e.g. since the last save) at the current model's price."""
+        if tokens is None:
+            return getattr(self, "_usd", 0.0)
+        p_in, p_out = self.price(getattr(self, "models", None) and self.model or "")
+        return (tokens.get("in", 0) * p_in + tokens.get("out", 0) * p_out) / 1_000_000
 
-    def _call(self, contents: list, step: str, has_media: bool):
+    def _call(self, contents: list, step: str, has_media: bool, schema=Extraction, system: bool = True):
         """generate_content over the fallback chain.
 
         - quota used up (429) or model gone: that model is out for the rest of the run,
@@ -348,7 +368,7 @@ class Gemini:
             light = has_media and attempt > 0
             model = self.model
             try:
-                config = self._config(model, light, step)
+                config = self._config(model, light, step, schema, system)
                 self._pace()
                 resp = self.client.models.generate_content(model=model, contents=contents, config=config)
                 self._note_used(model)
@@ -462,6 +482,26 @@ class Gemini:
             existing_cuisines=_fmt_values(cuisines),
         )
         return self._generate([text], "cuisine check")
+
+    def locate_food(self, image: bytes, name: str) -> CoverCheck:
+        """Where the dish is in a post's cover photo (one small image call; see covers.py).
+        No recipe instructions are sent: only the photo, the recipe name and the question."""
+        from google.genai import types
+
+        text = Template(_prompt("cover.txt")).safe_substitute(name=name.strip() or "(no name)")
+        parts = [types.Part.from_bytes(data=image, mime_type="image/jpeg"), text]
+        last: Exception | None = None
+        for _ in range(2):
+            resp = self._call(parts, "cover photo", True, schema=CoverCheck, system=False)
+            try:
+                parsed = getattr(resp, "parsed", None)
+                out = parsed if isinstance(parsed, CoverCheck) else CoverCheck.model_validate_json(resp.text or "")
+                if len(out.box) == 4:
+                    return out
+                last = ValueError(f"box has {len(out.box)} numbers")
+            except (ValidationError, ValueError) as e:
+                last = e
+        raise GeminiError(f"Invalid model output after retry: {str(last)[:160]}")
 
     def from_media(
         self,

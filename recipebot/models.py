@@ -6,12 +6,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # Field order here is the key order written to recipes.json.
 RECIPE_FIELDS = (
     "name", "cuisine", "type", "time", "ingredients", "steps", "url", "author", "source",
-    "needs_review", "added", "servings", "prep_time", "cook_time", "image", "deleted",
+    "needs_review", "added", "servings", "prep_time", "cook_time", "image", "cover", "deleted",
 )
 # Fields added after the first version: records without them get these defaults on load.
 FIELD_DEFAULTS = {
-    "author": "", "source": "", "servings": "", "prep_time": "", "cook_time": "", "image": "", "deleted": "",
+    "author": "", "source": "", "servings": "", "prep_time": "", "cook_time": "", "image": "", "cover": "", "deleted": "",
 }
+# A photo saved with the site by recipebot/covers.py: covers/<recipe id>.jpg.
+COVER_PATH = r"covers/[A-Za-z0-9_-]{1,80}\.jpg"
 # Post or page the recipe was added from: an Instagram post, a TikTok video or a web page,
 # always in the canonical form of recipebot/urlnorm.py.
 URL_PATTERN = (
@@ -37,6 +39,17 @@ class Extraction(BaseModel):
     review_reason: str = Field(description="Short reason when needs_review is true, else empty.")
 
 
+class CoverCheck(BaseModel):
+    """Gemini's look at a post's cover photo (covers.py): is the dish shown, and where."""
+
+    food_visible: bool = Field(description="True if the finished dish (or the food being made) is clearly "
+                               "visible and recognisable, large enough to fill a small square tile.")
+    reason: str = Field(description="A few words on what the photo shows, e.g. 'bowl of curry', "
+                        "'creator's face', 'title card'.")
+    box: list[int] = Field(description="Box around the food: [ymin, xmin, ymax, xmax], each 0-1000. "
+                           "[0, 0, 1000, 1000] when no food is visible.")
+
+
 class Recipe(BaseModel):
     """One entry of recipes.json. No extra fields are allowed."""
 
@@ -59,8 +72,12 @@ class Recipe(BaseModel):
     servings: str = Field(default="", max_length=60)
     prep_time: str = Field(default="", max_length=40)
     cook_time: str = Field(default="", max_length=40)
-    # Picture of the dish from the recipe's web page (https only). Empty when unknown.
-    image: str = Field(default="", max_length=500, pattern=r"^(https://\S+)?$")
+    # Picture of the dish: from the recipe's web page (https link), or the post's cover photo saved
+    # with the site (covers/<id>.jpg, see covers.py). Empty when unknown.
+    image: str = Field(default="", max_length=500, pattern=r"^(https://\S+|" + COVER_PATH + r")?$")
+    # "colour": show the generated colour cover instead of the photo (the photo did not show the
+    # food, or it was chosen on the site). Empty: the photo when there is one.
+    cover: str = Field(default="", pattern=r"^(colour)?$")
     # Date the recipe was deleted ("soft delete": hidden on the site, can be restored). Empty = active.
     deleted: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
 

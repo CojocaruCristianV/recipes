@@ -58,7 +58,7 @@ if (!count) fail(htmlPath + ": no inline <script> found");
 // Same rules as recipebot/models.py (Recipe). Keep the two in step.
 // Instagram post, TikTok video or web page, in the canonical form of recipebot/urlnorm.py.
 const URL_RE = /^(https:\/\/www\.instagram\.com\/p\/[A-Za-z0-9_-]{5,}\/|https:\/\/www\.tiktok\.com\/@[A-Za-z0-9._]{0,30}\/video\/\d{6,25}|https?:\/\/[^\s\/?#]+\.[^\s\/?#]+(?:\/\S*)?)$/;
-const IMAGE_RE = /^(https:\/\/\S+)?$/;
+const IMAGE_RE = /^(https:\/\/\S+|covers\/[A-Za-z0-9_-]{1,80}\.jpg)?$/;
 const OPT_DATE_RE = /^(\d{4}-\d{2}-\d{2})?$/;
 const AUTHOR_RE = /^([A-Za-z0-9._]{1,30})?$/;
 const SOURCE_RE = /^(https?:\/\/\S+)?$/;
@@ -82,7 +82,8 @@ function entryProblems(r) {
   [["servings", 60], ["prep_time", 40], ["cook_time", 40]].forEach(([k, n]) => {
     if (r[k] !== undefined && !(isStr(r[k]) && r[k].length <= n)) out.push(k + " must be text of at most " + n + " characters");
   });
-  if (r.image !== undefined && !(isStr(r.image) && r.image.length <= 500 && IMAGE_RE.test(r.image))) out.push("image must be an https link (or empty)");
+  if (r.image !== undefined && !(isStr(r.image) && r.image.length <= 500 && IMAGE_RE.test(r.image))) out.push("image must be an https link, covers/<id>.jpg or empty");
+  if (r.cover !== undefined && r.cover !== "" && r.cover !== "colour") out.push('cover must be "colour" or empty');
   if (r.deleted !== undefined && !(isStr(r.deleted) && OPT_DATE_RE.test(r.deleted))) out.push("deleted must be a date like 2026-01-31 (or empty)");
   return out;
 }

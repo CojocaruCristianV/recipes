@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULTS: dict = {
     "gemini": {
         "model": "gemini-3.8-flash",
-        "fallback_models": ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+        "fallback_models": ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
         "temperature": 0.2,
         "inline_max_mb": 20,
         "file_poll_timeout_s": 300,
@@ -22,8 +22,13 @@ DEFAULTS: dict = {
         "thinking_level": "LOW",
         "min_interval_s": 4.5,
         "rpm_waits_s": [20, 40],
-        "price_in_per_m": 0.375,
-        "price_out_per_m": 1.875,
+        # Paid-tier prices, USD per million tokens [input, output]; models not listed use
+        # price_in_per_m / price_out_per_m. From prices_change_date, prices_after replaces them.
+        "price_in_per_m": 0.75,
+        "price_out_per_m": 3.75,
+        "prices": {},
+        "prices_change_date": "",
+        "prices_after": {},
     },
     "fetch": {
         "order": ["apify", "ytdlp"],
@@ -68,6 +73,8 @@ DEFAULTS: dict = {
         "gemini_usd_per_link_max": 0.02,
     },
     "history": {"max_entries": 500},
+    # covers.py: the model that finds the food in cover photos (the other models follow as backups).
+    "covers": {"model": "gemini-3.5-flash-lite"},
     "run": {
         "max_items_per_run": 15,
         "run_budget_s": 660,

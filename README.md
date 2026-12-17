@@ -83,6 +83,7 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 .github/workflows/check.yml     tests and site checks on pushes and pull requests that change the site, data, bot, config, tests or workflows
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
 .github/workflows/reclassify.yml  manual: checks again the cuisine of recipes saved with a broad one; saves with apply
+.github/workflows/covers.yml    manual: photo covers centred on the food for Instagram recipes; preview, or saves with apply
 .github/workflows/migrate.yml   bulk import of migration/manifest.json in batches (every 30 min until done, then it switches itself off)
 .github/workflows/deploy-site.yml  the deploy job itself, shared by process, migrate and deploy
 .github/workflows/labels.yml    creates the labels from .github/labels.json (runs when that file changes)
@@ -97,6 +98,7 @@ recipebot/                      Python package (python -m recipebot)
   probe.py      --probe: saves raw Apify output to .probe/ for debugging
   migrate.py    --migrate-init / --migrate N / --migrate-report: bulk import of a list of links
   reclassify.py --reclassify N [--apply]: cuisine check of recipes with a broad cuisine (report, or save)
+  covers.py     --covers N [--apply] [--only CODES] [--recent DAYS]: cover photos, Gemini finds the food, 720x540 crops
   gemini.py     google-genai calls, JSON schema, inline vs File API, 429 handling
   models.py     pydantic: model output + strict recipes.json record
   clean.py      emoji/bullet/hashtag/numbering cleanup, cuisine/type normalization
@@ -105,7 +107,8 @@ recipebot/                      Python package (python -m recipebot)
   urlnorm.py    all platforms: tracking-param removal, short-link following, canonical keys, recipe ids
   history.py    history.json (extraction log): load, merge, cap
   gh.py         GitHub REST helpers
-  prompts/      system.txt, caption.txt, media.txt, web.txt, text.txt, translate.txt, reclassify.txt
+  prompts/      system.txt, caption.txt, media.txt, web.txt, text.txt, translate.txt, reclassify.txt,
+                cover.txt
                 (edit freely; $vars are substituted)
   config.py     loads config.toml over built-in defaults
 config.toml     model, fetcher order, Apify actors, web lookup, limits
@@ -113,6 +116,7 @@ index.html      the website (static, no dependencies)
 sw.js           keeps a copy of the site on the device, so it opens without a connection (network first)
 manifest.webmanifest, icons/   name and icons for Add to Home Screen
 recipes.json    the data (starts as [])
+covers/         recipe photos saved by covers.py (covers/<post code>.jpg)
 history.json    extraction log, written by the bot (created on the first run)
 migration/      manifest.json: the bulk import's list of links and what happened to each
 tests/          Python tests: python -m unittest discover -s tests -t . -v
@@ -213,6 +217,32 @@ The recipes are taken in turn from each broad value, in the same order every run
       - **Otherwise**: **Get Dictionary Value** `message` from *Contents of URL* → **Show Notification** `Error: ` + *Dictionary Value*
       - **End If**
 
+## Photo covers
+
+Instagram recipes show the post's photo as their cover, cropped around the food. They are made by
+`recipebot/covers.py`:
+
+1. The photo comes from Instagram's public preview address for the post (`/p/<code>/media/?size=l`): free,
+   no Apify, no login. Instagram's photo links expire after a few days, so the photo is saved in the repository.
+2. One small Gemini image call (`[covers] model` in `config.toml`, `gemini-3.5-flash-lite`, about 0.0005 USD a
+   recipe; the usual model and backups after it) says whether the food is visible and where.
+3. A 720 × 540 crop around the food is saved as `covers/<code>.jpg` (about 40 KB) and the recipe's `image` field
+   points to it. A photo is never enlarged.
+
+When the food is not visible (a person talking, a title card), the photo is saved but the recipe keeps the colour
+cover (`"cover": "colour"` in `recipes.json`), so you can still switch to the photo on the site.
+
+- **New recipes:** at the end of each **process** run, recipes added in the last 3 days that have no photo get one
+  (up to 10 a run). If nothing is new, no Gemini call is made.
+- **Existing recipes:** **Actions → covers → Run workflow** with a count (up to 1200). Without **apply** the run
+  summary lists what each recipe would get and nothing is saved. With **apply** the photos are committed every 25
+  recipes and the site is published. A run stops after about 50 minutes (about 600 recipes); run it again for the
+  rest, since recipes that have a photo are skipped. **only** takes post codes, to redo or test a few.
+- **Failures are listed, not skipped silently:** the run summary names every recipe whose photo could not be
+  downloaded or read, with the reason, and those keep the colour cover. If Instagram asks for a login three times
+  in a row, the run stops (and saves what it has), since the rest would fail too.
+- Recipe websites that provide a photo keep using it; TikTok recipes keep the colour cover.
+
 ## Changing the Gemini model
 
 The default is `model` in `config.toml` (currently `gemini-3.8-flash`). Overrides, highest priority first:
@@ -224,7 +254,8 @@ The default is `model` in `config.toml` (currently `gemini-3.8-flash`). Override
 | `config.toml` → `[gemini] model` | the committed default | yes |
 
 - **To find valid IDs**: Actions → process → Run workflow → tick **list_models** (free; nothing else runs). The run summary lists every model your key can call, marks the configured one and the fallbacks, and names any configured ID your key can't use (those are simply skipped).
-- **Backup models:** `fallback_models` in `config.toml` lists them, tried in order after the main model. Default: `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`. The bot moves to the next model when the current one:
+- **Costs:** run summaries show what the Gemini calls cost at paid-tier prices, per model (`[gemini.prices]` in `config.toml`, from Google's pricing page; `[gemini.prices_after]` applies from 1 January 2027, when Google doubles the 3.8 / 3.6 Flash prices). On the free tier (no billing on the Google project) nothing is charged.
+- **Backup models:** `fallback_models` in `config.toml` lists them, tried in order after the main model. Default: `gemini-4-hydrogen`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`: each a different model, so on the free tier each adds its own daily quota. (`gemini-3.7-flash` and `gemini-3.5-flash` are left out: Google now routes them to `gemini-3.8-flash` and `gemini-3.6-flash`.) The bot moves to the next model when the current one:
   - **runs out of quota (429):** the bot reads which limit was hit.
     - **Per-minute limit:** the bot waits (`rpm_waits_s`, default 20 s then 40 s) and tries the same model again. Requests are also spaced at least `min_interval_s` apart (default 4.5 s), so this is rare.
     - **Daily limit:** that model is skipped for the rest of the run. When every model's daily quota is used up, the issue gets a comment saying so and stays `queued`.
@@ -280,8 +311,9 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 
 ### Recipe page
 
-- A recipe without a photo opens with a short coloured band instead of a big picture, so the ingredients start higher up.
-- Covers are coloured by **cuisine** (Italian red, French indigo, Greek blue, Mexican green, Indian saffron...) with a cuisine icon. A cuisine without its own colour gets a fixed colour worked out from its name, plus the recipe type's icon.
+- A recipe with a photo opens with the photo, cropped around the food (see [Photo covers](#photo-covers)). A recipe without one opens with a short coloured band instead, so the ingredients start higher up.
+- **Use colour cover** / **Use photo** in **More** (⋯) switches a recipe between its photo and the colour cover, for photos that don't show the dish well. It changes at once on this device and, once the bot has saved it (a `cover` issue, like an edit), on every device. If a photo can't be loaded, the colour cover is shown instead.
+- Colour covers are coloured by **cuisine** (Italian red, French indigo, Greek blue, Mexican green, Indian saffron...) with a cuisine icon. A cuisine without its own colour gets a fixed colour worked out from its name, plus the recipe type's icon.
 - Under the title: *by @creator* (opens their Instagram profile) and, when the recipe was taken from a website, *Recipe from site.com* (opens that page).
 - The facts row shows the estimated time (`~1 h 15 min`), number of ingredients and number of steps. Times come from captions or are guessed from the video, so they are shown with `~`.
 - On a phone, Ingredients and Steps are two tabs; on a wide screen they sit side by side.
@@ -290,7 +322,7 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 - Amounts starting with `~` are estimates (usually read from a video) and are shown in grey. `TBD:` marks a missing detail and is highlighted; recipes with gaps also get a *Review* tag.
 - Servings and prep / cook time are shown when the source had them; a photo is shown when a recipe website provided one.
 - **Save**, **Plan** (pick the days to cook it; the button then shows the day), **Share** (the round share icon: the iOS share sheet; on a computer the link is copied) and the round **Instagram** / **TikTok** / **Website** icon (opens the original). When the recipe is in collections, *In Weeknight, Guests* under the buttons opens them.
-- **Keep screen on**, **Collections**, **Edit**, **Read again** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
+- **Keep screen on**, **Collections**, **Edit**, **Use colour cover** / **Use photo**, **Read again** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
 - Each recipe has its own link (`…/recipes/#/r/<code>`), so a shared link opens straight on that recipe.
 - You come back to the same scroll position and tab when you return to a page.
 

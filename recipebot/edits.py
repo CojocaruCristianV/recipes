@@ -11,6 +11,8 @@ The site opens an issue whose body ends with a ```json block:
   delete: {"recipebot": "delete", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
   restore: {"recipebot": "restore", "v": 1, "url": "<canonical url>"}
   purge:  {"recipebot": "purge", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
+  cover:  {"recipebot": "cover", "v": 1, "url": "<canonical url>", "cover": "colour" | ""}
+          (show the colour cover instead of the photo, or the photo again)
 
 Deleting is a soft delete: the record stays in recipes.json with a "deleted" date, the website
 hides it everywhere, and a restore request clears the date again. Nothing else is removed.
@@ -29,9 +31,9 @@ import re
 from collections import Counter
 
 from . import clean, urlnorm
-from .models import RECIPE_FIELDS
+from .models import FIELD_DEFAULTS, RECIPE_FIELDS
 
-KINDS = ("edit", "reread", "delete", "restore", "purge")
+KINDS = ("edit", "reread", "delete", "restore", "purge", "cover")
 # Fields compared by the conflict check and shown in change summaries.
 EDITABLE = ("name", "cuisine", "type", "time", "ingredients", "steps", "needs_review")
 MAX_ITEMS = 100
@@ -185,7 +187,7 @@ def build_edit(current: dict, data: dict, cuisines: list[str], types_: list[str]
     else:
         # Unchanged unless the edit leaves a TBD gap, which always needs review.
         needs_review = view(current)["needs_review"] or tbd
-    record = {k: current.get(k) for k in RECIPE_FIELDS}
+    record = {k: current.get(k, FIELD_DEFAULTS.get(k)) for k in RECIPE_FIELDS}
     record.update(
         name=_text(new, "name", "Name", required=True),
         cuisine=clean.normalize_category(_text(new, "cuisine", "Cuisine"), cuisines, "Various"),
@@ -200,13 +202,13 @@ def build_edit(current: dict, data: dict, cuisines: list[str], types_: list[str]
 
 def build_delete(current: dict, today: str) -> dict:
     """The record marked as deleted (soft delete). Already deleted records keep their date."""
-    rec = {k: current.get(k) for k in RECIPE_FIELDS}
+    rec = {k: current.get(k, FIELD_DEFAULTS.get(k)) for k in RECIPE_FIELDS}
     rec["deleted"] = current.get("deleted") or today
     return rec
 
 
 def build_restore(current: dict) -> dict:
-    rec = {k: current.get(k) for k in RECIPE_FIELDS}
+    rec = {k: current.get(k, FIELD_DEFAULTS.get(k)) for k in RECIPE_FIELDS}
     rec["deleted"] = ""
     return rec
 
