@@ -12,10 +12,6 @@ on:
         description: "How many recipes to check (1-500)"
         required: true
         default: "10"
-  # TEMPORARY (removed in the next commit): runs the approved 10-recipe trial once from this branch.
-  push:
-    branches: [claude/bot-microdata]
-    paths: [.github/workflows/reclassify.yml]
 
 permissions:
   contents: read
@@ -45,12 +41,3 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           COUNT: ${{ inputs.count || '10' }}
         run: python -m recipebot --reclassify "$COUNT"
-
-      # TEMPORARY: live check of the translation on the tastebazaar page. --dry-run prints the
-      # recipe and writes nothing; no Apify token, so only the direct page fetch can be used.
-      - name: Dry run of a Romanian recipe page
-        if: github.event_name == 'push'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-        run: python -m recipebot --url "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html" --dry-run
