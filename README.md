@@ -107,6 +107,7 @@ tests/          Python tests: python -m unittest discover -s tests -t . -v
 scripts/check-site.mjs       checks the index.html script and recipes.json before publishing
 scripts/check-shopping.mjs   examples for the combined shopping list and the recipe page's 2x / metric / US amounts (node scripts/check-shopping.mjs)
 scripts/check-list.mjs       shopping list add / dedup / trip tests (node scripts/check-list.mjs)
+scripts/check-categories.mjs examples for the site's tidier types, main ingredients and time ranges (node scripts/check-categories.mjs)
 ```
 
 ## Importing a list of recipes

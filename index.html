@@ -250,7 +250,7 @@
   }
   mark { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 1px; }
 
-  /* ===== browse: sticky search + toolbar ===== */
+  /* ===== browse: sticky search + filter chips ===== */
   /* Covers the notch area so content scrolling under the sticky bar is not visible there. */
   .statusbar { position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 25; }
   .browse-bar {
@@ -275,8 +275,7 @@
     display: grid; place-items: center; color: var(--muted);
   }
   .search .clear .ic { width: 18px; height: 18px; }
-  .toolbar { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .toolbar .grow { flex: 1; }
+  .res-head .grow { flex: 1; }
   .chip {
     flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
     border-radius: 17px; background: var(--chip); color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap;
@@ -298,19 +297,21 @@
     position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
     background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
   }
-  /* Active filter pills: one row that scrolls sideways, so the sticky bar stays short. */
-  .pills {
+  /* Filter chips: one row that scrolls sideways, so the sticky bar stays short. */
+  .fbar {
     display: flex; gap: 8px; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px;
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
   }
-  .pills::-webkit-scrollbar { display: none; }
-  @media (min-width: 900px) { .pills { margin: 10px -24px 0; padding: 0 24px; } }
-  .pill {
-    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 12px;
-    border-radius: 15px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 600; white-space: nowrap;
-  }
-  .pill .ic { width: 14px; height: 14px; }
-  .pill.plain { background: none; color: var(--muted); padding: 0 10px; }
+  .fbar::-webkit-scrollbar { display: none; }
+  @media (min-width: 900px) { .fbar { margin: 10px -24px 0; padding: 0 24px; flex-wrap: wrap; } }
+  .fbar .chip { gap: 5px; }
+  .fbar .chip .ic { width: 15px; height: 15px; }
+  .fbar .chip > .ic:last-child { margin-right: -4px; }
+  .chip.on { background: var(--chip-on); color: var(--chip-on-text); }
+  .chip.plain { background: none; color: var(--muted); padding: 0 8px; }
+  /* Count, sort and layout above the results. */
+  .res-head { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
+  .res-head .count { font-size: 14px; color: var(--muted); }
 
   /* ===== bottom sheet (centred dialog on wide screens) ===== */
   html.modal-open, html.modal-open body { overflow: hidden; }
@@ -334,6 +335,7 @@
   }
   .sheet-foot { flex: none; display: flex; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); }
   .sheet-foot .btn { flex: 1; }
+  .sheet-foot .btn.wide { flex: 2; white-space: nowrap; }
   @media (min-width: 700px) {
     .sheet {
       left: 50%; right: auto; top: 50%; bottom: auto; width: min(560px, calc(100% - 48px));
@@ -953,7 +955,7 @@
 
   // Browse search, sort and filters, remembered between visits.
   // A function, so every reset gets fresh arrays (the filter lists are changed in place).
-  const browseDefault = () => ({ q: "", ing: false, sort: "new", types: [], cuisines: [], savedOnly: false, review: true });
+  const browseDefault = () => ({ q: "", ing: false, sort: "new", types: [], cuisines: [], mains: [], times: [], savedOnly: false, review: true });
   const bstate = (() => {
     const s = store.get("browse", {});
     const o = browseDefault();
@@ -963,6 +965,8 @@
       if (typeof s.sort === "string") o.sort = s.sort;
       if (Array.isArray(s.types)) o.types = s.types.filter((x) => typeof x === "string");
       if (Array.isArray(s.cuisines)) o.cuisines = s.cuisines.filter((x) => typeof x === "string");
+      if (Array.isArray(s.mains)) o.mains = s.mains.filter((x) => typeof x === "string");
+      if (Array.isArray(s.times)) o.times = s.times.filter((x) => typeof x === "string");
       if (typeof s.savedOnly === "boolean") o.savedOnly = s.savedOnly;
       if (typeof s.review === "boolean") o.review = s.review;
     }
@@ -1620,6 +1624,64 @@
     scrollTimer = setTimeout(() => { try { sessionStorage.setItem("rb.scroll", JSON.stringify(scrolls)); } catch (_) {} }, 150);
   }
 
+  /* ---- categories (start) ---- */
+  // Tidier categories for browsing, worked out on the site at no cost. recipes.json is not changed;
+  // the edit form still shows the type as stored, because the bot compares it when an edit is saved.
+  // Tested by scripts/check-categories.mjs. No regex lookbehind: older iPhones cannot parse it.
+  const CAT = (() => {
+    // Type names that mean the same thing are shown as one.
+    const TYPE_ALIAS = {
+      "main course": "Main", "main dish": "Main", "mains": "Main", "dinner": "Main", "lunch": "Main", "entree": "Main",
+      "beef": "Main", "afternoon kaffee": "Dessert", "desserts": "Dessert", "side dish": "Side", "sides": "Side",
+      "soups": "Soup", "salads": "Salad", "snacks": "Snack", "drinks": "Drink",
+    };
+    const tidyType = (t) => TYPE_ALIAS[fold(t).trim()] || t;
+
+    // Main ingredients, from the name and the ingredient lines. Lines for serving or garnish, or
+    // marked optional, are skipped, and so are stock, sauce and the like ("chicken stock" is not chicken).
+    const NOT = "(?!\\s*(?:stock|broth|bouillon|base|powder|cubes?|fat|seasoning|sauce|bones?)\\b)";
+    const MAINS = [
+      ["Chicken", "\\bchicken\\b" + NOT],
+      ["Pasta", "\\b(?:pasta|spaghetti|spaghettoni|penne|linguine|rigatoni|fusilli|tagliatelle|lasagn\\w*|orzo|gnocchi|macaroni|maccheroni|" +
+        "fettuccine|pappardelle|bucatini|ravioli|tortellini|conchiglie|orecchiette|paccheri|cavatappi|ditalini|farfalle|mafaldine|" +
+        "campanelle|casarecce|ziti|calamarata|tortiglioni|mezze maniche|radiatori|gemelli|lumache|pastina|stelline)\\b"],
+      ["Pork", "\\b(?:pork\\b" + NOT + "|(?:bacon|pancetta|guanciale|prosciutto|speck|sausages?|ham|chorizo|lardons?|nduja|salami|" +
+        "mortadella|pepperoni|kielbasa|bratwurst)\\b)"],
+      ["Noodles", "\\b(?:noodles?|ramen|udon|soba|somen|lo mein|chow mein|pad thai|vermicelli|japchae)\\b"],
+      ["Fish & seafood", "\\b(?:salmon|tuna|cod|fish|shrimps?|prawns?|scallops?|mussels?|clams?|squid|calamari|octopus|crab|lobster|" +
+        "sea ?bass|trout|halibut|mackerel|sardines?|haddock|vongole|langoustines?|seafood|monkfish|tilapia|snapper|bream)\\b" + NOT],
+      ["Beef", "\\b(?:beef\\b" + NOT + "|(?:steaks?|brisket|veal|oxtail|chuck|pot roast)\\b)"],
+      ["Rice", "\\b(?:rice\\b(?!\\s*(?:vinegar|wine|paper|flour|noodles?|vermicelli|sticks?|cakes?|cooker|krispies|malt|syrup)\\b)|" +
+        "(?:risotto|arborio|carnaroli|paella|biryani)\\b)"],
+      ["Beans & lentils", "\\b(?:chickpeas?|garbanzos?|lentils?|cannellini|butterbeans?|beans?)\\b(?!\\s*(?:sprouts?|paste|sauce|curd|thread|flour)\\b)"],
+      ["Potatoes", "\\b(?:potato(?:es)?|spuds?)\\b(?!\\s*(?:starch|flour|noodles?|glass noodles|chips)\\b)"],
+      ["Mushrooms", "\\bmushrooms?\\b" + NOT],
+      ["Tofu", "\\b(?:tofu|tempeh)\\b"],
+      ["Lamb", "\\b(?:lamb|mutton)\\b" + NOT],
+      ["Turkey & duck", "\\b(?:turkey|duck)\\b" + NOT],
+    ].map(([k, re]) => [k, new RegExp(re)]);
+    // Eggs only count when the name says so: most recipes use a couple of eggs somewhere.
+    const EGGS = /\b(?:eggs?\b(?!\s*(?:noodles?|wash|rolls?)\b)|uova|huevos|omelett?e|frittata|shakshuka|quiche|tamago)\b/;
+    const SKIP_LINE = /\b(?:to serve|for serving|serve with|for garnish|to garnish|optional)\b/;
+    // Words that look like a main ingredient but are not one here: vanilla beans, salmon steaks.
+    const tidyLine = (x) => x
+      .replace(/\b(?:vanilla|green|long|coffee|string|runner|french|jelly|cocoa|fermented black|black bean garlic) beans?\b/g, " ")
+      .replace(/\b(salmon|tuna|swordfish|halibut|cod|cauliflower|cabbage|celeriac) steaks?\b/g, "$1");
+    const MAIN_NAMES = MAINS.map(([k]) => k).concat("Eggs");
+    function mainsOf(name, lines) {
+      const nm = tidyLine(fold(name));
+      const ls = lines.map(fold).filter((x) => !SKIP_LINE.test(x)).map(tidyLine);
+      const out = MAINS.filter(([, re]) => re.test(nm) || ls.some((x) => re.test(x))).map(([k]) => k);
+      if (EGGS.test(nm)) out.push("Eggs");
+      return out;
+    }
+
+    const TIMES = [["u30", "Up to 30 min"], ["30-60", "30 min to 1 h"], ["o60", "Over 1 h"]];
+    const timeBucket = (min) => (min == null ? "" : min <= 30 ? "u30" : min <= 60 ? "30-60" : "o60");
+    return { tidyType, mainsOf, MAIN_NAMES, TIMES, timeBucket };
+  })();
+  /* ---- categories (end) ---- */
+
   /* ================= data ================= */
   let recipes = [];          // newest first, active only (deleted recipes are left out everywhere)
   let byId = new Map();      // recipe id -> active recipe
@@ -1637,7 +1699,8 @@
       if (seen.has(id)) return;
       seen.add(id);
       out.push({
-        name: str(r.name), cuisine: str(r.cuisine), type: str(r.type), time: str(r.time),
+        name: str(r.name), cuisine: str(r.cuisine), type: CAT.tidyType(str(r.type)), time: str(r.time),
+        _rawType: str(r.type),
         ingredients: arr(r.ingredients), steps: arr(r.steps), url: str(r.url),
         author: /^[A-Za-z0-9._]{1,30}$/.test(str(r.author)) ? str(r.author) : "",
         source: /^https?:\/\/\S+$/i.test(str(r.source)) ? str(r.source) : "",
@@ -1652,6 +1715,8 @@
     out.sort((a, b) => b.added.localeCompare(a.added) || a._i - b._i);
     out.forEach((r, i) => {
       r._ord = i;
+      r._mains = CAT.mainsOf(r.name, r.ingredients);
+      r._tb = CAT.timeBucket(r._min);
       r._ingF = r.ingredients.map(fold);
       r._headF = fold(r.name + "\n" + r.cuisine + "\n" + r.type);
       r._hay = r._headF + "\n" + r._ingF.join("\n") + (r.author ? "\n" + fold(r.author) : "");
@@ -1729,13 +1794,19 @@
   const sortList = (list, key) => list.slice().sort(sortDef(key)[2]);
 
   /* ================= filters ================= */
-  const FIELD = { type: "types", cuisine: "cuisines" }; // filter group -> bstate list
+  const FIELD = { cuisine: "cuisines", main: "mains", type: "types", time: "times" }; // filter group -> bstate list
+  const GROUP_TITLE = { cuisine: "Cuisine", main: "Main ingredient", type: "Type", time: "Time" };
+  // A recipe's values in a group (a recipe can have several main ingredients).
+  const groupVals = (r, g) => (g === "main" ? r._mains : g === "time" ? (r._tb ? [r._tb] : []) : r[g] ? [r[g]] : []);
+  const groupLabel = (g, v) => (g === "time" ? (CAT.TIMES.find(([k]) => k === v) || [v, v])[1] : v);
 
   // Within a group values are OR-ed (Main or Soup); groups are AND-ed.
   // skip: one group to ignore, so a group's chip counts show what tapping that chip would give.
   function matchFilters(r, skip) {
-    if (skip !== "type" && bstate.types.length && !bstate.types.includes(r.type)) return false;
-    if (skip !== "cuisine" && bstate.cuisines.length && !bstate.cuisines.includes(r.cuisine)) return false;
+    for (const g in FIELD) {
+      const sel = bstate[FIELD[g]];
+      if (skip !== g && sel.length && !groupVals(r, g).some((v) => sel.includes(v))) return false;
+    }
     if (skip !== "saved" && bstate.savedOnly && !saved.has(r._id)) return false;
     if (skip !== "review" && !bstate.review && r.needs_review) return false;
     return true;
@@ -1747,31 +1818,34 @@
     return recipes.filter((r) => matchSearch(r, terms, bstate.ing) && matchFilters(r, skip));
   }
 
-  // Values for a type / cuisine group as [value, count]. Every value in the data is listed (most
-  // common first) so chips do not jump around; selected values that are no longer in the data stay
-  // listed so they can be removed.
+  // Values in a group as [value, count]. Every value in the data is listed (most common first;
+  // times shortest first) so chips do not jump around; selected values that are no longer in the
+  // data stay listed so they can be removed.
   function facet(g) {
     const all = new Map();
-    recipes.forEach((r) => { if (r[g]) all.set(r[g], (all.get(r[g]) || 0) + 1); });
+    if (g === "time") CAT.TIMES.forEach(([k]) => all.set(k, 0));
+    recipes.forEach((r) => groupVals(r, g).forEach((v) => all.set(v, (all.get(v) || 0) + 1)));
     bstate[FIELD[g]].forEach((v) => { if (!all.has(v)) all.set(v, 0); });
     const cnt = new Map();
-    pool(g).forEach((r) => { if (r[g]) cnt.set(r[g], (cnt.get(r[g]) || 0) + 1); });
-    return [...all.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([v]) => [v, cnt.get(v) || 0]);
+    pool(g).forEach((r) => groupVals(r, g).forEach((v) => cnt.set(v, (cnt.get(v) || 0) + 1)));
+    const list = [...all.entries()];
+    if (g !== "time") list.sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]));
+    return list.filter(([v, n]) => n || bstate[FIELD[g]].includes(v)).map(([v]) => [v, cnt.get(v) || 0]);
   }
 
-  // Active filters as pills: [label, group, value].
+  // Active filters: [label, group, value].
   function activeFilters() {
     const out = [];
-    bstate.types.forEach((v) => out.push([v, "type", v]));
-    bstate.cuisines.forEach((v) => out.push([v, "cuisine", v]));
+    for (const g in FIELD) bstate[FIELD[g]].forEach((v) => out.push([groupLabel(g, v), g, v]));
     if (bstate.savedOnly) out.push(["Saved only", "saved", ""]);
     if (!bstate.review) out.push(["Hiding needs review", "review", ""]);
     return out;
   }
 
-  function clearFilters() {
+  function clearFilters(g) {
     const d = browseDefault();
-    Object.assign(bstate, { types: d.types, cuisines: d.cuisines, savedOnly: d.savedOnly, review: d.review });
+    if (g) { bstate[FIELD[g]] = []; return; }
+    Object.assign(bstate, { types: d.types, cuisines: d.cuisines, mains: d.mains, times: d.times, savedOnly: d.savedOnly, review: d.review });
   }
 
   // Returns true when the data changed (or the first load failed) and the view must re-render.
@@ -1999,24 +2073,38 @@
     return [...m.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]));
   }
 
+  // Home shows the most common cuisines; "All" shows the rest (until you leave the page).
+  const HOME_CUISINES = 8;
+  let homeAllCuisines = false;
   function viewHome() {
     if (!recipes.length) return head("Recipes", "", homeBtns) + offlineNote() + attentionNote() + EMPTY_SITE;
     const cont = recentIds.map((id) => byId.get(id)).filter(Boolean).slice(0, 10);
     const shuffle = recipes.length > SPOT_N
       ? '<button class="link-btn" type="button" data-act="shuffle">' + icon("shuffle") + "Shuffle</button>" : "";
-    const tiles = counts("cuisine").map(([c, n]) => {
+    const allC = counts("cuisine");
+    const tiles = (homeAllCuisines ? allC : allC.slice(0, HOME_CUISINES)).map(([c, n]) => {
       const [c1, c2, ic] = cuisineStyle(c);
       return '<button class="tile" type="button" data-act="cuisineTile" data-v="' + esc(c) + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
         icon(ic || "globe", "", 1.6) + "<span><b>" + esc(c) + "</b><small>" + esc(plural(n, "recipe")) + "</small></span></button>";
     }).join("");
+    const allBtn = allC.length > HOME_CUISINES ? '<button class="link-btn" type="button" data-act="allCuisines" aria-expanded="' + homeAllCuisines + '">' +
+      (homeAllCuisines ? "Fewer" : "All " + allC.length) + "</button>" : "";
     const types = counts("type").map(([t, n]) =>
       '<button class="chip" type="button" data-act="typeTile" data-v="' + esc(t) + '">' + esc(t) + " <small>" + n + "</small></button>").join("");
+    const mainCount = new Map();
+    recipes.forEach((r) => r._mains.forEach((m) => mainCount.set(m, (mainCount.get(m) || 0) + 1)));
+    const mains = [...mainCount.entries()].sort((a, b) => b[1] - a[1]).map(([m, n]) =>
+      '<button class="chip" type="button" data-act="mainTile" data-v="' + esc(m) + '">' + esc(m) + " <small>" + n + "</small></button>").join("");
+    const quick = recipes.filter((r) => r._tb === "u30").length;
     return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + offlineNote() + attentionNote() +
       rowSection("In the spotlight", spotlight(), shuffle, "spot") +
       rowSection("Continue cooking", cont) +
       rowSection("Recently added", recipes.slice(0, 10), recipes.length > 10 ? '<button class="link-btn" type="button" data-act="seeNewest">See all</button>' : "") +
-      (tiles ? '<section class="h-sec"><div class="h-sec-head"><h2>Browse by cuisine</h2></div><div class="tiles">' + tiles + "</div></section>" : "") +
-      (types ? '<section class="h-sec"><div class="h-sec-head"><h2>Types</h2></div><div class="chip-wrap">' + types + "</div></section>" : "");
+      (tiles ? '<section class="h-sec"><div class="h-sec-head"><h2>Browse by cuisine</h2>' + allBtn + '</div><div class="tiles">' + tiles + "</div></section>" : "") +
+      (mains ? '<section class="h-sec"><div class="h-sec-head"><h2>Main ingredient</h2></div><div class="chip-wrap">' + mains + "</div></section>" : "") +
+      (types ? '<section class="h-sec"><div class="h-sec-head"><h2>Types</h2></div><div class="chip-wrap">' + types +
+        (quick ? '<button class="chip" type="button" data-act="quickTile">' + icon("clock") + "Up to 30 min <small>" + quick + "</small></button>" : "") +
+        "</div></section>" : "");
   }
 
   /* ----- browse ----- */
@@ -2080,11 +2168,20 @@
     return icon("sliders") + (n ? '<span class="nbadge">' + n + "</span>" : "");
   }
 
-  function pillsHtml() {
-    const act = activeFilters();
-    return act.map(([label, g, v]) => '<button class="pill" type="button" data-act="rmFilter" data-g="' + g + '" data-v="' + esc(v) +
-      '" aria-label="Remove filter ' + esc(label) + '">' + esc(label) + icon("x") + "</button>").join("") +
-      (act.length > 1 ? '<button class="pill plain" type="button" data-act="fClear">Clear all</button>' : "");
+  // The row of filter chips under the search box. A group chip shows what is picked ("Italian +1")
+  // and opens a picker for that group; Saved and Ingredients only switch on and off.
+  function fbarHtml() {
+    const n = activeFilters().length;
+    const group = (g) => {
+      const sel = bstate[FIELD[g]];
+      const label = sel.length ? groupLabel(g, sel[0]) + (sel.length > 1 ? " +" + (sel.length - 1) : "") : GROUP_TITLE[g];
+      return '<button class="chip' + (sel.length ? " on" : "") + '" type="button" data-act="fGroup" data-g="' + g + '" aria-haspopup="dialog">' +
+        (sel.length ? '<span class="sr">' + GROUP_TITLE[g] + ": </span>" : "") + esc(label) + icon("chevDown") + "</button>";
+    };
+    return (n ? '<button class="chip plain" type="button" data-act="fClearAll">' + icon("x") + "Clear</button>" : "") +
+      Object.keys(FIELD).map(group).join("") +
+      '<button class="chip" type="button" data-act="fSavedChip" aria-pressed="' + bstate.savedOnly + '">' + icon("heart") + "Saved</button>" +
+      '<button class="chip" type="button" data-act="ingOnly" aria-pressed="' + bstate.ing + '">Ingredients only</button>';
   }
 
   // Updates the results, count, filter badge and pills in place, so the search box keeps focus
@@ -2098,8 +2195,8 @@
     el.innerHTML = res.html;
     if (!keepPage) {
       // New search or filter: show its first results, just under the search bar (only ever scrolls up).
-      const bar = $("#bbar");
-      const y = window.scrollY + el.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : 0);
+      const bar = $("#bbar"), top = $("#rhead") || el;
+      const y = window.scrollY + top.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : 0);
       if (y < window.scrollY) window.scrollTo(0, Math.max(0, y));
     }
     watchMore();
@@ -2110,9 +2207,9 @@
     fb.innerHTML = filterBtnInner();
     fb.classList.toggle("on", n > 0);
     fb.setAttribute("aria-label", n ? "Filters, " + n + " on" : "Filters");
-    const pills = $("#pills");
-    pills.innerHTML = pillsHtml();
-    pills.hidden = !n;
+    const fbar = $("#fbar"), x = fbar.scrollLeft;
+    fbar.innerHTML = fbarHtml();
+    fbar.scrollLeft = x;
   }
 
   function viewBrowse() {
@@ -2120,7 +2217,7 @@
     const res = browseResults();
     const s = sortDef(bstate.sort);
     const n = activeFilters().length;
-    return head("Browse", '<span id="bcount">' + esc(res.count) + "</span>", addBtn) + offlineNote() +
+    return head("Browse", "", addBtn) + offlineNote() +
       '<div class="browse-bar" id="bbar">' +
         '<div class="search-row">' +
           '<label class="search">' + icon("browse") +
@@ -2132,44 +2229,48 @@
           '<button class="icon-btn filter-btn' + (n ? " on" : "") + '" id="fbtn" type="button" data-act="openFilters" aria-haspopup="dialog" ' +
             'aria-label="' + (n ? "Filters, " + n + " on" : "Filters") + '">' + filterBtnInner() + "</button>" +
         "</div>" +
-        '<div class="toolbar">' +
-          '<button class="chip" type="button" data-act="ingOnly" aria-pressed="' + bstate.ing + '">Ingredients only</button>' +
-          '<span class="grow"></span>' +
-          '<label class="chip select">' + icon("sort") + '<span id="sortLabel">' + esc(s[1]) + "</span>" + icon("chevDown") +
-            '<select id="sort" aria-label="Sort">' +
-            SORTS.map(([k, label]) => '<option value="' + k + '"' + (k === s[0] ? " selected" : "") + ">" + esc(label) + "</option>").join("") +
-            "</select></label>" + layoutSelect() +
-        "</div>" +
-        '<div class="pills" id="pills"' + (n ? "" : " hidden") + ">" + pillsHtml() + "</div>" +
+        '<div class="fbar" id="fbar" role="group" aria-label="Filters">' + fbarHtml() + "</div>" +
       "</div>" +
-      '<h2 class="sr">Results</h2><div id="results">' + res.html + "</div>";
+      '<div class="res-head" id="rhead"><h2 class="sr">Results</h2><span class="count" id="bcount">' + esc(res.count) + "</span>" +
+        '<span class="grow"></span>' +
+        '<label class="chip select">' + icon("sort") + '<span id="sortLabel">' + esc(s[1]) + "</span>" + icon("chevDown") +
+          '<select id="sort" aria-label="Sort">' +
+          SORTS.map(([k, label]) => '<option value="' + k + '"' + (k === s[0] ? " selected" : "") + ">" + esc(label) + "</option>").join("") +
+          "</select></label>" + layoutSelect() +
+      "</div>" +
+      '<div id="results">' + res.html + "</div>";
   }
 
   /* ----- filter sheet ----- */
+  // One group's chips; with a title in the full filter sheet, without one in its own picker.
+  function chipGroup(g, title) {
+    const list = facet(g);
+    if (!list.length) return "";
+    const sel = bstate[FIELD[g]];
+    return '<section class="fgroup">' + (title ? "<h3>" + title + "</h3>" : "") + '<div class="chip-wrap">' + list.map(([v, c]) => {
+      const on = sel.includes(v);
+      return '<button class="chip" type="button" data-act="fChip" data-g="' + g + '" data-v="' + esc(v) + '" aria-pressed="' + on + '"' +
+        (!on && !c ? " disabled" : "") + ">" + esc(groupLabel(g, v)) + " <small>" + c + "</small></button>";
+    }).join("") + "</div></section>";
+  }
+
   function filterSheetBody() {
-    const chipGroup = (g, title) => {
-      const list = facet(g);
-      if (!list.length) return "";
-      const sel = bstate[FIELD[g]];
-      return '<section class="fgroup"><h3>' + title + '</h3><div class="chip-wrap">' + list.map(([v, c]) => {
-        const on = sel.includes(v);
-        return '<button class="chip" type="button" data-act="fChip" data-g="' + g + '" data-v="' + esc(v) + '" aria-pressed="' + on + '"' +
-          (!on && !c ? " disabled" : "") + ">" + esc(v) + " <small>" + c + "</small></button>";
-      }).join("") + "</div></section>";
-    };
     const savedCount = pool("saved").filter((r) => saved.has(r._id)).length;
     const reviewCount = recipes.filter((r) => r.needs_review).length;
-    return chipGroup("cuisine", "Cuisine") + chipGroup("type", "Type") +
+    return Object.keys(FIELD).map((g) => chipGroup(g, GROUP_TITLE[g])).join("") +
       '<section class="fgroup">' +
         switchRow("fSaved", "Saved only", bstate.savedOnly, String(savedCount)) +
         (reviewCount ? switchRow("fReview", "Show recipes that need review", bstate.review, String(reviewCount)) : "") +
       "</section>";
   }
 
-  function filterSheetFoot() {
+  // g: the group of a one-group picker, whose Clear only clears that group.
+  function filterSheetFoot(g) {
     const n = pool().length;
-    return '<button class="btn ghost" type="button" data-act="fClear"' + (activeFilters().length ? "" : " disabled") + ">Clear all</button>" +
-      '<button class="btn" type="button" data-act="closeSheet">' + (n ? "Show " + plural(n, "recipe") : "No matches") + "</button>";
+    const any = g ? bstate[FIELD[g]].length : activeFilters().length;
+    return '<button class="btn ghost" type="button" data-act="fClear"' + (g ? ' data-g="' + g + '"' : "") + (any ? "" : " disabled") + ">" +
+      (g ? "Clear" : "Clear all") + "</button>" +
+      '<button class="btn wide" type="button" data-act="closeSheet">' + (n ? "Show " + plural(n, "recipe") : "No matches") + "</button>";
   }
 
   // After any filter change: remember it, update Browse behind the sheet and redraw the sheet.
@@ -2554,7 +2655,7 @@
 
   // The editable part of a recipe, in the same shape the bot compares (edits.view in Python).
   const editView = (r) => ({
-    name: r.name, cuisine: r.cuisine, type: r.type, time: r.time,
+    name: r.name, cuisine: r.cuisine, type: r._rawType, time: r.time,
     ingredients: r.ingredients.slice(), steps: r.steps.slice(), needs_review: r.needs_review,
   });
   const tidy = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
@@ -3563,9 +3664,8 @@
       else if (current.name === "browse" && bstate.savedOnly) updateResults(true);
       toast(on ? "Saved" : "Removed from Saved");
     },
-    ingOnly(el) {
+    ingOnly() {
       bstate.ing = !bstate.ing;
-      el.setAttribute("aria-pressed", String(bstate.ing));
       saveBrowse();
       updateResults();
     },
@@ -3586,7 +3686,22 @@
       refresh();
     },
     openFilters() {
-      openSheet({ title: "Filters", body: filterSheetBody, foot: filterSheetFoot });
+      openSheet({ title: "Filters", body: filterSheetBody, foot: () => filterSheetFoot() });
+    },
+    fGroup(el) {
+      const g = el.dataset.g;
+      if (!FIELD[g]) return;
+      openSheet({ title: GROUP_TITLE[g], body: () => chipGroup(g, ""), foot: () => filterSheetFoot(g) });
+    },
+    fSavedChip() {
+      bstate.savedOnly = !bstate.savedOnly;
+      saveBrowse();
+      updateResults();
+    },
+    fClearAll() {
+      clearFilters();
+      saveBrowse();
+      updateResults();
     },
     closeSheet() { closeSheet(); },
     fChip(el) {
@@ -3596,15 +3711,8 @@
       if (i >= 0) list.splice(i, 1); else list.push(el.dataset.v);
       afterFilter();
     },
-    rmFilter(el) {
-      const g = el.dataset.g, v = el.dataset.v;
-      if (FIELD[g]) bstate[FIELD[g]] = bstate[FIELD[g]].filter((x) => x !== v);
-      else if (g === "saved") bstate.savedOnly = false;
-      else if (g === "review") bstate.review = true;
-      afterFilter();
-    },
-    fClear() {
-      clearFilters();
+    fClear(el) {
+      clearFilters(FIELD[el.dataset.g] ? el.dataset.g : "");
       afterFilter();
     },
     // Recipe page. These update the page in place so the scroll position does not move.
@@ -3752,6 +3860,9 @@
     },
     // Home.
     typeTile(el) { browseWith({ types: [el.dataset.v] }); },
+    mainTile(el) { browseWith({ mains: [el.dataset.v] }); },
+    quickTile() { browseWith({ times: ["u30"] }); },
+    allCuisines() { homeAllCuisines = !homeAllCuisines; refresh(); },
     cuisineTile(el) { browseWith({ cuisines: [el.dataset.v] }); },
     seeNewest() { browseWith({ sort: "new" }); },
     // Next spotlight pick; only that row is redrawn and scrolled back to its start.
