@@ -5,7 +5,8 @@ python -m recipebot --covers N [--apply] [--only CODES]   (run by the covers wor
 For up to N active Instagram recipes without a photo:
 1. download the post's cover photo from Instagram's public preview address
    (https://www.instagram.com/p/<code>/media/?size=...), free, no Apify, no login;
-2. ask Gemini once, with the small version, whether the dish is clearly visible and where
+   One request per recipe: the large photo; Gemini gets a copy shrunk to CHECK_W here;
+2. ask Gemini once, with the small copy, whether the dish is clearly visible and where
    (one small image call, well under 0.001 USD);
 3. crop the large version to COVER_W x COVER_H around the food (or the middle when no food
    is visible) and save it as covers/<code>.jpg; the record gets image = "covers/<code>.jpg",
@@ -37,6 +38,7 @@ COVERS = ROOT / "covers"
 PREVIEW = ROOT / ".covers-preview"
 MEDIA_URL = "https://www.instagram.com/p/{code}/media/?size={size}"
 COVER_W, COVER_H = 720, 540  # 4:3; the site crops the middle for square and wide tiles
+CHECK_W = 320  # width of the copy Gemini looks at (as Instagram's "m" size)
 JPEG_QUALITY = 80
 MARGIN = 0.12  # room kept around the food, as a share of the food box
 MIN_SHARE = 0.55  # the crop is at least this share of the photo's width: no extreme zoom
@@ -106,6 +108,24 @@ def crop_box(w: int, h: int, box: list[int] | None) -> tuple[int, int, int, int]
     left = min(max(cx - cw / 2, 0), w - cw)
     top = min(max(cy - ch / 2, 0), h - ch)
     return round(left), round(top), round(left + cw), round(top + ch)
+
+
+def shrink(data: bytes, width: int | None = None) -> bytes:
+    """A small JPEG copy for Gemini (the size Instagram's "m" photo has), so each recipe needs
+    one request to Instagram, not two. A photo that can't be read raises CoverError."""
+    from PIL import Image
+
+    width = width or CHECK_W
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            im = im.convert("RGB")
+            if im.width > width:
+                im = im.resize((width, max(1, round(im.height * width / im.width))), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=85)
+            return buf.getvalue()
+    except Exception as e:  # noqa: BLE001 - reported for that recipe, never stops the run
+        raise CoverError(f"could not read the photo: {type(e).__name__}") from e
 
 
 def make_cover(data: bytes, box: list[int] | None) -> bytes:
@@ -281,11 +301,11 @@ def run(cfg: dict, n: int, apply: bool = False, only: list[str] | None = None, r
             row = {"name": r.get("name", ""), "url": r["url"], "ok": False}
             rows.append(row)
             try:
-                small = download(code, "m", session)
-                g.start_item()
-                check = g.locate_food(small, row["name"])
                 large = download(code, "l", session)
                 refused = 0
+                small = shrink(large)
+                g.start_item()
+                check = g.locate_food(small, row["name"])
             except Refused as e:
                 row["error"] = sanitize(e)[:120]
                 refused += 1
