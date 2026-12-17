@@ -116,10 +116,16 @@ def merge(existing: list[dict], new: list[Recipe]) -> list[dict]:
     return fresh + rest
 
 
+# Returned by an Update's apply() to take the recipe out of recipes.json: only for a permanent
+# delete, which the bot accepts for a recipe that is already in Deleted recipes.
+REMOVE: dict = {"__remove__": True}
+
+
 def apply_updates(records: list[dict], updates: list[Update]) -> tuple[list[dict], list, list]:
     """Apply updates in order, each replacing its recipe at the same position.
 
-    Later updates see the result of earlier ones. Returns (records, applied, errors).
+    Later updates see the result of earlier ones. Returns (records, applied, errors). A removal
+    is reported as (before, {}).
     """
     out = [dict(r) if isinstance(r, dict) else r for r in records]
     index = {r.get("url"): i for i, r in enumerate(out) if isinstance(r, dict)}
@@ -132,8 +138,18 @@ def apply_updates(records: list[dict], updates: list[Update]) -> tuple[list[dict
             errors.append(Missing("This recipe is no longer in the library."))
             continue
         before = out[i]
+        if before is None:  # removed by an earlier update in this batch
+            applied.append(None)
+            errors.append(Missing("This recipe is no longer in the library."))
+            continue
         try:
-            after = Recipe.model_validate(u.apply(dict(before))).to_json()
+            result = u.apply(dict(before))
+            if result is REMOVE:
+                out[i] = None
+                applied.append((before, {}))
+                errors.append(None)
+                continue
+            after = Recipe.model_validate(result).to_json()
         except Exception as e:  # noqa: BLE001 - reported per update, never blocks the others
             applied.append(None)
             errors.append(e)
@@ -146,7 +162,7 @@ def apply_updates(records: list[dict], updates: list[Update]) -> tuple[list[dict
         out[i] = after
         applied.append((before, after))
         errors.append(None)
-    return out, applied, errors
+    return [r for r in out if r is not None], applied, errors
 
 
 def commit_message(current: list[dict], merged: list[dict], new: list[Recipe], applied: list) -> str:
@@ -159,6 +175,8 @@ def commit_message(current: list[dict], merged: list[dict], new: list[Recipe], a
         return f"Add {added} recipe{'s' if added != 1 else ''}"
     if n == 1:
         b, a = next((b, a) for b, a in (x for x in applied if x) if a != b)
+        if not a:
+            return f"Delete for good: {b['name']}"
         verb = ("Delete" if a.get("deleted") and not b.get("deleted")
                 else "Restore" if b.get("deleted") and not a.get("deleted") else "Update")
         return f"{verb}: {a['name']}"

@@ -529,6 +529,9 @@
   .del-list { list-style: none; margin: 0; padding: 0; }
   .del-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
   .del-list .btn { height: 38px; padding: 0 14px; font-size: 14px; flex: none; }
+  .del-list li { flex-wrap: wrap; }
+  .del-list li > div:first-child { flex: 1 1 160px; min-width: 0; }
+  .del-acts { display: flex; gap: 8px; flex: none; margin-left: auto; }
   .r-times { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
   .hist { list-style: none; margin: 0; padding: 0; }
   .hist li { padding: 12px 0; border-top: 1px solid var(--line); }
@@ -2324,7 +2327,7 @@
   function applyDeletes() {
     const isDeleted = (r) => {
       const p = localDel.get(r._id);
-      return p ? p.kind === "delete" : !!r.deleted;
+      return p ? p.kind !== "restore" : !!r.deleted; // "delete" or "purge" (delete for good)
     };
     recipes = allRecipes.filter((r) => !isDeleted(r));
     resetSearchData();
@@ -3183,12 +3186,13 @@
     if (!r) {
       const d = deletedById.get(id);
       if (d) {
-        const p = localDel.get(id), w = adds.find(id);
+        const p = localDel.get(id), w = adds.find(id), purging = !!p && p.kind === "purge";
         return '<div class="backbar">' + backBtn + "</div>" +
           '<div class="state"><b>' + esc(d.name) + " was deleted</b>" +
           (w ? "It is being read again from scratch (#" + esc(w.n) + "). The new version shows here when it is ready."
+            : purging ? "It is being deleted for good (#" + esc(p.n) + ")."
             : p ? "The deletion is being applied (#" + esc(p.n) + ")." : "Deleted " + esc(d.deleted) + ". It is hidden from your recipes.") +
-          (w ? "" : '<div class="state-act"><button class="btn" type="button" data-act="restore" data-id="' + esc(id) + '">Restore recipe</button>' +
+          (w || purging ? "" : '<div class="state-act"><button class="btn" type="button" data-act="restore" data-id="' + esc(id) + '">Restore recipe</button>' +
             '<button class="btn ghost" type="button" data-act="readAgain" data-id="' + esc(id) + '">Read again from scratch</button></div>') + "</div>";
       }
       return '<div class="backbar">' + backBtn + "</div>" +
@@ -3601,8 +3605,15 @@
   // soon as the recipe's "deleted" value changed in any way since it was sent: from then on the bot
   // has acted on it (or on a later request, such as sharing the link again), so the file decides.
   // Without the second rule a stale mark could hide a recipe the bot had just brought back.
+  // A "purge" mark (delete for good) goes once the recipe is no longer in recipes.json.
   function checkDeletes() {
     let ch = false;
+    if (allRecipes.length) {
+      const have = new Set(allRecipes.map((r) => r._id));
+      Object.keys(localDel.map).forEach((id) => {
+        if (localDel.map[id].kind === "purge" && !have.has(id)) { delete localDel.map[id]; ch = true; }
+      });
+    }
     allRecipes.forEach((r) => {
       const p = localDel.map[r._id];
       if (!p) return;
@@ -3843,7 +3854,7 @@
     return {};
   }
 
-  let deleteTarget = null;
+  let deleteTarget = null, purgeTarget = null;
   /* ----- deleting and restoring (soft delete, sent as GitHub issues like edits) ----- */
   // The bot marks the recipe as deleted in recipes.json; nothing is erased, so it can be restored.
   function deleteBody(r) {
@@ -3881,14 +3892,39 @@
     refresh();
     toast("Restored \u201c" + r.name + "\u201d");
   }
+  // Delete for good: the bot removes the recipe from recipes.json. Only a deleted recipe can be
+  // removed (the bot checks again), and it cannot be undone from the site.
+  async function sendPurge(r) {
+    if (sending) return;
+    const body = issueBody("Delete this deleted recipe for good (it cannot be restored): " + r.name + "\n" + r.url, [],
+      { recipebot: "purge", v: 1, url: r.url, name: r.name });
+    const sent = await postIssue("Delete for good: " + r.name, body, ["purge", "queued"], () => sendPurge(r));
+    if (!sent) return;
+    localDel.add(r._id, "purge", sent.number);
+    applyDeletes();
+    openSheet({ title: "Deleted recipes", body: deletedBody });
+    toast("Deleting \u201c" + r.name + "\u201d for good");
+  }
+  function purgeBody(r) {
+    return '<div class="del-what">' + cover(r, "mini") + "<div><b>" + esc(r.name) + "</b><span>" +
+        esc([r.cuisine, r.type].filter(Boolean).join(" \u00b7 ")) + (r.deleted ? " \u00b7 deleted " + esc(r.deleted) : "") + "</span></div></div>" +
+      '<p class="sum-intro">It is removed from your library for good once the bot has applied it (about a minute). ' +
+      "<b>This cannot be undone</b>: it will no longer be in Deleted recipes and cannot be restored. " +
+      "Sharing its link again adds it as a new recipe.</p>";
+  }
   function deletedBody() {
     const list = [...deletedById.values()].sort((a, b) => (b.deleted || "").localeCompare(a.deleted || ""));
     if (!list.length) return '<p class="sum-intro">No deleted recipes.</p>';
     return '<p class="sum-intro">Deleted recipes are hidden from the library. Restoring one brings it back with its ' +
-      "ingredients, steps and your saved heart.</p>" + '<ul class="del-list">' + list.map((r) => {
-        const p = localDel.get(r._id);
+      "ingredients, steps and your saved heart. <b>Delete for good</b> removes it completely.</p>" + '<ul class="del-list">' + list.map((r) => {
+        const p = localDel.get(r._id), id = esc(r._id);
+        if (p && p.kind === "purge") {
+          return "<li><div><b>" + esc(r.name) + "</b><span>Deleting for good (#" + esc(p.n) + ")...</span></div></li>";
+        }
         return '<li><div><b>' + esc(r.name) + "</b><span>" + (p ? "Deleting (#" + esc(p.n) + ")..." : "Deleted " + esc(r.deleted || "")) +
-          '</span></div><button class="btn ghost" type="button" data-act="restore" data-id="' + esc(r._id) + '">Restore</button></li>';
+          '</span></div><div class="del-acts"><button class="btn ghost" type="button" data-act="restore" data-id="' + id + '">Restore</button>' +
+          (p ? "" : '<button class="btn danger" type="button" data-act="purgeAsk" data-id="' + id + '" aria-label="Delete for good: ' +
+            esc(r.name) + '">Delete for good</button>') + "</div></li>";
       }).join("") + "</ul>";
   }
 
@@ -4116,8 +4152,9 @@
         : '<div class="state"><b>' + (histFailed ? "No failed attempts" : "No attempts yet") + "</b>Recipes you add show up here with how they were read.</div>");
   }
   /* ----- needs attention (Home): recipes that failed or are stuck, and the token's expiry ----- */
-  // Built from history.json (written by the bot) and the links sent from this device. Nothing new is
-  // stored on GitHub; dismissing a row only hides it on this device.
+  // Built from history.json (written by the bot) and the links sent from this device. Dismissing a row
+  // labels its issue "dismissed" on GitHub (and closes it), so it stays hidden on every device and in
+  // every browser; each device reads that list once per visit. Without a token it is hidden here only.
   const DISMISS_KEY = "recipes-dismissed";
   const dismissed = {
     list: (() => { try { const v = JSON.parse(localStorage.getItem(DISMISS_KEY) || "[]"); return Array.isArray(v) ? v.filter(Number.isInteger) : []; } catch (_) { return []; } })(),
@@ -4126,6 +4163,29 @@
       if (this.has(n)) return;
       this.list = this.list.concat(n).slice(-200);
       try { localStorage.setItem(DISMISS_KEY, JSON.stringify(this.list)); } catch (_) {}
+    },
+    synced: false,
+    // The issues dismissed on any device: one public request per visit, no token needed.
+    async sync() {
+      if (this.synced) return;
+      this.synced = true;
+      try {
+        const res = await fetch("https://api.github.com/repos/" + REPO + "/issues?labels=dismissed&state=all&per_page=100",
+          { cache: "no-store", headers: { Accept: "application/vnd.github+json" } });
+        if (!res.ok) return;
+        const before = this.list.length;
+        (await res.json()).forEach((i) => { if (i && Number.isInteger(i.number)) this.add(i.number); });
+        if (this.list.length !== before && (current.name === "" || current.name === "history")) refresh();
+      } catch (_) { this.synced = false; } // offline: try again next time
+    },
+    // Hide the row everywhere: label the issue and close it. Only the label matters to the site.
+    async remote(n) {
+      if (!token.get()) return false;
+      try {
+        await ghApi("POST", "/issues/" + n + "/labels", { labels: ["dismissed"] });
+        await ghApi("PATCH", "/issues/" + n, { state: "closed", state_reason: "not_planned" });
+        return true;
+      } catch (_) { return false; }
     },
   };
   const ATTN_DAYS = 30;           // failures older than this are only in Extraction history
@@ -4143,6 +4203,7 @@
   };
   function attention() {
     const out = [], seen = new Set(), done = new Set(), now = Date.now();
+    if (hist && hist.length) dismissed.sync();
     const byTime = (hist || []).slice().sort((x, y) => (Date.parse(y.at) || 0) - (Date.parse(x.at) || 0));
     byTime.forEach((e) => { // newest first
       const issue = Number.isInteger(e.issue) ? e.issue : 0;
@@ -4837,7 +4898,14 @@
       });
     },
     histReload() { hist = null; histErr = ""; refresh(); },
-    attnDismiss(el) { const n = +el.dataset.n; if (n) { dismissed.add(n); refresh(); } },
+    attnDismiss(el) {
+      const n = +el.dataset.n;
+      if (!n) return;
+      dismissed.add(n);
+      refresh();
+      dismissed.remote(n).then((ok) => toast(ok ? "Dismissed on every device (#" + n + " closed)"
+        : "Hidden on this device. Add your GitHub token in Settings to dismiss it on every device."));
+    },
     histFilter() { histFailed = !histFailed; refresh(); },
     histRetry(el) { const n = +el.dataset.n; if (n) withToken(() => retryIssue(n)); },
     // Deleting (soft delete) and restoring.
@@ -4864,9 +4932,23 @@
     restore(el) {
       const r = deletedById.get(el.dataset.id);
       if (!r) { toast("This recipe is not deleted"); return; }
+      const p = localDel.get(r._id);
+      if (p && p.kind === "purge") { toast("It is being deleted for good (#" + p.n + ")"); return; }
       withToken(() => sendRestore(r));
     },
     openDeleted() { openSheet({ title: "Deleted recipes", body: deletedBody }); },
+    purgeAsk(el) {
+      const r = deletedById.get(el.dataset.id);
+      if (!r) { toast("This recipe is not deleted"); return; }
+      purgeTarget = r;
+      openSheet({
+        title: "Delete for good?", body: () => purgeBody(r),
+        foot: () => '<button class="btn ghost" type="button" data-act="openDeleted">Cancel</button>' +
+          '<button class="btn danger solid" type="button" data-act="purgeSend"' + (sending ? " disabled" : "") + ">" +
+          (sending ? "Deleting..." : "Delete for good") + "</button>",
+      });
+    },
+    purgeSend() { const r = purgeTarget; if (r && deletedById.has(r._id)) withToken(() => sendPurge(r)); },
     openHistory() { closeSheet(true); go("#/history"); },
     // Editing.
     editStart() {
