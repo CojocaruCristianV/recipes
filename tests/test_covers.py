@@ -198,6 +198,26 @@ class Run(unittest.TestCase):
         self.assertIn("2 with a photo, 1 keep the colour cover, 1 failed", text)
         self.assertEqual(preview, ["CODE0000.jpg", "CODE0003.jpg", "CODE0005.jpg", "contact-sheet.jpg"])
 
+    def test_one_instagram_request_per_recipe(self):
+        calls = []
+
+        def dl(code, size, session=None):
+            calls.append((code, size))
+            return jpeg(1080, 1920)
+
+        out, text, _ = self.run_covers(library(), False, dl)
+        self.assertEqual(len(calls), out["checked"])
+        self.assertEqual({size for _, size in calls}, {"l"})
+
+    def test_shrink_for_gemini(self):
+        small = covers.shrink(jpeg(1080, 1920))
+        with Image.open(io.BytesIO(small)) as im:
+            self.assertEqual(im.size, (320, 569))
+        with Image.open(io.BytesIO(covers.shrink(jpeg(200, 300)))) as im:
+            self.assertEqual(im.size, (200, 300), "never enlarged")
+        with self.assertRaises(covers.CoverError):
+            covers.shrink(b"not a photo")
+
     def test_stops_when_instagram_keeps_refusing(self):
         calls = []
 
