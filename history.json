@@ -1,5 +1,22 @@
 [
  {
+  "at": "2026-12-17T07:33:07+00:00",
+  "issue": 65,
+  "kind": "add",
+  "attempt": 2,
+  "submitted": "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html",
+  "url": "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html",
+  "platform": "web",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "website, page text",
+  "link_used": "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html",
+  "ms": 11735,
+  "saved": true,
+  "name": "Chocolate Chip Cookies",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-16T23:32:18+00:00",
   "issue": 65,
   "kind": "add",

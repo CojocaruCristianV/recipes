@@ -1,5 +1,44 @@
 [
   {
+    "name": "Chocolate Chip Cookies",
+    "cuisine": "American",
+    "type": "Dessert",
+    "time": "32 min",
+    "ingredients": [
+      "120 gr room temperature butter",
+      "75 gr brown sugar",
+      "75 gr white sugar",
+      "1 egg",
+      "1 tsp vanilla extract",
+      "180 gr white flour",
+      "½ tsp baking soda",
+      "150 gr dark chocolate",
+      "¼ tsp salt for the dough",
+      "½ tsp salt for topping (I used Maldon salt flakes)"
+    ],
+    "steps": [
+      "Preheat the oven to 180 degrees (top and bottom heat).",
+      "Chop the chocolate with a knife.",
+      "Mix the butter with the white sugar and brown sugar with a mixer for 5 minutes, until you obtain a glossy cream.",
+      "Add the vanilla and the egg and mix for another 20 seconds.",
+      "Add the flour mixed with the baking soda, ¼ teaspoon of salt, and the chocolate. Keep a few larger pieces of chocolate to place on top of the cookies.",
+      "Gently mix the dough with a spatula until it becomes homogeneous.",
+      "Portion the dough with an ice cream scoop or a regular spoon. Place the dough balls on a baking sheet lined with parchment paper.",
+      "Place 2-3 pieces of chocolate and a few salt flakes on top of each dough ball.",
+      "Put the tray in the oven and bake the cookies for 10-12 minutes, until lightly browned. They should have firm edges, but still be soft in the middle."
+    ],
+    "url": "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html",
+    "author": "",
+    "source": "https://tastebazaar.ro/2019/08/biscuiti-cu-ciocolata.html",
+    "needs_review": false,
+    "added": "2026-12-17",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "https://tastebazaar.ro/wp-content/uploads/2019/08/biscuiti-cu-ciocolata.jpg",
+    "deleted": ""
+  },
+  {
     "name": "No-Bake Strawberry Oreo Cheesecake",
     "cuisine": "American",
     "type": "Dessert",
