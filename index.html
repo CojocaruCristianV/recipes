@@ -520,6 +520,7 @@
   .ed-in.rr-ta { height: auto; min-height: 168px; padding: 10px 12px; line-height: 1.4; resize: vertical; }
   @media (prefers-color-scheme: dark) { .more-item.danger, .more-item.danger b { color: #ff8a80; } }
   .cover-img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+  .cover-img-failed { opacity: 0; }
   /* With a photo: no drawn icon, and a soft dark fade at the bottom keeps the cuisine label readable. */
   .cover.has-photo .cover-ic { display: none; }
   .cover.has-photo::before {
@@ -2469,14 +2470,16 @@
   // Times come from captions or are guessed from the video, so they are shown as estimates.
   const timeEst = (r) => (r._min != null ? "~" + fmtMinutes(r._min) : "");
 
-  function cover(r, cls) {
+  // eager: load the photo straight away. Used for the recipe page and Home's sideways rows, where
+  // Safari's lazy loading can leave photos unloaded until the page is reloaded.
+  function cover(r, cls, eager) {
     const [c1, c2, ic] = coverStyle(r);
     // A photo of the dish when there is one (covers/<code>.jpg, cropped around the food, or the
-    // picture of the recipe's web page), unless the colour cover was chosen. If the photo fails to
-    // load, the generated colour cover shows instead.
+    // picture of the recipe's web page), unless the colour cover was chosen. While a photo fails to
+    // load, the generated colour cover shows instead and the photo is tried again (photoRetry).
     const photo = showsPhoto(r);
-    const img = photo ? '<img class="cover-img" src="' + esc(r.image) + '" alt="" loading="lazy" decoding="async" ' +
-      'referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()">' : "";
+    const img = photo ? '<img class="cover-img" src="' + esc(r.image) + '" alt=""' +
+      (eager || cls === "hero" ? "" : ' loading="lazy"') + ' decoding="async" referrerpolicy="no-referrer">' : "";
     // Without a photo the recipe page gets a short band instead of a big picture.
     const slim = cls === "hero" && !photo ? " slim" : "";
     return '<div class="cover' + (cls ? " " + cls : "") + slim + (photo ? " has-photo" : "") + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
@@ -2497,7 +2500,7 @@
     const hl = (opts && opts.hl) || esc;
     const meta = [r.cuisine, r.type].filter(Boolean).map(hl).join(" \u00b7 ") +
       (r._min != null ? '<span class="card-time">' + (r.cuisine || r.type ? " \u00b7 " : "") + esc(timeEst(r)) + "</span>" : "");
-    return '<article class="card"><a class="card-link" href="#/r/' + encodeURIComponent(r._id) + '">' + cover(r) +
+    return '<article class="card"><a class="card-link" href="#/r/' + encodeURIComponent(r._id) + '">' + cover(r, "", opts && opts.eager) +
       '<div class="card-body"><h3 class="card-name">' + hl(r.name) + "</h3>" +
       '<div class="card-meta">' + meta + (r.needs_review ? '<span class="tag-review">Review</span>' : "") + "</div>" +
       (opts && opts.match ? opts.match(r) : "") + "</div></a>" + heartBtn(r) + "</article>";
@@ -2527,7 +2530,7 @@
   function rowSection(title, list, more, cls) {
     if (!list.length) return "";
     return '<section class="h-sec"><div class="h-sec-head"><h2>' + esc(title) + "</h2>" + (more || "") + "</div>" +
-      '<div class="row' + (cls ? " " + cls : "") + '">' + list.map((r) => card(r)).join("") + "</div></section>";
+      '<div class="row' + (cls ? " " + cls : "") + '">' + list.map((r) => card(r, { eager: true })).join("") + "</div></section>";
   }
 
   // In the spotlight: a few random recipes. The pick is the same all day (seeded by the date) so
@@ -4895,7 +4898,7 @@
       spotShift++;
       const row = $(".row.spot");
       if (!row) return;
-      row.innerHTML = spotlight().map((r) => card(r)).join("");
+      row.innerHTML = spotlight().map((r) => card(r, { eager: true })).join("");
       row.scrollLeft = 0;
     },
     // Adding a recipe.
@@ -5198,14 +5201,52 @@
     if (bar) bar.classList.toggle("stuck", bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 0.5 && window.scrollY > 0);
   }, { passive: true });
 
+  // Cover photos that fail to load (a dropped connection, the app paused in the background) show
+  // the colour cover and are tried again: twice within a few seconds, then whenever the app comes
+  // back to the front or the connection returns. Before, a failed photo stayed hidden until reload.
+  const photoRetry = {
+    WAITS: [1500, 5000],
+    failed(img) {
+      const box = img.parentNode;
+      if (box) box.classList.remove("has-photo");
+      img.classList.add("cover-img-failed");
+      const n = +(img.dataset.tries || 0);
+      if (n < this.WAITS.length) setTimeout(() => this.again(img), this.WAITS[n]);
+    },
+    again(img) {
+      if (!img.isConnected || !img.classList.contains("cover-img-failed")) return;
+      const n = +(img.dataset.tries || 0) + 1;
+      img.dataset.tries = String(n);
+      // A new address makes the browser ask again instead of reusing the failed answer.
+      const src = img.getAttribute("src").replace(/([?&])retry=\d+$/, "").replace(/[?&]$/, "");
+      img.removeAttribute("loading");
+      img.src = src + (src.includes("?") ? "&" : "?") + "retry=" + n + Date.now() % 1000;
+    },
+    all() {
+      document.querySelectorAll("img.cover-img-failed").forEach((img) => { img.dataset.tries = "0"; this.again(img); });
+    },
+  };
+  // "error" does not bubble, so it is caught on the way down.
+  document.addEventListener("error", (e) => {
+    const img = e.target;
+    if (img && img.tagName === "IMG" && img.classList.contains("cover-img") && img.getAttribute("src")) photoRetry.failed(img);
+  }, true);
+  document.addEventListener("load", (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== "IMG" || !img.classList.contains("cover-img-failed")) return;
+    img.classList.remove("cover-img-failed");
+    if (img.parentNode) img.parentNode.classList.add("has-photo");
+  }, true);
+
   // Coming back to the app: fetch quietly and only re-render if recipes.json changed.
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible") return;
     wake.sync();
+    photoRetry.all();
     if (await load()) refresh();
   });
   // Back online after showing the saved copy: fetch again.
-  window.addEventListener("online", async () => { if (await load()) refresh(); });
+  window.addEventListener("online", async () => { photoRetry.all(); if (await load()) refresh(); });
 
   // Keep a copy of the site and recipes on the device, so it opens without a connection.
   // sw.js always asks the network first, so online visits get fresh data.
