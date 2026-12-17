@@ -312,7 +312,7 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 ### Recipe page
 
 - A recipe with a photo opens with the photo, cropped around the food (see [Photo covers](#photo-covers)). A recipe without one opens with a short coloured band instead, so the ingredients start higher up.
-- **Use colour cover** / **Use photo** in **More** (⋯) switches a recipe between its photo and the colour cover, for photos that don't show the dish well. It changes at once on this device and, once the bot has saved it (a `cover` issue, like an edit), on every device. If a photo can't be loaded, the colour cover is shown instead.
+- **Use colour cover** / **Use photo** in **More** (⋯) switches a recipe between its photo and the colour cover, for photos that don't show the dish well. It changes at once on this device and, once the bot has saved it (a `cover` issue, like an edit), on every device. While a photo can't be loaded, the colour cover is shown instead; the photo is tried again a few seconds later and whenever the app comes back to the front or the connection returns, so no reload is needed.
 - Colour covers are coloured by **cuisine** (Italian red, French indigo, Greek blue, Mexican green, Indian saffron...) with a cuisine icon. A cuisine without its own colour gets a fixed colour worked out from its name, plus the recipe type's icon.
 - Under the title: *by @creator* (opens their Instagram profile) and, when the recipe was taken from a website, *Recipe from site.com* (opens that page).
 - The facts row shows the estimated time (`~1 h 15 min`), number of ingredients and number of steps. Times come from captions or are guessed from the video, so they are shown with `~`.
