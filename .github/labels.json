@@ -1,0 +1,72 @@
+[
+ {
+  "name": "recipe",
+  "color": "5319e7",
+  "description": "Recipe link from the iOS Shortcut"
+ },
+ {
+  "name": "edit",
+  "color": "0075ca",
+  "description": "Change made from the website"
+ },
+ {
+  "name": "reread",
+  "color": "7057ff",
+  "description": "Re-read the recipe from the video (website)"
+ },
+ {
+  "name": "delete",
+  "color": "b60205",
+  "description": "Delete a recipe (soft delete, can be restored)"
+ },
+ {
+  "name": "restore",
+  "color": "0e8a16",
+  "description": "Restore a deleted recipe"
+ },
+ {
+  "name": "queued",
+  "color": "fbca04",
+  "description": "Waiting to be processed"
+ },
+ {
+  "name": "retry",
+  "color": "f9d0c4",
+  "description": "Add to re-queue a failed or reviewed item"
+ },
+ {
+  "name": "processing",
+  "color": "1d76db",
+  "description": "Being processed"
+ },
+ {
+  "name": "done",
+  "color": "0e8a16",
+  "description": "Added to recipes.json"
+ },
+ {
+  "name": "needs-review",
+  "color": "d93f0b",
+  "description": "Added, but contains TBD items"
+ },
+ {
+  "name": "failed",
+  "color": "b60205",
+  "description": "Failed after retry; see comment"
+ },
+ {
+  "name": "duplicate",
+  "color": "cfd3d7",
+  "description": "Already in the library"
+ },
+ {
+  "name": "possible-duplicate",
+  "color": "fef2c0",
+  "description": "Saved, but very similar to an existing recipe"
+ },
+ {
+  "name": "not-recipe",
+  "color": "eeeeee",
+  "description": "No ingredients and no method"
+ }
+]

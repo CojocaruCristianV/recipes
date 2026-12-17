@@ -1,0 +1,17 @@
+# Opens a pull request when a new version of a Python package or a GitHub action is out. The
+# check workflow tests each one; merge it from the GitHub app when it is green.
+# yt-dlp matters most: Instagram and TikTok change often, and a new yt-dlp release is usually
+# the fix, so pip is checked every day.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 5
+    labels: []
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: []

@@ -218,6 +218,42 @@ class RunAndHistory(unittest.TestCase):
             _, entries = self._run(p_items, [], post(caption="Chili oil"))
         self.assertEqual((entries[0]["status"], entries[0]["error_kind"]), ("waiting-for-retry", "rate-limit"))
 
+    def _wait_run(self, old_history, error=None):
+        from recipebot.gemini import QuotaExceeded
+
+        items = [Item(url=IG, issue={"number": 9, "labels": []})]
+        with mock.patch.object(FakeGemini, "from_caption", side_effect=error or QuotaExceeded("quota")):
+            return self._run(items, [], post(caption="Chili oil"), old_history=old_history)
+
+    def test_waiting_items_give_up_after_max_waits_tries_in_a_row(self):
+        wait = {"at": "x", "status": "waiting-for-retry", "issue": 9}
+        other = {"at": "x", "status": "waiting-for-retry", "issue": 8}
+        limit = cfg()["run"]["max_waits"]
+        summary, entries = self._wait_run([wait, other] * (limit - 2))  # this is try limit - 1
+        self.assertEqual(summary["statuses"], {"quota": 1})
+        summary, entries = self._wait_run([wait] * (limit - 1))  # this is try number `limit`
+        self.assertEqual(summary["statuses"], {"failed": 1})
+        self.assertEqual((entries[0]["status"], entries[0]["error_kind"]), ("failed", "rate-limit"))
+        self.assertTrue(entries[0]["error"].startswith(f"Gave up after {limit} tries in a row"))
+
+    def test_a_retry_after_giving_up_starts_from_zero(self):
+        old = [{"at": "x", "status": "failed", "issue": 9}] + [{"at": "x", "status": "waiting-for-retry", "issue": 9}] * 50
+        summary, _ = self._wait_run(old)
+        self.assertEqual(summary["statuses"], {"quota": 1})
+
+    def test_busy_gemini_counts_too(self):
+        from recipebot.gemini import GeminiBusy
+
+        old = [{"at": "x", "status": "waiting-for-retry", "issue": 9}] * 30
+        summary, entries = self._wait_run(old, GeminiBusy("caption", 3, "503"))
+        self.assertEqual(summary["statuses"], {"failed": 1})
+        self.assertEqual(entries[0]["error_kind"], "temporary")
+
+    def test_blocked_post_waits_for_the_next_run(self):
+        from recipebot.processor import ERROR_KIND, HISTORY_STATUS
+
+        self.assertEqual((HISTORY_STATUS["blocked"], ERROR_KIND["blocked"]), ("waiting-for-retry", "inaccessible"))
+
     def test_duplicate_recorded(self):
         items = [Item(url=IG, issue={"number": 10, "labels": []})]
         _, entries = self._run(items, [record(IG)], None)

@@ -164,7 +164,7 @@ class InstagramLinksFirst(unittest.TestCase):
     def test_blocked_post(self):
         p = processor(FakeGemini())
         out = run_one(p, IG, fetchers.AllBlocked("login required"))
-        self.assertEqual(out.status, "needs-local")
+        self.assertEqual(out.status, "blocked")
         self.assertEqual(out.error_kind, "inaccessible")
 
     def test_no_caption_no_media_no_link(self):
@@ -304,6 +304,43 @@ class Websites(unittest.TestCase):
         self.assertEqual(out.status, "ok", out.error)
         self.assertEqual(g.calls, ["web"])
         self.assertEqual(out.source, "website, page text")
+
+    def test_romanian_page_without_structured_data_uses_page_text(self):
+        # The layout of an older WordPress recipe card (microdata, no JSON-LD Recipe): a Romanian
+        # "Ingrediente" heading and grams written "gr". It used to be rejected as "not a recipe".
+        g = FakeGemini(web_=ex(name="Chocolate Biscuits", ingredients=("120 g butter",), steps=("Bake.",)))
+        url = "https://blog.example.ro/2019/08/biscuiti.html"
+        page = ("<html><head><title>Biscuiti</title></head><body><main><article><p>Povestea retetei.</p>"
+                '<div itemscope itemtype="http://schema.org/Recipe"><div itemprop="name">Biscuiti</div>'
+                "<div>Ingrediente</div><ul><li itemprop=\"ingredients\">120 gr unt</li>"
+                "<li itemprop=\"ingredients\">75 gr zahar</li><li itemprop=\"ingredients\">180 gr faina</li>"
+                "<li itemprop=\"ingredients\">&frac12; lingurita sare</li></ul>"
+                "<ol><li itemprop=\"recipeInstructions\">Amesteca si coace.</li></ol></div></article></main></body></html>")
+        with FakeWeb({url: page}):
+            out = run_one(processor(g), url)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(g.calls, ["web"])
+        self.assertEqual(out.source, "website, page text")
+
+    def test_recipe_text_check_in_other_languages(self):
+        from recipebot import web
+        yes = [
+            "Ingredients\n200 g flour\n100 g sugar\n2 tbsp butter",
+            "Ingrediente\n120 gr unt\n75 gr zahar\n½ lingurita sare",
+            "Ingredienti\n200 gr farina\n2 cucchiai olio\n100 g zucchero",
+            "Ingredientes\n2 cucharadas aceite\n200 gr harina\n1 l leche",
+            "Ingrédients\n200 g farine\n10 cl lait\n2 cuillères... 50 g beurre",
+            "Zutaten\n200 g Mehl\n2 EL Öl\n1 TL Salz",
+        ]
+        no = [
+            "Ingrediente bune, gatit cu drag.",  # the word alone
+            "200 g flour, 100 g sugar, 2 tbsp butter",  # amounts without an ingredient list heading
+            "We used 5 grains and the 3 gremlins ate 2 elephants and 1 tiger.",  # no heading, no real units
+        ]
+        for t in yes:
+            self.assertTrue(web.looks_like_recipe_text(t), t)
+        for t in no:
+            self.assertFalse(web.looks_like_recipe_text(t), t)
 
     def test_page_without_recipe(self):
         url = "https://blog.example.com/about"

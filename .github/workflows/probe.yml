@@ -1,7 +1,8 @@
 name: probe
 
 # Debugging: shows what the Apify actor returns for one post (the post, up to comments_limit
-# comments, the creator's profile), as a summary in the log and the raw JSON as an artifact.
+# comments, the creator's profile), as a summary in the log. The raw JSON is not kept: in a public
+# repo an artifact would publish other people's comments.
 # Then a free check (no Apify, no login): Instagram's own comment list for the post, to see whether
 # it answers GitHub's servers and marks pinned comments.
 # Nothing is committed and no issue is touched. Costs about 0.01 USD of Apify credit per run.
@@ -21,9 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -36,11 +37,3 @@ jobs:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           URL: ${{ inputs.url }}
         run: python -m recipebot --probe "$URL"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: probe
-          path: .probe/
-          retention-days: 3
-          if-no-files-found: ignore

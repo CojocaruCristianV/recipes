@@ -27,7 +27,6 @@ DEFAULTS: dict = {
     },
     "fetch": {
         "order": ["apify", "ytdlp"],
-        "local_order": ["ytdlp"],
         "tiktok_order": ["ytdlp"],
         "comments_limit": 30,
         "apify_actor": "apify/instagram-scraper",
@@ -75,6 +74,7 @@ DEFAULTS: dict = {
         "hard_deadline_s": 720,
         "timezone": "Europe/Bucharest",
         "max_push_attempts": 5,
+        "max_waits": 24,
     },
 }
 
@@ -90,7 +90,7 @@ def _merge(base: dict, override: dict) -> dict:
 
 
 def load(path: str | Path | None = None) -> dict:
-    """Defaults < config.toml < GEMINI_MODEL env var (repo variable / .env)."""
+    """Defaults < config.toml < GEMINI_MODEL env var (repo variable)."""
     path = Path(path) if path else ROOT / "config.toml"
     if path.exists():
         with path.open("rb") as fh:
