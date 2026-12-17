@@ -1,5 +1,22 @@
 [
  {
+  "at": "2026-12-17T10:19:58+00:00",
+  "issue": 75,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://tastebazaar.ro/2020/06/butter-chicken-pui-in-sos-de-rosii-si-unt.html",
+  "url": "https://tastebazaar.ro/2020/06/butter-chicken-pui-in-sos-de-rosii-si-unt.html",
+  "platform": "web",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "website, structured data, translated",
+  "link_used": "https://tastebazaar.ro/2020/06/butter-chicken-pui-in-sos-de-rosii-si-unt.html",
+  "ms": 10804,
+  "saved": true,
+  "name": "Butter Chicken",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-17T08:18:32+00:00",
   "issue": 70,
   "kind": "add",
