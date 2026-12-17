@@ -11,7 +11,11 @@ model = "gemini-3.8-flash"
 #   - is busy (503, 5xx, timeout): the next one is tried at once; busy_waits_s only
 #     starts once every model in the list was busy.
 # The model that answers stays in use for the rest of the run.
-fallback_models = ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+# Each model has its own free-tier daily quota, so every entry is a different model.
+# Not here: gemini-3.7-flash and gemini-3.5-flash, which Google now routes to gemini-3.8-flash
+# and gemini-3.6-flash (the same model and quota again). gemini-3.1-flash-lite shuts down on
+# 7 May 2027 at the earliest; once it is gone the bot skips it.
+fallback_models = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 temperature = 0.2
 # Media below this total size is sent inline; larger media goes through the File API.
 inline_max_mb = 20
@@ -36,10 +40,27 @@ min_interval_s = 4.5
 # A 429 that is a per-minute limit (not the daily quota) waits this long and retries the same
 # model, one entry per retry. Only a daily-quota 429 takes a model out for the rest of the run.
 rpm_waits_s = [20, 40]
-# Paid-tier prices (USD per million tokens) used to estimate what the bulk import spends.
-# Output includes thinking tokens. Check https://ai.google.dev/gemini-api/docs/pricing
-price_in_per_m = 0.375
-price_out_per_m = 1.875
+# Paid-tier standard prices (USD per million tokens), used for the cost lines in run summaries
+# and the bulk import budget. Output includes thinking tokens. On the free tier (no billing)
+# nothing is charged; the estimates then show what it would have cost.
+# Source: https://aistudio.google.com/docs/pricing (checked 17 Dec 2026).
+# A model missing from [gemini.prices] uses these two:
+price_in_per_m = 0.75
+price_out_per_m = 3.75
+# Google doubles the 3.8 / 3.6 Flash prices on this date; from then on [gemini.prices_after]
+# replaces the models it lists.
+prices_change_date = "2027-01-01"
+
+[gemini.prices]
+"gemini-4-hydrogen" = [1.50, 7.50]
+"gemini-3.8-flash" = [0.75, 3.75]
+"gemini-3.6-flash" = [0.75, 3.75]
+"gemini-3.5-flash-lite" = [0.30, 2.50]
+"gemini-3.1-flash-lite" = [0.25, 1.50]
+
+[gemini.prices_after]
+"gemini-3.8-flash" = [1.50, 7.50]
+"gemini-3.6-flash" = [1.50, 7.50]
 
 [fetch]
 # Fetcher chain. Valid: "apify", "ytdlp".

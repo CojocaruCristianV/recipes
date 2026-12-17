@@ -255,3 +255,45 @@ class Publish(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Prices(unittest.TestCase):
+    """Per-model paid-tier prices from config.toml, with Google's 1 January 2027 change."""
+
+    def gemini(self):
+        from types import SimpleNamespace as NS
+
+        from recipebot import config
+        from recipebot.gemini import Gemini
+
+        g = Gemini.__new__(Gemini)
+        g.cfg = config.load()["gemini"]
+        g.models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+        g._active = 0
+        g.tokens = {"in": 0, "out": 0, "calls": 0}
+        return g, NS
+
+    def test_config_prices(self):
+        g, _ = self.gemini()
+        self.assertEqual(g.price("gemini-3.8-flash", "2026-12-17"), (0.75, 3.75))
+        self.assertEqual(g.price("gemini-3.8-flash", "2027-01-01"), (1.50, 7.50))
+        self.assertEqual(g.price("gemini-3.5-flash-lite", "2027-01-01"), (0.30, 2.50))
+        self.assertEqual(g.price("gemini-4-hydrogen", "2026-12-17"), (1.50, 7.50))
+        self.assertEqual(g.price("some-new-model", "2026-12-17"), (0.75, 3.75))
+
+    def test_run_cost_uses_the_model_that_answered(self):
+        g, NS = self.gemini()
+        with mock.patch("time.strftime", return_value="2026-12-17"):
+            g._count(NS(usage_metadata=NS(prompt_token_count=1_000_000, candidates_token_count=0, thoughts_token_count=0)))
+            g._active = 1
+            g._count(NS(usage_metadata=NS(prompt_token_count=1_000_000, candidates_token_count=0, thoughts_token_count=0)))
+        self.assertAlmostEqual(g.cost_usd(), 0.75 + 0.30)
+
+    def test_fallbacks_are_different_models(self):
+        from recipebot import config
+
+        c = config.load()["gemini"]
+        chain = [c["model"], *c["fallback_models"]]
+        self.assertEqual(len(chain), len(set(chain)))
+        for alias in ("gemini-3.7-flash", "gemini-3.5-flash"):
+            self.assertNotIn(alias, chain, "Google routes it to another model in the list")

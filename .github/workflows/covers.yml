@@ -36,6 +36,11 @@ concurrency:
 
 jobs:
   covers:
+    # TEMPORARY: the push test compares models on the same 10 recipes.
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ github.event_name == 'push' && fromJSON('["gemini-3.5-flash-lite", "gemini-4-hydrogen"]') || fromJSON('[""]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -64,7 +69,7 @@ jobs:
         id: run
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_MODEL: ${{ matrix.model || vars.GEMINI_MODEL }}
           COUNT: ${{ inputs.count || '10' }}
           APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
           # The temporary test prints the preview (crops + contact sheet) into the log, base64.

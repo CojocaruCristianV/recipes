@@ -228,7 +228,8 @@ The default is `model` in `config.toml` (currently `gemini-3.8-flash`). Override
 | `config.toml` → `[gemini] model` | the committed default | yes |
 
 - **To find valid IDs**: Actions → process → Run workflow → tick **list_models** (free; nothing else runs). The run summary lists every model your key can call, marks the configured one and the fallbacks, and names any configured ID your key can't use (those are simply skipped).
-- **Backup models:** `fallback_models` in `config.toml` lists them, tried in order after the main model. Default: `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`. The bot moves to the next model when the current one:
+- **Costs:** run summaries show what the Gemini calls cost at paid-tier prices, per model (`[gemini.prices]` in `config.toml`, from Google's pricing page; `[gemini.prices_after]` applies from 1 January 2027, when Google doubles the 3.8 / 3.6 Flash prices). On the free tier (no billing on the Google project) nothing is charged.
+- **Backup models:** `fallback_models` in `config.toml` lists them, tried in order after the main model. Default: `gemini-4-hydrogen`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`: each a different model, so on the free tier each adds its own daily quota. (`gemini-3.7-flash` and `gemini-3.5-flash` are left out: Google now routes them to `gemini-3.8-flash` and `gemini-3.6-flash`.) The bot moves to the next model when the current one:
   - **runs out of quota (429):** the bot reads which limit was hit.
     - **Per-minute limit:** the bot waits (`rpm_waits_s`, default 20 s then 40 s) and tries the same model again. Requests are also spaced at least `min_interval_s` apart (default 4.5 s), so this is rare.
     - **Daily limit:** that model is skipped for the rest of the run. When every model's daily quota is used up, the issue gets a comment saying so and stays `queued`.
