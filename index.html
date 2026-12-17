@@ -152,6 +152,42 @@
   @media (min-width: 700px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; } }
   @media (min-width: 1040px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .card { position: relative; min-width: 0; }
+  /* Layouts (the chip next to Sort). l: the original tiles. m: shorter covers, about six on a phone
+     screen. s: three across. list: one line per recipe, with the time in the text. */
+  .card-time { display: none; }
+  .grid.v-m { gap: 14px 12px; }
+  .grid.v-m .cover { aspect-ratio: 16 / 10; }
+  .grid.v-m .cover-ic { top: 50%; width: 18%; }
+  .grid.v-m .card-body { padding-top: 8px; }
+  .grid.v-m .card-name { font-size: 15.5px; }
+  @media (min-width: 700px) { .grid.v-m { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 1040px) { .grid.v-m { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .grid.v-s { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+  .grid.v-s .cover { aspect-ratio: 1; border-radius: 14px; }
+  .grid.v-s .cover-ic { top: 50%; width: 30%; }
+  .grid.v-s .cover-cuisine { display: none; }
+  .grid.v-s .badge-time { left: 5px; top: 5px; height: 20px; padding: 0 6px 0 4px; font-size: 10.5px; gap: 3px; }
+  .grid.v-s .badge-time .ic { width: 11px; height: 11px; }
+  .grid.v-s .heart { top: 4px; right: 4px; width: 28px; height: 28px; }
+  .grid.v-s .heart .ic { width: 16px; height: 16px; }
+  .grid.v-s .card-body { padding: 6px 1px 0; }
+  .grid.v-s .card-name { font-size: 13.5px; line-height: 1.22; }
+  .grid.v-s .card-meta, .grid.v-s .card-match { font-size: 11.5px; }
+  @media (min-width: 700px) { .grid.v-s { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 12px; } }
+  @media (min-width: 1040px) { .grid.v-s { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .grid.v-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  @media (min-width: 900px) { .grid.v-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } }
+  .grid.v-list .card { border-bottom: 1px solid var(--line); }
+  .grid.v-list .card-link { display: flex; align-items: center; gap: 12px; padding: 10px 46px 10px 0; border-radius: 0; }
+  .grid.v-list .cover { width: 56px; height: 56px; aspect-ratio: auto; flex: none; border-radius: 12px; box-shadow: none; }
+  .grid.v-list .cover-ic { top: 50%; width: 28px; }
+  .grid.v-list .badge-time, .grid.v-list .cover-cuisine { display: none; }
+  .grid.v-list .card-body { flex: 1; min-width: 0; padding: 0; }
+  .grid.v-list .card-name { font-size: 16px; }
+  .grid.v-list .card-time { display: inline; }
+  .grid.v-list .heart { top: 50%; right: 0; transform: translateY(-50%); background: none; box-shadow: none; color: var(--muted); }
+  .grid.v-list .heart:active { transform: translateY(-50%) scale(.9); }
+  .chip.icon-only { gap: 2px; padding: 0 8px 0 10px; }
   .card-link { display: block; color: inherit; text-decoration: none; border-radius: var(--radius); }
   .card-link:active .cover { transform: scale(.98); }
   .card-body { padding: 10px 2px 0; }
@@ -343,6 +379,10 @@
   .cover.hero .cover-cuisine { left: 16px; bottom: 12px; font-size: 12px; }
   .cover.hero .badge-time { left: 12px; top: 12px; }
   @media (min-width: 900px) { .cover.hero { aspect-ratio: 3 / 1; } .cover.hero .cover-ic { width: 7%; } }
+  /* No photo: a short band instead of a big picture, so the ingredients start higher up. */
+  .cover.hero.slim { aspect-ratio: auto; height: 76px; border-radius: 18px; }
+  .cover.hero.slim .cover-ic { left: auto; right: 18px; top: 50%; width: 40px; transform: translateY(-50%); }
+  @media (min-width: 900px) { .cover.hero.slim { height: 96px; } .cover.hero.slim .cover-ic { width: 48px; right: 28px; } }
   .r-title { margin: 18px 0 0; font-size: 30px; overflow-wrap: anywhere; }
   @media (min-width: 900px) { .r-title { font-size: 38px; } }
   .facts { display: flex; gap: 8px; margin: 16px 0 0; }
@@ -379,7 +419,8 @@
   .note-review { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--radius-s); background: var(--warn-soft); color: var(--warn); font-size: 15px; }
   .seg { display: flex; gap: 4px; margin: 22px 0 14px; padding: 4px; border-radius: 14px; background: var(--chip); }
   .seg button { flex: 1; height: 38px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
-  .seg button small { font-weight: 500; opacity: .75; }
+  .seg button small { font-weight: 500; }
+  .seg button[aria-selected="true"] small { opacity: .75; }
   .seg button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
   .r-cols[data-tab="ing"] .p-steps, .r-cols[data-tab="steps"] .p-ing { display: none; }
   .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
@@ -664,6 +705,13 @@
 
   /* ================= icons (inline SVG, drawn in code) ================= */
   const ICON = {
+    rows: '<rect x="3.5" y="5" width="5" height="5" rx="1.2"/><path d="M11.5 7.5h9"/><rect x="3.5" y="14" width="5" height="5" rx="1.2"/><path d="M11.5 16.5h9"/>',
+    tilesS: '<rect x="3.5" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="16" y="3.5" width="4.5" height="4.5" rx="1"/>' +
+      '<rect x="3.5" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="16" y="9.75" width="4.5" height="4.5" rx="1"/>' +
+      '<rect x="3.5" y="16" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="16" width="4.5" height="4.5" rx="1"/><rect x="16" y="16" width="4.5" height="4.5" rx="1"/>',
+    tilesM: '<rect x="3.5" y="3.5" width="7.5" height="4.5" rx="1"/><rect x="13" y="3.5" width="7.5" height="4.5" rx="1"/><rect x="3.5" y="9.75" width="7.5" height="4.5" rx="1"/>' +
+      '<rect x="13" y="9.75" width="7.5" height="4.5" rx="1"/><rect x="3.5" y="16" width="7.5" height="4.5" rx="1"/><rect x="13" y="16" width="7.5" height="4.5" rx="1"/>',
+    tilesL: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.5"/>',
     home: '<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v10.5a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9"/>',
     browse: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
     heart: '<path d="M12 20s-7.2-4.4-8.9-9.1C2 7.6 4.1 4.5 7.3 4.5c1.9 0 3.5 1 4.7 2.7 1.2-1.7 2.8-2.7 4.7-2.7 3.2 0 5.3 3.1 4.2 6.4C19.2 15.6 12 20 12 20z"/>',
@@ -1867,7 +1915,9 @@
     // fails to load, the generated cover stays).
     const img = cls === "hero" && r.image ? '<img class="cover-img" src="' + esc(r.image) + '" alt="" loading="lazy" ' +
       'referrerpolicy="no-referrer" onerror="this.remove()">' : "";
-    return '<div class="cover' + (cls ? " " + cls : "") + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
+    // Without a photo the recipe page gets a short band instead of a big picture.
+    const slim = cls === "hero" && !r.image ? " slim" : "";
+    return '<div class="cover' + (cls ? " " + cls : "") + slim + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
       icon(ic, "cover-ic", 1.6) + img +
       (r._min != null ? '<span class="badge-time" title="Estimated time">' + icon("clock") + esc(timeEst(r)) + "</span>" : "") +
       (r.cuisine ? '<span class="cover-cuisine">' + esc(r.cuisine) + "</span>" : "") + "</div>";
@@ -1883,14 +1933,25 @@
   // opts.match(r): optional extra line, e.g. the ingredients that matched the search.
   function card(r, opts) {
     const hl = (opts && opts.hl) || esc;
-    const meta = [r.cuisine, r.type].filter(Boolean).map(hl).join(" \u00b7 ");
+    const meta = [r.cuisine, r.type].filter(Boolean).map(hl).join(" \u00b7 ") +
+      (r._min != null ? '<span class="card-time">' + (r.cuisine || r.type ? " \u00b7 " : "") + esc(timeEst(r)) + "</span>" : "");
     return '<article class="card"><a class="card-link" href="#/r/' + encodeURIComponent(r._id) + '">' + cover(r) +
       '<div class="card-body"><h3 class="card-name">' + hl(r.name) + "</h3>" +
       '<div class="card-meta">' + meta + (r.needs_review ? '<span class="tag-review">Review</span>' : "") + "</div>" +
       (opts && opts.match ? opts.match(r) : "") + "</div></a>" + heartBtn(r) + "</article>";
   }
 
-  const grid = (list, opts) => '<div class="grid">' + list.map((r) => card(r, opts)).join("") + "</div>";
+  // How Browse and Saved show recipes: a list, or small / medium / large tiles. Remembered on this device.
+  const LAYOUTS = [["list", "List", "rows"], ["s", "Small tiles", "tilesS"], ["m", "Medium tiles", "tilesM"], ["l", "Large tiles", "tilesL"]];
+  let layout = (() => { const v = store.get("layout", "m"); return LAYOUTS.some(([k]) => k === v) ? v : "m"; })();
+  function layoutSelect() {
+    const cur = LAYOUTS.find(([k]) => k === layout);
+    return '<label class="chip select icon-only" title="Layout">' + icon(cur[2]) + '<span class="sr">Layout: ' + esc(cur[1]) + "</span>" +
+      icon("chevDown") + '<select id="layout" aria-label="Layout">' +
+      LAYOUTS.map(([k, label]) => '<option value="' + k + '"' + (k === layout ? " selected" : "") + ">" + esc(label) + "</option>").join("") +
+      "</select></label>";
+  }
+  const grid = (list, opts) => '<div class="grid v-' + layout + '">' + list.map((r) => card(r, opts)).join("") + "</div>";
 
   const EMPTY_SITE = '<div class="state"><b>Nothing here yet</b>Share an Instagram recipe from your phone, or paste its link here. ' +
     "It will show up in a minute or two." +
@@ -2077,7 +2138,7 @@
           '<label class="chip select">' + icon("sort") + '<span id="sortLabel">' + esc(s[1]) + "</span>" + icon("chevDown") +
             '<select id="sort" aria-label="Sort">' +
             SORTS.map(([k, label]) => '<option value="' + k + '"' + (k === s[0] ? " selected" : "") + ">" + esc(label) + "</option>").join("") +
-            "</select></label>" +
+            "</select></label>" + layoutSelect() +
         "</div>" +
         '<div class="pills" id="pills"' + (n ? "" : " hidden") + ">" + pillsHtml() + "</div>" +
       "</div>" +
@@ -2123,7 +2184,7 @@
     // Most recently saved first. Saved codes whose recipe is no longer in recipes.json are skipped.
     const list = recipes.filter((r) => saved.has(r._id)).sort((a, b) => (saved.map[b._id] || 0) - (saved.map[a._id] || 0));
     if (!list.length) return head("Saved") + '<div class="state"><b>No saved recipes yet</b>Tap the heart on any recipe to keep it here.</div>';
-    return head("Saved", esc(plural(list.length, "recipe"))) + grid(list);
+    return head("Saved", esc(plural(list.length, "recipe")), '<div class="head-btns">' + layoutSelect() + "</div>") + grid(list);
   }
 
   /* ----- shopping list ----- */
@@ -3894,6 +3955,18 @@
       units = e.target.value === "metric" || e.target.value === "us" ? e.target.value : "";
       store.set("units", units, true);
       refresh();
+    } else if (id === "layout") {
+      if (!LAYOUTS.some(([k]) => k === e.target.value)) return;
+      // Keep the recipe at the top of the screen where it is.
+      const bar = $("#bbar"), top = bar ? bar.getBoundingClientRect().bottom : 0;
+      const first = [...document.querySelectorAll(".grid .card")].find((c) => c.getBoundingClientRect().bottom > top + 1);
+      const href = first && first.querySelector("a").getAttribute("href");
+      const off = first ? Math.max(first.getBoundingClientRect().top, top) : 0;
+      layout = e.target.value;
+      store.set("layout", layout, true);
+      refresh();
+      const again = href && [...document.querySelectorAll(".grid .card a")].find((a) => a.getAttribute("href") === href);
+      if (again) window.scrollBy(0, again.closest(".card").getBoundingClientRect().top - off);
     } else if (id === "sort") {
       bstate.sort = sortDef(e.target.value)[0];
       $("#sortLabel").textContent = sortDef(bstate.sort)[1];
