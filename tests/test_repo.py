@@ -74,6 +74,15 @@ class Docs(unittest.TestCase):
         gone = [n for n in listed if not list(ROOT.rglob(n))]
         self.assertEqual(gone, [], "the README lists files that no longer exist")
 
+    def test_readme_names_no_removed_file(self):
+        """Every script, workflow or bot module the README names anywhere (setup steps, troubleshooting)
+        still exists."""
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        named = set(re.findall(r"\b(?:scripts|recipebot|\.github/workflows)/[\w.-]+\.(?:py|mjs|ps1|yml)\b", text))
+        named |= {"scripts/" + n for n in re.findall(r"\b(create-labels\.(?:py|ps1)|backfill\.py)\b", text)}
+        gone = sorted(n for n in named if not (ROOT / n).exists())
+        self.assertEqual(gone, [], "the README names files that no longer exist")
+
     def test_cli_help_names_every_source(self):
         import contextlib
         import io
