@@ -480,8 +480,17 @@ def readable_text(html: str, limit: int = 12000) -> str:
     return "\n".join(ln for ln in lines if ln)[:limit]
 
 
-_RECIPE_SIGNAL_RE = re.compile(r"(?i)\bingredients?\b")
-_UNIT_RE = re.compile(r"(?i)\d\s*(?:g|kg|ml|l|tbsp|tsp|cups?|oz|lbs?|cloves?|tablespoons?|teaspoons?)\b")
+# A cheap check before any Gemini call: a word that heads an ingredient list and at least three
+# measured amounts. Not only English: ingredient(s) / ingrediente / ingredienti / ingredientes /
+# ingrédients / ingrediënten / ingredienser, Zutaten, Hozzávalók, Składniki, Sastojci, Suroviny.
+_RECIPE_SIGNAL_RE = re.compile(
+    r"(?i)\b(?:ingr[eé]di[eë]n\w*|zutaten|hozz[aá]val[oó]k|sk[lł]adniki|sastojci|suroviny)\b")
+# Amounts: a number or fraction character, then a unit. Besides the English units: gr (grams, common
+# in Romanian, Italian and Spanish recipes), dl / cl, Romanian lingură / linguriță / cană / bucăți,
+# Italian cucchiaio, Spanish cucharada, German EL / TL.
+_UNIT_RE = re.compile(
+    r"(?i)[\d\u00bc-\u00be\u2150-\u215e]\s*(?:g|gr|grs|grams?|grame|kg|ml|l|dl|cl|tbsp|tsp|cups?|oz|lbs?|cloves?|"
+    r"tablespoons?|teaspoons?|lingur\w*|c[aă]n[aă]|c[aă]ni|buc\w*|cucchia\w*|cuchar\w*|el|tl)\b")
 
 
 def looks_like_recipe_text(text: str) -> bool:
