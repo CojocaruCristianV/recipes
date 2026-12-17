@@ -248,7 +248,8 @@
     margin-top: 3px; font-size: 13px; color: var(--muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  mark { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 1px; }
+  /* Matches are shown in the full text colour, also inside grey lines, so they stay readable on the highlight. */
+  mark { background: var(--hl); color: var(--text); border-radius: 3px; padding: 0 1px; }
 
   /* ===== browse: sticky search + filter chips ===== */
   /* Covers the notch area so content scrolling under the sticky bar is not visible there. */
@@ -289,7 +290,41 @@
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
     font-size: 16px; -webkit-appearance: none; appearance: none; border: 0;
   }
-  .search-row { display: flex; gap: 8px; align-items: center; }
+  .search-row { position: relative; display: flex; gap: 8px; align-items: center; }
+  /* Suggestions under the search box. */
+  .suggest {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; max-height: min(62vh, 460px); overflow-y: auto;
+    overscroll-behavior: contain; padding: 6px 0; border-radius: 16px; background: var(--surface); color: var(--text);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, .18), 0 0 0 1px var(--line);
+  }
+  .sg-group + .sg-group { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+  .sg-head {
+    display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 2px;
+    font-size: 12px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted);
+  }
+  .sg-head .link-btn { font-size: 13px; letter-spacing: 0; text-transform: none; }
+  .sg-row { display: flex; align-items: center; }
+  .sg-row .sg-item { flex: 1; min-width: 0; }
+  .sg-item {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px; text-align: left;
+    font-size: 16px; color: var(--text);
+  }
+  .sg-item:active, .sg-item:focus-visible { background: var(--chip); }
+  .sg-item .ic { width: 20px; height: 20px; flex: none; color: var(--muted); }
+  .sg-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sg-item small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sg-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+  .sg-x .ic { width: 16px; height: 16px; }
+  .fix-note { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+  .fix-note b { color: var(--text); }
+  .fix-note .link-btn { font-size: inherit; font-weight: 700; }
+  /* Home: a search box that opens Browse. */
+  .search-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; margin: 4px 0 16px; padding: 0 16px 0 13px;
+    border-radius: 22px; background: var(--chip); color: var(--muted); font-size: 17px; text-align: left;
+  }
+  .search-btn .ic { width: 20px; height: 20px; flex: none; }
+  .search-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .search-row .search { flex: 1; min-width: 0; }
   .filter-btn { position: relative; }
   .filter-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
@@ -707,6 +742,7 @@
 
   /* ================= icons (inline SVG, drawn in code) ================= */
   const ICON = {
+    person: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.9-3.6 3.9-5.8 7.5-5.8s6.6 2.2 7.5 5.8"/>',
     rows: '<rect x="3.5" y="5" width="5" height="5" rx="1.2"/><path d="M11.5 7.5h9"/><rect x="3.5" y="14" width="5" height="5" rx="1.2"/><path d="M11.5 16.5h9"/>',
     tilesS: '<rect x="3.5" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="3.5" width="4.5" height="4.5" rx="1"/><rect x="16" y="3.5" width="4.5" height="4.5" rx="1"/>' +
       '<rect x="3.5" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="16" y="9.75" width="4.5" height="4.5" rx="1"/>' +
@@ -955,18 +991,19 @@
 
   // Browse search, sort and filters, remembered between visits.
   // A function, so every reset gets fresh arrays (the filter lists are changed in place).
-  const browseDefault = () => ({ q: "", ing: false, sort: "new", types: [], cuisines: [], mains: [], times: [], savedOnly: false, review: true });
+  const browseDefault = () => ({ q: "", sort: "new", types: [], cuisines: [], mains: [], times: [], ings: [], authors: [], savedOnly: false, review: true });
   const bstate = (() => {
     const s = store.get("browse", {});
     const o = browseDefault();
     if (s && typeof s === "object") {
       if (typeof s.q === "string") o.q = s.q;
-      if (typeof s.ing === "boolean") o.ing = s.ing;
       if (typeof s.sort === "string") o.sort = s.sort;
       if (Array.isArray(s.types)) o.types = s.types.filter((x) => typeof x === "string");
       if (Array.isArray(s.cuisines)) o.cuisines = s.cuisines.filter((x) => typeof x === "string");
       if (Array.isArray(s.mains)) o.mains = s.mains.filter((x) => typeof x === "string");
       if (Array.isArray(s.times)) o.times = s.times.filter((x) => typeof x === "string");
+      if (Array.isArray(s.ings)) o.ings = s.ings.filter((x) => typeof x === "string" && x.trim().length >= 2).slice(0, 8);
+      if (Array.isArray(s.authors)) o.authors = s.authors.filter((x) => typeof x === "string");
       if (typeof s.savedOnly === "boolean") o.savedOnly = s.savedOnly;
       if (typeof s.review === "boolean") o.review = s.review;
     }
@@ -1719,6 +1756,7 @@
       r._tb = CAT.timeBucket(r._min);
       r._ingF = r.ingredients.map(fold);
       r._headF = fold(r.name + "\n" + r.cuisine + "\n" + r.type);
+      r._nameW = fold(r.name).split(/[^a-z0-9]+/).filter(Boolean);
       r._hay = r._headF + "\n" + r._ingF.join("\n") + (r.author ? "\n" + fold(r.author) : "");
     });
     return out;
@@ -1727,12 +1765,175 @@
   /* ================= search ================= */
   const searchTerms = (q) => [...new Set(fold(q).split(/\s+/).filter(Boolean))];
 
-  // Normal search: every word must appear in the name, cuisine, type or ingredients.
-  // Ingredient-only: every word must appear in at least one ingredient.
-  function matchSearch(r, terms, ingOnly) {
-    if (!terms.length) return true;
-    if (ingOnly) return terms.every((t) => r._ingF.some((x) => x.includes(t)));
+  // Every word must appear in the name, cuisine, type, ingredients or creator.
+  function matchSearch(r, terms) {
     return terms.every((t) => r._hay.includes(t));
+  }
+
+  /* ================= search: ingredient filters, typo fixes, suggestions, recent searches ================= */
+  // An ingredient filter ("with lemon") matches an ingredient line that has the name as whole
+  // words, singular or plural: "tomato" matches "2 tomatoes" and "tomato paste", "egg" not "eggplant".
+  const ingReCache = new Map();
+  function ingRe(term) {
+    let re = ingReCache.get(term);
+    if (re) return re;
+    let t = fold(term).replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+    if (/ies$/.test(t)) t = t.slice(0, -3) + "y";
+    else if (/(?:[sxz]|ch|sh|o)es$/.test(t)) t = t.slice(0, -2);
+    else if (/[^s]s$/.test(t)) t = t.slice(0, -1);
+    re = new RegExp("\\b" + (/[^aeiou]y$/.test(t) ? t.slice(0, -1) + "(?:y|ies)" : t + "(?:e?s)?") + "\\b");
+    ingReCache.set(term, re);
+    return re;
+  }
+  const hasIngredient = (r, term) => { const re = ingRe(term); return r._ingF.some((x) => re.test(x)); };
+
+  // Ingredient names for suggestions, read with the shopping list parser: { label, n }, most used
+  // first. Built a few recipes at a time after the page loads, so it never holds up typing.
+  let ingVocab = null, ingBuild = null;
+  function buildIngredients(all) {
+    if (!ingBuild) ingBuild = { i: 0, m: new Map(), list: recipes };
+    const b = ingBuild, end = all ? b.list.length : Math.min(b.list.length, b.i + 60);
+    for (; b.i < end; b.i++) {
+      const seen = new Set();
+      b.list[b.i].ingredients.forEach((l) => (SHOP.parseLine(l) || []).forEach((x) => {
+        if (!x.key || seen.has(x.key) || /\d/.test(x.key)) return;
+        seen.add(x.key);
+        const e = b.m.get(x.key) || { label: x.name.toLowerCase(), w: fold(x.name).split(/[^a-z0-9]+/).filter(Boolean), n: 0 };
+        e.n++;
+        b.m.set(x.key, e);
+      }));
+    }
+    if (b.i < b.list.length) return false;
+    ingVocab = [...b.m.values()].filter((e) => e.n >= 2).sort((x, y) => y.n - x.n);
+    ingBuild = null;
+    return true;
+  }
+  function warmSearch() {
+    if (ingVocab || !recipes.length) return;
+    if (!buildIngredients(false)) setTimeout(warmSearch, 20);
+  }
+  const ingredientNames = () => { if (!ingVocab) buildIngredients(true); return ingVocab; };
+
+  // Words in the library (names, cuisines, types, ingredients, creators) -> number of recipes, for typo fixes.
+  let wordIdx = null;
+  function libraryWords() {
+    if (wordIdx) return wordIdx;
+    wordIdx = new Map();
+    recipes.forEach((r) => new Set(r._hay.split(/[^a-z]+/)).forEach((w) => { if (w.length >= 3) wordIdx.set(w, (wordIdx.get(w) || 0) + 1); }));
+    return wordIdx;
+  }
+  // Edit distance, a swap of two neighbouring letters counting as one edit. Stops early once it is over max.
+  function editDistance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let low = i;
+      for (let j = 1; j <= b.length; j++) {
+        let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (prev2 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+        cur.push(v);
+        if (v < low) low = v;
+      }
+      if (low > max) return max + 1;
+      prev2 = prev;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  // Typos: a search word in no recipe is swapped for the closest word that is, when one is close
+  // enough: one typo in a word of 4 to 6 letters, two in a longer one ("spageti" -> "spaghetti").
+  // A word in only one or two recipes (a typo in a recipe, say "parmesean") gets a "Did you mean"
+  // when a close word is in at least ten times as many. Returns { fix, hint }.
+  const fixCache = new Map();
+  function checkWord(t) {
+    if (fixCache.has(t)) return fixCache.get(t);
+    const res = { fix: "", hint: "" };
+    if (t.length >= 4 && /^[a-z]+$/.test(t)) {
+      const found = recipes.reduce((n, r) => n + (r._hay.includes(t) ? 1 : 0), 0);
+      if (found <= 2) {
+        const max = t.length >= 7 ? 2 : 1;
+        let best = "", bestD = 9, bestN = 0;
+        libraryWords().forEach((n, w) => {
+          if (w === t || (found && n < found * 10)) return;
+          const d = editDistance(t, w, max);
+          if (d <= max && (d < bestD || (d === bestD && n > bestN))) { best = w; bestD = d; bestN = n; }
+        });
+        if (found) res.hint = best; else res.fix = best;
+      }
+    }
+    fixCache.set(t, res);
+    return res;
+  }
+  // The search words, with typos fixed: { terms, fixes: [[typed, used]], hints: [[typed, maybe]] },
+  // cached for the current text.
+  let qCache = { q: null };
+  function queryTerms() {
+    if (qCache.q === bstate.q) return qCache;
+    const fixes = [], hints = [];
+    const terms = searchTerms(bstate.q).map((t) => {
+      const c = checkWord(t);
+      if (c.fix) fixes.push([t, c.fix]);
+      if (c.hint) hints.push([t, c.hint]);
+      return c.fix || t;
+    });
+    qCache = { q: bstate.q, terms: [...new Set(terms)], fixes, hints };
+    return qCache;
+  }
+  // Search data built from the recipes is thrown away when the recipes change.
+  function resetSearchData() {
+    ingVocab = null; ingBuild = null; wordIdx = null; fixCache.clear(); qCache = { q: null };
+  }
+
+  // Recent searches, newest first (this device only).
+  let recentQ = (() => { const v = store.get("recentQ", []); return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).slice(0, 8) : []; })();
+  function rememberSearch(q) {
+    q = String(q || "").trim();
+    if (q.length < 2) return;
+    recentQ = [q].concat(recentQ.filter((x) => fold(x) !== fold(q))).slice(0, 8);
+    store.set("recentQ", recentQ, true);
+  }
+
+  // Suggestions for the text in the search box: [[group, [{ act, k, v, label, n, ic }]]]. Filters to
+  // add come first (a word that starts a cuisine, main ingredient, type, ingredient or creator), then
+  // recipes whose name matches.
+  // The counts are for the recipes the filters already on leave.
+  function suggestions(text) {
+    const words = searchTerms(text);
+    if (!words.length) return [];
+    const base = recipes.filter((r) => matchFilters(r));
+    const fitsW = (ws) => words.every((w) => ws.some((x) => x.startsWith(w)));
+    const fits = (label) => fitsW(fold(label).split(/[^a-z0-9]+/));
+    const tally = (vals) => {
+      const m = new Map();
+      base.forEach((r) => vals(r).forEach((v) => { if (v) m.set(v, (m.get(v) || 0) + 1); }));
+      return [...m.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]));
+    };
+    const out = [];
+    const group = (title, items) => { if (items.length) out.push([title, items]); };
+    const pick = (k, max, ic) => tally((r) => groupVals(r, k)).filter(([v]) => fits(groupLabel(k, v)) && !bstate[FIELD[k]].includes(v))
+      .slice(0, max).map(([v, n]) => ({ act: "sgPick", k, v, label: groupLabel(k, v), n, ic }));
+    group("Cuisine", pick("cuisine", 3, "globe"));
+    group("Main ingredient", pick("main", 2, "main"));
+    group("Type", pick("type", 2, "dish"));
+    const whole = words.join(" ");
+    const ings = ingredientNames().filter((e) => fitsW(e.w) && !bstate.ings.includes(e.label))
+      .sort((a, b) => (fold(b.label) === whole) - (fold(a.label) === whole) || b.n - a.n).slice(0, 4)
+      .map((e) => ({ act: "sgPick", k: "ing", v: e.label, label: "with " + e.label, n: base.filter((r) => hasIngredient(r, e.label)).length, ic: "list" }));
+    // Several words that are all in ingredients: one row that adds each as an ingredient filter.
+    if (words.length > 1 && words.every((w) => w.length >= 3 && recipes.some((r) => hasIngredient(r, w)))) {
+      ings.unshift({ act: "sgAllIngs", k: "ing", v: whole, label: "with " + words.join(" + "),
+        n: base.filter((r) => words.every((w) => hasIngredient(r, w))).length, ic: "list" });
+    }
+    group("Ingredients", ings.filter((e) => e.n));
+    if (words.length === 1) {
+      const w = words[0].replace(/^@/, "");
+      group("Creator", tally((r) => [r.author]).filter(([a]) => w && fold(a).startsWith(w) && !bstate.authors.includes(a)).slice(0, 2)
+        .map(([a, n]) => ({ act: "sgPick", k: "author", v: a, label: "@" + a, n, ic: "person" })));
+    }
+    group("Recipes", base.filter((r) => fitsW(r._nameW)).slice(0, 3).map((r) =>
+      ({ act: "sgRecipe", k: "", v: r._id, label: r.name, n: r.author ? "@" + r.author : "", ic: coverStyle(r)[2] || "dish" })));
+    return out;
   }
 
   // Returns a function that escapes text and wraps every accent-insensitive match in <mark>.
@@ -1769,13 +1970,13 @@
     };
   }
 
-  // Line under the card name listing the ingredients that matched, for words not already in the name,
-  // cuisine or type. With Ingredients only on, it lists matches for every word.
-  function matchLine(r, terms, ingOnly, hl) {
-    if (!terms.length) return "";
-    const need = ingOnly ? terms : terms.filter((t) => !r._headF.includes(t));
-    if (!need.length) return "";
-    const hits = r.ingredients.filter((_, i) => need.some((t) => r._ingF[i].includes(t)));
+  // Line under the card name listing the ingredients that matched: search words not already in the
+  // name, cuisine or type, and the ingredient filters.
+  function matchLine(r, terms, hl) {
+    const need = terms.filter((t) => !r._headF.includes(t));
+    const res = bstate.ings.map(ingRe);
+    if (!need.length && !res.length) return "";
+    const hits = r.ingredients.filter((_, i) => need.some((t) => r._ingF[i].includes(t)) || res.some((re) => re.test(r._ingF[i])));
     if (!hits.length) return "";
     return '<div class="card-match">' + hits.slice(0, 2).map((x) => hl(x.replace(/^~\s*/, ""))).join(", ") +
       (hits.length > 2 ? ", ..." : "") + "</div>";
@@ -1794,7 +1995,8 @@
   const sortList = (list, key) => list.slice().sort(sortDef(key)[2]);
 
   /* ================= filters ================= */
-  const FIELD = { cuisine: "cuisines", main: "mains", type: "types", time: "times" }; // filter group -> bstate list
+  const FIELD = { cuisine: "cuisines", main: "mains", type: "types", time: "times" }; // filter group with a picker -> bstate list
+  const FLISTS = Object.assign({ ing: "ings", author: "authors" }, FIELD); // every filter list
   const GROUP_TITLE = { cuisine: "Cuisine", main: "Main ingredient", type: "Type", time: "Time" };
   // A recipe's values in a group (a recipe can have several main ingredients).
   const groupVals = (r, g) => (g === "main" ? r._mains : g === "time" ? (r._tb ? [r._tb] : []) : r[g] ? [r[g]] : []);
@@ -1807,6 +2009,8 @@
       const sel = bstate[FIELD[g]];
       if (skip !== g && sel.length && !groupVals(r, g).some((v) => sel.includes(v))) return false;
     }
+    if (skip !== "ing" && bstate.ings.length && !bstate.ings.every((t) => hasIngredient(r, t))) return false;
+    if (skip !== "author" && bstate.authors.length && !bstate.authors.includes(r.author)) return false;
     if (skip !== "saved" && bstate.savedOnly && !saved.has(r._id)) return false;
     if (skip !== "review" && !bstate.review && r.needs_review) return false;
     return true;
@@ -1814,8 +2018,8 @@
 
   // Recipes matching the search and every filter group except `skip`.
   function pool(skip) {
-    const terms = searchTerms(bstate.q);
-    return recipes.filter((r) => matchSearch(r, terms, bstate.ing) && matchFilters(r, skip));
+    const terms = queryTerms().terms;
+    return recipes.filter((r) => matchSearch(r, terms) && matchFilters(r, skip));
   }
 
   // Values in a group as [value, count]. Every value in the data is listed (most common first;
@@ -1836,6 +2040,8 @@
   // Active filters: [label, group, value].
   function activeFilters() {
     const out = [];
+    bstate.ings.forEach((v) => out.push(["with " + v, "ing", v]));
+    bstate.authors.forEach((v) => out.push(["@" + v, "author", v]));
     for (const g in FIELD) bstate[FIELD[g]].forEach((v) => out.push([groupLabel(g, v), g, v]));
     if (bstate.savedOnly) out.push(["Saved only", "saved", ""]);
     if (!bstate.review) out.push(["Hiding needs review", "review", ""]);
@@ -1845,7 +2051,8 @@
   function clearFilters(g) {
     const d = browseDefault();
     if (g) { bstate[FIELD[g]] = []; return; }
-    Object.assign(bstate, { types: d.types, cuisines: d.cuisines, mains: d.mains, times: d.times, savedOnly: d.savedOnly, review: d.review });
+    Object.assign(bstate, { types: d.types, cuisines: d.cuisines, mains: d.mains, times: d.times, ings: d.ings, authors: d.authors,
+      savedOnly: d.savedOnly, review: d.review });
   }
 
   // Returns true when the data changed (or the first load failed) and the view must re-render.
@@ -1857,6 +2064,7 @@
       return p ? p.kind === "delete" : !!r.deleted;
     };
     recipes = allRecipes.filter((r) => !isDeleted(r));
+    resetSearchData();
     byId = new Map(recipes.map((r) => [r._id, r]));
     deletedById = new Map(allRecipes.filter(isDeleted).map((r) => [r._id, r]));
   }
@@ -1881,6 +2089,7 @@
       applyDeletes();
       checkPending();
       loadHistory(); // the bot writes both files in one commit; Home shows what needs attention
+      setTimeout(warmSearch, 1500); // ingredient names for search suggestions, in small steps
       return true;
     } catch (e) {
       if (rawText != null) return false; // keep showing what we have
@@ -2096,7 +2305,9 @@
     const mains = [...mainCount.entries()].sort((a, b) => b[1] - a[1]).map(([m, n]) =>
       '<button class="chip" type="button" data-act="mainTile" data-v="' + esc(m) + '">' + esc(m) + " <small>" + n + "</small></button>").join("");
     const quick = recipes.filter((r) => r._tb === "u30").length;
-    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + offlineNote() + attentionNote() +
+    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) +
+      '<button class="search-btn" type="button" data-act="homeSearch">' + icon("browse") + "<span>Search recipes, ingredients, cuisines</span></button>" +
+      offlineNote() + attentionNote() +
       rowSection("In the spotlight", spotlight(), shuffle, "spot") +
       rowSection("Continue cooking", cont) +
       rowSection("Recently added", recipes.slice(0, 10), recipes.length > 10 ? '<button class="link-btn" type="button" data-act="seeNewest">See all</button>' : "") +
@@ -2109,24 +2320,26 @@
 
   /* ----- browse ----- */
   function browseResults() {
-    const terms = searchTerms(bstate.q);
-    const shown = sortList(recipes.filter((r) => matchSearch(r, terms, bstate.ing) && matchFilters(r)), bstate.sort);
+    const { terms, fixes, hints } = queryTerms();
+    const shown = sortList(recipes.filter((r) => matchSearch(r, terms) && matchFilters(r)), bstate.sort);
     const total = recipes.length;
     const count = shown.length === total ? plural(total, "recipe") : shown.length + " of " + plural(total, "recipe");
+    const fixNote = (fixes.length ? '<p class="fix-note" role="status">Showing results for ' +
+      fixes.map(([a, b]) => "<b>" + esc(b) + "</b> (you typed " + esc(a) + ")").join(", ") + "</p>" : "") +
+      hints.map(([a, b]) => '<p class="fix-note">Did you mean <button class="link-btn" type="button" data-act="useHint" data-a="' + esc(a) +
+        '" data-b="' + esc(b) + '">' + esc(b) + "</button>?</p>").join("");
     if (!shown.length) {
-      const html = '<div class="state"><b>No matches</b>' +
-        (bstate.ing && terms.length > 1 ? "With Ingredients only on, every word has to be in the ingredients. " : "") +
+      const html = fixNote + '<div class="state"><b>No matches</b>' +
         (activeFilters().length ? "Try another word or remove a filter." : "Try another word.") +
         '<br><button class="btn ghost" type="button" data-act="clearBrowse">Clear search and filters</button></div>';
       return { html, count };
     }
-    const hl = highlighter(terms);
-    // With Ingredients only on, the name and meta are not searched, so they are not highlighted either.
-    const opts = { hl: bstate.ing ? esc : hl, match: (r) => matchLine(r, terms, bstate.ing, hl) };
+    const hl = highlighter(terms.concat(bstate.ings.map(fold)));
+    const opts = { hl, match: (r) => matchLine(r, terms, hl) };
     bList = shown;
     bOpts = opts;
     const n = Math.min(shown.length, bShown);
-    return { html: grid(shown.slice(0, n), opts) + moreBtn(shown.length - n), count };
+    return { html: fixNote + grid(shown.slice(0, n), opts) + moreBtn(shown.length - n), count };
   }
 
   /* ----- browse paging ----- */
@@ -2168,6 +2381,47 @@
     return icon("sliders") + (n ? '<span class="nbadge">' + n + "</span>" : "");
   }
 
+  // Suggestions under the search box (while it has focus): filters and recipes for the text typed, or
+  // recent searches while it is empty. Taps inside do not take the focus away from the search box.
+  function suggestHtml(text) {
+    if (!String(text || "").trim()) {
+      if (!recentQ.length) return "";
+      return '<div class="sg-group"><div class="sg-head"><span>Recent searches</span>' +
+        '<button class="link-btn" type="button" data-act="sgClearRecent">Clear</button></div>' +
+        recentQ.map((q) => '<div class="sg-row"><button class="sg-item" type="button" data-act="sgRecent" data-v="' + esc(q) + '">' +
+          icon("history") + '<span class="sg-label">' + esc(q) + "</span></button>" +
+          '<button class="sg-x" type="button" data-act="sgForget" data-v="' + esc(q) + '" aria-label="Remove ' + esc(q) + ' from recent searches">' +
+          icon("x") + "</button></div>").join("") + "</div>";
+    }
+    return suggestions(text).map(([title, items]) => '<div class="sg-group"><div class="sg-head"><span>' + esc(title) + "</span></div>" +
+      items.map((it) => '<button class="sg-item" type="button" data-act="' + it.act + '" data-k="' + it.k + '" data-v="' + esc(it.v) + '">' +
+        icon(it.ic) + '<span class="sg-label">' + esc(it.label) + "</span>" + (it.n !== "" ? "<small>" + esc(String(it.n)) + "</small>" : "") + "</button>").join("") +
+      "</div>").join("");
+  }
+  function showSuggest() {
+    const box = $("#suggest"), q = $("#q");
+    if (!box || !q) return;
+    const html = document.activeElement === q ? suggestHtml(q.value) : "";
+    box.innerHTML = html;
+    box.hidden = !html;
+    q.setAttribute("aria-expanded", String(!!html));
+  }
+  function hideSuggest() {
+    const box = $("#suggest"), q = $("#q");
+    if (box) { box.hidden = true; box.innerHTML = ""; }
+    if (q) q.setAttribute("aria-expanded", "false");
+  }
+  // After a suggestion: empty search box, keyboard down, results from the top.
+  function afterPick() {
+    clearTimeout(qTimer);
+    bstate.q = "";
+    saveBrowse();
+    const q = $("#q");
+    if (q) { q.value = ""; q.blur(); }
+    hideSuggest();
+    updateResults();
+  }
+
   // The row of filter chips under the search box. A group chip shows what is picked ("Italian +1")
   // and opens a picker for that group; Saved and Ingredients only switch on and off.
   function fbarHtml() {
@@ -2178,10 +2432,13 @@
       return '<button class="chip' + (sel.length ? " on" : "") + '" type="button" data-act="fGroup" data-g="' + g + '" aria-haspopup="dialog">' +
         (sel.length ? '<span class="sr">' + GROUP_TITLE[g] + ": </span>" : "") + esc(label) + icon("chevDown") + "</button>";
     };
+    // Ingredient and creator filters come from search suggestions; tapping one removes it.
+    const rm = (g, v, label) => '<button class="chip on" type="button" data-act="rmChip" data-g="' + g + '" data-v="' + esc(v) +
+      '" aria-label="Remove filter ' + esc(label) + '">' + esc(label) + icon("x") + "</button>";
     return (n ? '<button class="chip plain" type="button" data-act="fClearAll">' + icon("x") + "Clear</button>" : "") +
+      bstate.ings.map((v) => rm("ing", v, "with " + v)).join("") + bstate.authors.map((v) => rm("author", v, "@" + v)).join("") +
       Object.keys(FIELD).map(group).join("") +
-      '<button class="chip" type="button" data-act="fSavedChip" aria-pressed="' + bstate.savedOnly + '">' + icon("heart") + "Saved</button>" +
-      '<button class="chip" type="button" data-act="ingOnly" aria-pressed="' + bstate.ing + '">Ingredients only</button>';
+      '<button class="chip" type="button" data-act="fSavedChip" aria-pressed="' + bstate.savedOnly + '">' + icon("heart") + "Saved</button>";
   }
 
   // Updates the results, count, filter badge and pills in place, so the search box keeps focus
@@ -2221,13 +2478,15 @@
       '<div class="browse-bar" id="bbar">' +
         '<div class="search-row">' +
           '<label class="search">' + icon("browse") +
-            '<input id="q" type="search" value="' + esc(bstate.q) + '" placeholder="Search recipes or ingredients" ' +
-            'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search">' +
+            '<input id="q" type="search" role="combobox" value="' + esc(bstate.q) + '" placeholder="Search recipes" ' +
+            'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search recipes, ingredients, cuisines" ' +
+            'aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">' +
             '<button class="clear" id="qclear" type="button" data-act="clearSearch" aria-label="Clear search"' +
             (bstate.q ? "" : " hidden") + ">" + icon("x") + "</button>" +
           "</label>" +
           '<button class="icon-btn filter-btn' + (n ? " on" : "") + '" id="fbtn" type="button" data-act="openFilters" aria-haspopup="dialog" ' +
             'aria-label="' + (n ? "Filters, " + n + " on" : "Filters") + '">' + filterBtnInner() + "</button>" +
+          '<div class="suggest" id="suggest" role="region" aria-label="Suggestions" hidden></div>' +
         "</div>" +
         '<div class="fbar" id="fbar" role="group" aria-label="Filters">' + fbarHtml() + "</div>" +
       "</div>" +
@@ -3664,8 +3923,68 @@
       else if (current.name === "browse" && bstate.savedOnly) updateResults(true);
       toast(on ? "Saved" : "Removed from Saved");
     },
-    ingOnly() {
-      bstate.ing = !bstate.ing;
+    // Home search box: opens Browse within this tap, so the search box can take the focus and iOS shows the keyboard.
+    homeSearch() {
+      clearTimeout(qTimer);
+      Object.assign(bstate, browseDefault(), { sort: bstate.sort });
+      saveBrowse();
+      scrolls.browse = 0;
+      histIdx++;
+      history.pushState({ idx: histIdx }, "", "#/browse");
+      route();
+      const q = $("#q");
+      if (q) q.focus();
+    },
+    // Search suggestions.
+    sgPick(el) {
+      const g = el.dataset.k, v = el.dataset.v, list = bstate[FLISTS[g]];
+      if (!list || !v) return;
+      if (!list.includes(v)) list.push(v);
+      afterPick();
+    },
+    sgAllIngs(el) {
+      searchTerms(el.dataset.v).forEach((w) => { if (!bstate.ings.includes(w)) bstate.ings.push(w); });
+      afterPick();
+    },
+    sgRecipe(el) {
+      rememberSearch($("#q") ? $("#q").value : bstate.q);
+      hideSuggest();
+      go("#/r/" + encodeURIComponent(el.dataset.v));
+    },
+    sgRecent(el) {
+      clearTimeout(qTimer);
+      const q = $("#q");
+      bstate.q = el.dataset.v;
+      if (q) { q.value = bstate.q; q.blur(); }
+      rememberSearch(bstate.q);
+      saveBrowse();
+      hideSuggest();
+      updateResults();
+    },
+    // "Did you mean": swaps that word in the search box.
+    useHint(el) {
+      clearTimeout(qTimer);
+      const a = el.dataset.a, b = el.dataset.b;
+      bstate.q = bstate.q.split(/\s+/).map((w) => (fold(w) === a ? b : w)).join(" ");
+      const q = $("#q");
+      if (q) q.value = bstate.q;
+      saveBrowse();
+      updateResults();
+    },
+    sgForget(el) {
+      recentQ = recentQ.filter((x) => x !== el.dataset.v);
+      store.set("recentQ", recentQ, true);
+      showSuggest();
+    },
+    sgClearRecent() {
+      recentQ = [];
+      store.set("recentQ", recentQ, true);
+      showSuggest();
+    },
+    rmChip(el) {
+      const list = FLISTS[el.dataset.g];
+      if (!list) return;
+      bstate[list] = bstate[list].filter((x) => x !== el.dataset.v);
       saveBrowse();
       updateResults();
     },
@@ -3677,6 +3996,7 @@
       const q = $("#q");
       if (q) { q.value = ""; q.focus(); }
       updateResults();
+      showSuggest();
     },
     // Keeps the chosen sort; clears the search, Ingredients only and every filter.
     clearBrowse() {
@@ -4048,8 +4368,21 @@
     const v = e.target.value;
     $("#qclear").hidden = !v;
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { bstate.q = v.trim(); saveBrowse(); updateResults(); }, 120);
+    // Suggestions first, then the results in a separate step, so neither holds up the next key press for long.
+    qTimer = setTimeout(() => {
+      showSuggest();
+      qTimer = setTimeout(() => { bstate.q = v.trim(); saveBrowse(); updateResults(); }, 0);
+    }, 120);
   });
+  // The search box: suggestions while it has focus; leaving it keeps the search in Recent searches.
+  document.addEventListener("focusin", (e) => { if (e.target.id === "q") { warmSearch(); showSuggest(); } });
+  document.addEventListener("focusout", (e) => {
+    if (e.target.id !== "q") return;
+    rememberSearch(e.target.value);
+    hideSuggest();
+  });
+  // A tap in the suggestions would otherwise move the focus off the search box (and hide them) first.
+  document.addEventListener("mousedown", (e) => { if (e.target.closest && e.target.closest("#suggest")) e.preventDefault(); });
   document.addEventListener("keydown", (e) => {
     if (e.target.id === "q" && e.key === "Enter") e.target.blur(); // hides the iOS keyboard
     if (e.key === "Escape" && sheet) closeSheet();

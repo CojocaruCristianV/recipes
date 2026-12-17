@@ -229,9 +229,9 @@ Open the site from a **Home Screen icon** (Safari → Share → **Add to Home Sc
 
 | Tab | What it shows |
 |---|---|
-| **Home** | **Needs attention** (only when something does: recipes that failed or are stuck, and a reminder when the GitHub token is about to expire), **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** tiles and **Types** chips. Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
+| **Home** | A **search box** (opens Browse ready to type), **Needs attention** (only when something does: recipes that failed or are stuck, and a reminder when the GitHub token is about to expire), **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** (the 8 biggest; **All** shows the rest), **Main ingredient** chips and **Types** chips (plus *Up to 30 min*). Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
 | **Browse** | Every recipe with search, filters and sort. The **+** button adds a recipe from a link. |
-| **Saved** | Recipes you saved with the heart, most recently saved first. |
+| **Saved** | Recipes you saved with the heart, most recently saved first. The layout chip works here too. |
 | **List** | Your shopping list. The badge shows how many items are still to buy. |
 
 On a phone the tabs sit at the bottom; on a wide screen they move to a bar at the top.
@@ -239,13 +239,18 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 ### Search, filters and sort
 
 - **Search** looks at the name, cuisine, type, ingredients and the creator's username. Accents are ignored (`creme` finds *Crème Brûlée*), and every word you type must match. Matches are highlighted, and if a word only matched an ingredient, that ingredient is shown under the card.
-- **Ingredients only** searches the ingredients alone, and every word must appear in an ingredient. `garlic lemon` finds recipes that use both.
-- **Filters** (the sliders button) open a sheet with cuisine, type, *Saved only*, and *Show recipes that need review*. The number on each chip is how many recipes you would get. Active filters appear as pills under the search bar; tap a pill to remove it.
-- **Sort**: Newest, Oldest, A-Z, Fewest ingredients.
-- Search, filters and sort are remembered for your next visit.
+- **Suggestions** appear under the search box as you type: a cuisine, main ingredient, type, ingredient (*with chicken thighs*) or creator (*@name*) to add as a filter, and recipes whose name matches. `garlic lemon` also offers *with garlic + lemon*, which adds both as ingredient filters. The numbers are how many recipes you would get with the filters already on. With the box empty, it shows your **recent searches** (this device only; remove one with ×, or **Clear**).
+- **Typos**: a word that is in no recipe is swapped for the closest one that is (`spageti` shows *spaghetti*, with a note saying so). A word in only one or two recipes gets a *Did you mean* link when a close word is far more common.
+- **Filter chips** under the search box: **Cuisine**, **Main ingredient**, **Type** and **Time** (up to 30 min, 30 min to 1 h, over 1 h) each open a picker; the chip then shows what you picked (*Italian +1*). **Saved** switches on and off. Ingredient and creator filters from suggestions show as dark chips; tap one to remove it. **Clear** removes them all.
+- **Main ingredient** is worked out on the site from the name and the ingredients (chicken, pasta, pork, noodles, fish & seafood, beef, rice, beans & lentils, potatoes, mushrooms, tofu, eggs, lamb, turkey & duck). Stock, sauces, serving suggestions and optional lines don't count, so *chicken stock* is not chicken. Eggs only count when the name says so.
+- **Types** that mean the same thing are shown as one: *Main Course*, *Dinner* and *Beef* as **Main**, *Afternoon Kaffee* as **Dessert**. `recipes.json` keeps what the bot wrote, and **Edit** shows that.
+- The **sliders** button opens every filter in one sheet, plus *Saved only* and *Show recipes that need review*. The number on each chip is how many recipes you would get.
+- **Sort** (Newest, Oldest, A-Z, Fewest ingredients) and **layout** (List, Small, Medium or Large tiles) sit above the results. Medium shows about six recipes on a phone screen.
+- Search, filters, sort and layout are remembered for your next visit.
 
 ### Recipe page
 
+- A recipe without a photo opens with a short coloured band instead of a big picture, so the ingredients start higher up.
 - Covers are coloured by **cuisine** (Italian red, French indigo, Greek blue, Mexican green, Indian saffron...) with a cuisine icon. A cuisine without its own colour gets a fixed colour worked out from its name, plus the recipe type's icon.
 - Under the title: *by @creator* (opens their Instagram profile) and, when the recipe was taken from a website, *Recipe from site.com* (opens that page).
 - The facts row shows the estimated time (`~1 h 15 min`), number of ingredients and number of steps. Times come from captions or are guessed from the video, so they are shown with `~`.
