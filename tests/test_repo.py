@@ -121,7 +121,7 @@ class SupplyChain(unittest.TestCase):
 class Deploy(unittest.TestCase):
     def test_one_shared_deploy_job(self):
         callers = [wf.name for wf in WORKFLOWS.glob("*.yml") if "uses: ./.github/workflows/deploy-site.yml" in wf.read_text()]
-        self.assertEqual(sorted(callers), ["deploy.yml", "migrate.yml", "process.yml"])
+        self.assertEqual(sorted(callers), ["deploy.yml", "migrate.yml", "process.yml", "reclassify.yml"])
         for wf in WORKFLOWS.glob("*.yml"):
             if wf.name != "deploy-site.yml":
                 self.assertNotIn("deploy-pages@", wf.read_text(), wf.name)
