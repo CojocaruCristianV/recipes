@@ -1,6 +1,6 @@
 # All pinned. Dependabot (.github/dependabot.yml) opens a pull request for every new release;
 # for yt-dlp, whose Instagram / TikTok fixes matter most, it checks every day.
-google-genai==3.6.1
+google-genai==3.9.0
 apify-client==3.5.1
 pydantic==2.14.4
 requests==2.34.2
