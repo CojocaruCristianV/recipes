@@ -82,7 +82,7 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 .github/workflows/deploy.yml    publishes the site when its files (index.html, recipes.json, sw.js...) change on main by hand (merged PR, web edit)
 .github/workflows/check.yml     tests and site checks on pushes and pull requests that change the site, data, bot, config, tests or workflows
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
-.github/workflows/reclassify.yml  manual: checks again the cuisine of recipes saved with a broad one; a report only
+.github/workflows/reclassify.yml  manual: checks again the cuisine of recipes saved with a broad one; saves with apply
 .github/workflows/migrate.yml   bulk import of migration/manifest.json in batches (every 30 min until done, then it switches itself off)
 .github/workflows/deploy-site.yml  the deploy job itself, shared by process, migrate and deploy
 .github/workflows/labels.yml    creates the labels from .github/labels.json (runs when that file changes)
@@ -96,7 +96,7 @@ recipebot/                      Python package (python -m recipebot)
                 microdata), English check, paywall check
   probe.py      --probe: saves raw Apify output to .probe/ for debugging
   migrate.py    --migrate-init / --migrate N / --migrate-report: bulk import of a list of links
-  reclassify.py --reclassify N: cuisine check of recipes with a broad cuisine (report only, writes nothing)
+  reclassify.py --reclassify N [--apply]: cuisine check of recipes with a broad cuisine (report, or save)
   gemini.py     google-genai calls, JSON schema, inline vs File API, 429 handling
   models.py     pydantic: model output + strict recipes.json record
   clean.py      emoji/bullet/hashtag/numbering cleanup, cuisine/type normalization
@@ -148,12 +148,18 @@ To add held duplicates you decide to keep: `python -m recipebot --migrate-accept
 ## Checking broad cuisines again
 
 Many recipes were saved with a broad cuisine (Asian, Asian Fusion, Fusion, Various) where a specific one
-(Thai, Japanese, Korean...) would sort them better. The prompts now ask for the most specific cuisine, so new
-recipes get one. For recipes already in the library: **Actions → reclassify → Run workflow** with a count. Each
-recipe gets one small text-only Gemini call (name, ingredients, steps), and the run summary lists the proposed
-cuisine next to the current one, with the Gemini cost (well under 0.01 USD per recipe). It is a report only:
-nothing is committed and `recipes.json` is not changed. The recipes are taken in turn from each broad value, in
-the same order every run.
+(Thai, Japanese, Korean...) sorts them better. The prompts now ask for the most specific cuisine, so new recipes
+get one. For recipes already in the library: **Actions → reclassify → Run workflow** with a count (up to 500).
+Each recipe gets one small text-only Gemini call (name, ingredients, steps), and the run summary lists the
+proposed cuisine next to the current one, with the Gemini cost (well under 0.01 USD per recipe).
+
+- Without **apply** it is a report only: nothing is committed.
+- With **apply** the new cuisines are saved to `recipes.json`, 50 recipes per commit, and the site is published.
+  Only the cuisine field changes. A change is saved only when it leads to a specific cuisine, never from one broad
+  value to another (Asian Fusion → Fusion is listed but not saved). A recipe whose cuisine was edited on the site
+  during the run is left alone. Use **Edit** on a recipe to change a cuisine you disagree with.
+
+The recipes are taken in turn from each broad value, in the same order every run.
 
 ## Setup (one time, about 20 minutes)
 

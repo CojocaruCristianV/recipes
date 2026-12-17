@@ -450,8 +450,8 @@ class CuisineCheck(unittest.TestCase):
         from .helpers import record
         recs = []
         for i in range(5):
-            for c in ("Asian", "Asian Fusion", "Fusion", "Various", "Italian"):
-                r = record(f"https://www.instagram.com/p/{c[:3].upper()}{i:07d}/", name=f"{c} dish {i}")
+            for j, c in enumerate(("Asian", "Asian Fusion", "Fusion", "Various", "Italian")):
+                r = record(f"https://www.instagram.com/p/C{j}{i:08d}/", name=f"{c} dish {i}")
                 r["cuisine"] = c
                 recs.append(r)
         recs[0]["deleted"] = "2026-12-01"  # deleted recipes are never checked
@@ -470,9 +470,31 @@ class CuisineCheck(unittest.TestCase):
         import os
         import tempfile
         from recipebot import reclassify
-        from .helpers import ex
 
         answers = {"Asian": "thai", "Asian Fusion": "Asian Fusion", "Fusion": "Korean", "Various": "Various"}
+        FakeG = self.fake_gemini(answers)
+        recs = self.library()
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = os.path.join(tmp, "summary.md")
+            with mock.patch.object(store, "load", lambda *a: [dict(r) for r in recs]), \
+                    mock.patch.object(store, "write_atomic", side_effect=AssertionError("must not write")), \
+                    mock.patch.object(store, "publish", side_effect=AssertionError("must not publish")), \
+                    mock.patch.object(reclassify, "Gemini", FakeG), \
+                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO), mock.patch("sys.stderr", new_callable=io.StringIO):
+                out = reclassify.run(cfg(), 8)
+            text = open(summary, encoding="utf-8").read()
+        self.assertEqual((out["checked"], out["would_change"], out["calls"], out["saved"]), (8, 4, 8, 0))
+        self.assertAlmostEqual(out["gemini_usd"], 0.0045, places=4)
+        self.assertIn("report only: nothing was changed", text)
+        self.assertIn("| Asian | **Thai** |", text)
+        self.assertIn("| Fusion | **Korean** |", text)
+        self.assertIn("| Various | Various |", text)
+        self.assertIn("4 would change, 4 stay.", text)
+
+    @staticmethod
+    def fake_gemini(answers):
+        from .helpers import ex
 
         class FakeG:
             def __init__(self, cfg, deadline=None):
@@ -490,21 +512,49 @@ class CuisineCheck(unittest.TestCase):
             def cost_usd(self):
                 return self.tokens["in"] * 0.375 / 1e6 + self.tokens["out"] * 1.875 / 1e6
 
+        return FakeG
+
+    def test_apply_saves_only_specific_cuisines_and_nothing_else(self):
+        import os
+        import tempfile
+        from recipebot import reclassify
+
+        answers = {"Asian": "Thai", "Asian Fusion": "Fusion", "Fusion": "Korean", "Various": "Various"}
         recs = self.library()
+        recs[6]["cuisine"] = "Asian Fusion"  # stays broad
+        calls = []
+
+        def fake_publish(new, updates, **kw):
+            calls.append(kw.get("message"))
+            lib = [dict(r) for r in recs]
+            # One recipe was edited on the site while the check ran: its update must refuse.
+            edited = next(r for r in lib if r["url"] == updates[0].url)
+            edited["cuisine"] = "Chinese"
+            merged, applied, errors = store.apply_updates(lib, updates)
+            recs[:] = merged
+            return store.Published(pushed=True, applied=applied, errors=errors)
+
         with tempfile.TemporaryDirectory() as tmp:
             summary = os.path.join(tmp, "summary.md")
             with mock.patch.object(store, "load", lambda *a: [dict(r) for r in recs]), \
-                    mock.patch.object(store, "write_atomic", side_effect=AssertionError("must not write")), \
-                    mock.patch.object(store, "publish", side_effect=AssertionError("must not publish")), \
-                    mock.patch.object(reclassify, "Gemini", FakeG), \
+                    mock.patch.object(store, "publish", fake_publish), \
+                    mock.patch.object(reclassify, "Gemini", self.fake_gemini(answers)), \
+                    mock.patch.object(reclassify, "SAVE_EVERY", 2), \
                     mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}), \
                     mock.patch("sys.stdout", new_callable=io.StringIO), mock.patch("sys.stderr", new_callable=io.StringIO):
-                out = reclassify.run(cfg(), 8)
+                before = [dict(r) for r in recs]
+                out = reclassify.run(cfg(), 100, apply=True)
             text = open(summary, encoding="utf-8").read()
-        self.assertEqual((out["checked"], out["would_change"], out["calls"]), (8, 4, 8))
-        self.assertAlmostEqual(out["gemini_usd"], 0.0045, places=4)
-        self.assertIn("nothing was changed", text)
-        self.assertIn("| Asian | **Thai** |", text)
-        self.assertIn("| Fusion | **Korean** |", text)
-        self.assertIn("| Various | Various |", text)
-        self.assertIn("4 would change, 4 would stay.", text)
+        # Asian (4 active) -> Thai and Fusion (5) -> Korean: 9 changes, saved 2 at a time.
+        self.assertEqual(out["would_change"], 9)
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(out["saved"], 9 - 5, "the recipe edited meanwhile is left alone, once per batch")
+        changed = {r["url"]: r for r in recs}
+        for old in before:
+            new = changed[old["url"]]
+            diff = {k for k in old if old[k] != new[k]}
+            self.assertLessEqual(diff, {"cuisine"}, "only the cuisine field may change")
+            if old["cuisine"] == "Asian Fusion":
+                self.assertIn(new["cuisine"], ("Asian Fusion", "Chinese"), "never one broad value for another")
+        self.assertIn("Fusion (not saved: still a broad value)", text)
+        self.assertIn("recipes saved with a more specific cuisine", text)

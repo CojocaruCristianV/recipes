@@ -52,7 +52,10 @@ def build_parser() -> argparse.ArgumentParser:
                           "is not touched. --reason TEXT says why")
     src.add_argument("--reclassify", type=int, metavar="N",
                      help="Check again the cuisine of N recipes saved with a broad one (Asian, Fusion...) "
-                          "with one small Gemini call each, and list the proposed changes; writes nothing")
+                          "with one small Gemini call each, and list the proposed changes; writes nothing "
+                          "unless --apply is given")
+    p.add_argument("--apply", action="store_true",
+                   help="With --reclassify: save the more specific cuisines to recipes.json (commit and push)")
     p.add_argument("--reason", default="", help="With --migrate-drop: why the entries are dropped")
     p.add_argument("--spread", action="store_true",
                    help="With --migrate: take the links spread over the whole list (test batch)")
@@ -88,10 +91,17 @@ def main(argv: list[str] | None = None) -> int:
         from . import reclassify
 
         try:
-            out = reclassify.run(cfg, args.reclassify)
+            out = reclassify.run(cfg, args.reclassify, apply=args.apply)
+        except PublishError as e:
+            log(status="error", error=sanitize(e))
+            return 3
         except Exception as e:  # noqa: BLE001
             log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
             return 1
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"saved={out['saved']}\n")
         return 0 if out["checked"] else 1
 
     if args.migrate_init or args.migrate is not None or args.migrate_report or args.migrate_accept or args.migrate_drop:
