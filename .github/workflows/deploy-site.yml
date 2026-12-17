@@ -36,10 +36,13 @@ jobs:
       - name: Check site files
         run: node scripts/check-site.mjs index.html recipes.json
 
+      # Everything the site serves. sw.js keeps an offline copy; the manifest and icons
+      # are for "Add to Home Screen".
       - name: Build site artifact
         run: |
           mkdir -p _site
-          cp index.html recipes.json _site/
+          cp index.html recipes.json sw.js manifest.webmanifest _site/
+          cp -r icons _site/
           if [ -f history.json ]; then cp history.json _site/; fi
 
       # Artifacts are shared by all attempts of a run, so a re-run would add a second

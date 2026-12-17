@@ -11,15 +11,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Recipes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23c2562f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='%23faf6ef' font-family='Georgia,serif' font-weight='bold'%3ER%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23c2562f'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='%23faf6ef' font-family='Georgia,serif' font-weight='bold'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Recipes</title>
 <style>
   /* ===== tokens ===== */
   :root {
     --bg: #faf6ef; --surface: #fffdf9; --raised: #ffffff;
-    --text: #2b2118; --muted: #7a6a5a; --faint: #a3927f; --line: #ece3d6;
+    --text: #2b2118; --muted: #6f5f50; --faint: #a3927f; --line: #ece3d6;
     --chip: #f1e9dc; --chip-on: #2b2118; --chip-on-text: #faf6ef;
     --accent: #c2562f; --accent-press: #a8461f; --accent-soft: #f7e3d9; --on-accent: #ffffff;
+    /* Accent for text and icons on light backgrounds: darker, for WCAG AA contrast (4.5:1). */
+    --accent-ink: #a8461f;
     --honey: #e0a526; --warn: #8a5300; --warn-soft: #fbedcc; --hl: #f6d6ae;
     --shadow: 0 1px 2px rgba(60, 40, 20, .06), 0 6px 18px rgba(60, 40, 20, .07);
     --radius: 18px; --radius-s: 12px;
@@ -35,6 +38,7 @@
       --text: #f3ebe2; --muted: #b3a493; --faint: #8c7c6b; --line: #3a2d25;
       --chip: #30251f; --chip-on: #f3ebe2; --chip-on-text: #1b1411;
       --accent: #e0805a; --accent-press: #c96c47; --accent-soft: #43291d; --on-accent: #1f130d;
+      --accent-ink: #e0805a;
       --honey: #f0b93a; --warn: #f3c56b; --warn-soft: #3e2e12; --hl: #6a4425;
       --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .25);
     }
@@ -50,7 +54,7 @@
   }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
   button:disabled { cursor: default; opacity: .5; }
-  a { color: var(--accent); }
+  a { color: var(--accent-ink); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
   .ic { width: 22px; height: 22px; flex: 0 0 auto; display: block; }
@@ -78,7 +82,7 @@
     gap: 2px; font-size: 11px; font-weight: 600; letter-spacing: .1px; color: var(--muted); text-decoration: none;
   }
   .tab .ic { width: 24px; height: 24px; }
-  .tab[aria-current="page"] { color: var(--accent); }
+  .tab[aria-current="page"] { color: var(--accent-ink); }
   .tab .count {
     position: absolute; top: 5px; left: calc(50% + 7px); min-width: 18px; height: 18px; padding: 0 5px;
     border-radius: 9px; background: var(--accent); color: var(--on-accent);
@@ -124,9 +128,10 @@
   }
   .icon-btn:active { transform: scale(.94); }
   .backbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -6px 6px; }
-  .back { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 0 10px 0 4px; color: var(--accent); font-size: 17px; }
+  .back { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 0 10px 0 4px; color: var(--accent-ink); font-size: 17px; }
 
   /* ===== states ===== */
+  .more-wrap { display: flex; justify-content: center; padding: 22px 0 8px; }
   .state { text-align: center; color: var(--muted); padding: 72px 20px; max-width: 420px; margin: 0 auto; }
   .state b { display: block; color: var(--text); font: 600 20px/1.3 var(--serif); margin-bottom: 8px; }
   .btn {
@@ -252,7 +257,7 @@
   .search-row { display: flex; gap: 8px; align-items: center; }
   .search-row .search { flex: 1; min-width: 0; }
   .filter-btn { position: relative; }
-  .filter-btn.on { background: var(--accent-soft); color: var(--accent); }
+  .filter-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
   .nbadge {
     position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
     background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
@@ -266,7 +271,7 @@
   @media (min-width: 900px) { .pills { margin: 10px -24px 0; padding: 0 24px; } }
   .pill {
     flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 12px;
-    border-radius: 15px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap;
+    border-radius: 15px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 600; white-space: nowrap;
   }
   .pill .ic { width: 14px; height: 14px; }
   .pill.plain { background: none; color: var(--muted); padding: 0 10px; }
@@ -359,7 +364,7 @@
   .bar-right { display: flex; align-items: center; gap: 6px; }
   .backbar .icon-btn.more { background: none; }
   .backbar .icon-btn.more .ic { width: 26px; height: 26px; }
-  .backbar .wake-on { width: 34px; height: 34px; color: var(--accent); background: var(--accent-soft); }
+  .backbar .wake-on { width: 34px; height: 34px; color: var(--accent-ink); background: var(--accent-soft); }
   .backbar .wake-on .ic { width: 18px; height: 18px; }
   .more-switch { padding: 0 14px; border-radius: var(--radius-s); background: var(--chip); }
   .more-list { display: grid; gap: 10px; padding: 4px 0 8px; }
@@ -370,6 +375,7 @@
   .more-item .ic { flex: none; width: 22px; height: 22px; margin-top: 1px; }
   .more-item b { display: block; font-size: 16px; font-weight: 600; }
   .more-item span { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+  .note-offline { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 15px; }
   .note-review { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--radius-s); background: var(--warn-soft); color: var(--warn); font-size: 15px; }
   .seg { display: flex; gap: 4px; margin: 22px 0 14px; padding: 4px; border-radius: 14px; background: var(--chip); }
   .seg button { flex: 1; height: 38px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
@@ -378,7 +384,7 @@
   .r-cols[data-tab="ing"] .p-steps, .r-cols[data-tab="steps"] .p-ing { display: none; }
   .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
   .panel-head h2 { margin: 0; font: 700 21px/1.2 var(--serif); }
-  .link-btn { padding: 6px 0; color: var(--accent); font-size: 14px; font-weight: 600; }
+  .link-btn { padding: 6px 0; color: var(--accent-ink); font-size: 14px; font-weight: 600; }
   /* On phones the tab already names the section, so the heading is only kept for screen readers. */
   @media (max-width: 899px) {
     .panel-head { justify-content: flex-end; }
@@ -460,6 +466,9 @@
   .toast.has-act { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
   .toast .toast-act { color: var(--chip-on-text); font-weight: 700; text-decoration: underline; padding: 4px 0; }
   .pick-note { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  .amt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+  .amt-scale { display: flex; gap: 6px; }
+  .amt-scale .chip { min-width: 44px; justify-content: center; padding: 0 10px; font-variant-numeric: tabular-nums; }
   .step .num {
     flex: 0 0 28px; height: 28px; margin-top: -2px; border-radius: 14px; background: var(--chip);
     display: grid; place-items: center; font-size: 14px; font-weight: 700;
@@ -571,7 +580,7 @@
   .ed-btn { width: 36px; height: 44px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
   .ed-btn .ic { width: 18px; height: 18px; }
   .ed-btn:active { background: var(--chip); }
-  .ed-btn.del { color: var(--accent); }
+  .ed-btn.del { color: var(--accent-ink); }
   .ed-add { margin: 10px 0 0; height: 42px; padding: 0 16px; font-size: 15px; }
   .ed-add .ic { width: 18px; height: 18px; }
   .ed-hint { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
@@ -589,7 +598,7 @@
   .sum li + li { border-top: 1px solid var(--line); }
   .sum .k { display: inline-block; min-width: 72px; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
   .sum .k-added { color: #3b8a3d; }
-  .sum .k-removed { color: var(--accent); }
+  .sum .k-removed { color: var(--accent-ink); }
   .sum del { color: var(--muted); }
   .howto { margin: 0; padding-left: 20px; font-size: 15px; }
   .howto li + li { margin-top: 4px; }
@@ -1355,9 +1364,197 @@
       }).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: "base" }));
     }
 
-    return { parseLine, combine, fmtNum, usVol };
+    /* --- Recipe page: amounts multiplied and converted; the rest of each line stays as written. --- */
+    // Display fractions: the list's, plus sixths (half of a third).
+    const FRD = FR.slice(0, 2).concat([[1 / 6, "1/6"]], FR.slice(2, 9), [[5 / 6, "5/6"]], FR.slice(9));
+    function fmtFrac(x) {
+      let w = Math.floor(x + 1e-9);
+      const hit = FRD.find(([v]) => Math.abs(x - w - v) < 0.02);
+      if (!hit) return String(Math.round(x * 100) / 100);
+      if (hit[0] === 1) w += 1;
+      return hit[1] ? (w ? w + " " + hit[1] : hit[1]) : String(w);
+    }
+    const METRIC = new Set(["ml", "cl", "dl", "l", "g", "kg", "mg"]);
+    // Converted to the other system. Spoons are used everywhere, so they are kept; mg is too small to matter.
+    const TO_METRIC = new Set(["cup", "fl oz", "oz", "lb"]);
+    const TO_US = new Set(["ml", "cl", "dl", "l", "g", "kg"]);
+    const converts = (u, sys) => !!u && (sys === "metric" ? TO_METRIC.has(u.unit) : sys === "us" ? TO_US.has(u.unit) : false);
+    // Singular and plural unit words, for "1 clove" / "2 cloves".
+    const PL = {}, SG = {};
+    const pair = (a, b) => { PL[a] = b; SG[b] = a; };
+    ("cup cups teaspoon teaspoons tablespoon tablespoons ounce ounces pound pounds gram grams gramme grammes kilogram kilograms " +
+      "kilo kilos liter liters litre litres milliliter milliliters millilitre millilitres clove cloves can cans tin tins " +
+      "bottle bottles bunch bunches handful handfuls pinch pinches sprig sprigs slice slices head heads dash dashes stick sticks " +
+      "sheet sheets jar jars pack packs packet packets package packages piece pieces stalk stalks knob knobs splash splashes " +
+      "cube cubes fillet fillets scoop scoops egg eggs onion onions lemon lemons lime limes orange oranges carrot carrots " +
+      "potato potatoes tomato tomatoes shallot shallots cucumber cucumbers avocado avocados banana bananas apple apples " +
+      "tortilla tortillas").split(" ").forEach((w, i, a) => { if (i % 2 === 0) pair(w, a[i + 1]); });
+    function agree(word, n) {
+      const low = word.toLowerCase(), to = n > 1 ? PL[low] : SG[low];
+      if (!to) return word;
+      return word.charAt(0) !== low.charAt(0) ? cap(to) : to;
+    }
+    const SIZE_WORD = /^(?:large|small|medium|big|whole)$/;
+
+    const AMT_RE = new RegExp("^(" + NUM + ")(?:(\\s*(?:-|\\u2013|to)\\s*)(" + NUM + "))?");
+    const UNIT_AT = /^(fl\.?\s*oz|[a-z]+)\.?(?![\p{L}\d])/u;
+    const LENGTH = /^(?:inch|inches|in|cm|mm|centimet(?:er|re)s?|millimet(?:er|re)s?)$/;
+    // An amount at position i of the lower-case line: numbers, range, unit. Null when the number is
+    // not an amount: "18% cream", "5-spice", "00 flour", "9 inch pan", "3rd".
+    function amountAt(low, i) {
+      const m = low.slice(i).match(AMT_RE);
+      if (!m) return null;
+      const a = toNum(m[1]), b = m[3] != null ? toNum(m[3]) : null;
+      if (a == null || !(a > 0) || (m[3] != null && !(b > 0))) return null;
+      const j = i + m[0].length, next = low.charAt(j);
+      if (next && !/[\s\p{L}(]/u.test(next)) return null;
+      const gap = low.slice(j).match(/^\s*/)[0];
+      const um = low.slice(j + gap.length).match(UNIT_AT);
+      if (um && LENGTH.test(um[1])) return null;
+      const u = um ? UNITS[um[1].replace(/[.\s]/g, "")] : null;
+      if (!u && /\p{L}/u.test(next)) return null;
+      return { a, b, sep: m[2] || "", start: i, numEnd: j, gap, u: u || null, uStart: j + gap.length, uEnd: u ? j + gap.length + um[0].length : j };
+    }
+
+    // Value in a target unit, rounded the way a cook measures it.
+    function roundIn(v, unit) {
+      switch (unit) {
+        case "ml": case "g": {
+          const step = v >= 200 ? 10 : v >= 20 ? 5 : v >= 5 ? 1 : 0.1;
+          return Math.round(Math.round(v / step) * step * 10) / 10;
+        }
+        case "l": case "kg": return Math.round(v * 100) / 100;
+        case "cup": {
+          const q = Math.round(v * 4) / 4, t = Math.round(v * 3) / 3;
+          return Math.max(0.25, Math.abs(t - v) < Math.abs(q - v) ? t : q);
+        }
+        case "tbsp": return Math.max(0.5, Math.round(v * 2) / 2);
+        case "tsp": return Math.max(1 / 8, Math.round(v * 8) / 8);
+        case "oz": return v >= 10 ? Math.round(v) : Math.max(0.25, Math.round(v * 4) / 4);
+        default: return Math.max(0.25, Math.round(v * 4) / 4); // lb
+      }
+    }
+    // The target unit is chosen from the larger end of a range, so "100-150 ml" stays in one unit.
+    function target(u, base, sys) {
+      if (sys === "metric") return u.kind === "vol" ? (base >= 1000 ? ["l", 1000] : ["ml", 1]) : (base >= 1000 ? ["kg", 1000] : ["g", 1]);
+      if (u.kind === "wt") return base >= 2 * UNITS.lb.f ? ["lb", UNITS.lb.f] : ["oz", UNITS.oz.f];
+      return base >= TSP * 12 ? ["cup", TSP * 48] : base >= TSP * 3 ? ["tbsp", TSP * 3] : ["tsp", TSP];
+    }
+    // New text for the numbers and unit of an amount, or null when nothing changes.
+    function newAmount(line, am, f, sys, scale) {
+      const k = scale ? f : 1;
+      if (converts(am.u, sys)) {
+        const vals = [am.a, am.b].filter((x) => x != null).map((x) => x * k * am.u.f);
+        const [unit, size] = target(am.u, Math.max(...vals), sys);
+        const nums = vals.map((x) => roundIn(x / size, unit));
+        const text = nums.map((x) => (METRIC.has(unit) ? String(x) : fmtFrac(x)));
+        return text.join("-") + " " + (unit === "cup" && Math.max(...nums) > 1 ? "cups" : unit);
+      }
+      if (k === 1) return null;
+      const fmt = am.u && METRIC.has(am.u.unit) ? (x) => String(x >= 100 ? Math.round(x) : Math.round(x * 10) / 10) : fmtFrac;
+      const top = (am.b != null ? am.b : am.a) * k;
+      const nums = fmt(am.a * k) + (am.b != null ? am.sep + fmt(am.b * k) : "");
+      const unitText = line.slice(am.uStart, am.uEnd);
+      return am.u ? nums + am.gap + agree(unitText, top) : nums;
+    }
+
+    // °C to °F and back. Oven temperatures are rounded to the usual dial steps (180 °C = 350 °F).
+    const TEMP_RE = /(?:(\d{2,3})\s*(?:-|\u2013|to)\s*)?(\d{2,3})(?:\s*[°º˚]\s*|\s*degrees?\s*)(c|f|celsius|fahrenheit)\b|(?:(\d{2,3})\s*(?:-|\u2013|to)\s*)?(\d{2,3}) ?([cf])\b/gi;
+    const cToF = (c) => { const f = c * 9 / 5 + 32; return c >= 150 && c <= 290 ? Math.round(f / 25) * 25 : Math.round(f); };
+    const fToC = (f) => { const c = (f - 32) * 5 / 9; return f >= 300 && f <= 550 ? Math.round(c / 10) * 10 : Math.round(c); };
+    function convertTemps(text, sys) {
+      if (sys !== "us" && sys !== "metric") return text;
+      const units = [...String(text).matchAll(TEMP_RE)].map((m) => (m[3] || m[6]).charAt(0).toLowerCase());
+      if (units.includes("c") && units.includes("f")) return text; // already gives both
+      return String(text).replace(TEMP_RE, (m, r1, n1, u1, r2, n2, u2) => {
+        const lo = r1 || r2, hi = n1 || n2, u = (u1 || u2).charAt(0).toLowerCase();
+        if (!u1 && +hi < 90) return m; // "2 c" is cups
+        if (sys === "us" && u === "c") return (lo ? cToF(+lo) + "-" : "") + cToF(+hi) + "°F";
+        if (sys === "metric" && u === "f") return (lo ? fToC(+lo) + "-" : "") + fToC(+hi) + "°C";
+        return m;
+      });
+    }
+
+    const PAREN_AMT = /\(\s*~?\s*/g;
+    // One ingredient line for the recipe page: amounts times f, and converted to sys ("metric", "us",
+    // or "" for as written). The amount at the start, one after "+" or "plus", and amounts in brackets
+    // are changed; everything else is kept as written. A bracketed size ("1 (28 oz) can") is not multiplied.
+    function scaleLine(line, f, sys) {
+      const orig = String(line == null ? "" : line);
+      if ((f === 1 || !(f > 0)) && !sys) return orig;
+      const low = orig.toLowerCase();
+      if (low.length !== orig.length || /\btbd\b/.test(low)) return convertTemps(orig, sys);
+      const edits = [];
+      const lead = low.match(/^\s*(?:~\s*)?/)[0].length;
+      const main = amountAt(low, lead);
+      let measured = false;
+      if (main) {
+        measured = !!main.u && main.u.kind !== "n";
+        let end = main.uEnd;
+        // "1/2 cup + 2 tbsp": the second part too.
+        const plus = low.slice(end).match(/^\s*(?:\+|plus)\s*/);
+        const second = plus && amountAt(low, end + plus[0].length);
+        // "1 cup (120 g) flour": when only the bracket is already in the target system, it becomes the amount.
+        const pm = low.slice(end).match(/^\s*\(\s*(?:~\s*)?/);
+        const alt = pm && amountAt(low, end + pm[0].length);
+        const altEnd = alt && low.slice(alt.uEnd).match(/^\s*\)/);
+        const isAlt = sys && measured && alt && alt.u && alt.u.kind !== "n" && altEnd;
+        const inSys = (u) => (sys === "us") === !METRIC.has(u.unit);
+        if (isAlt && converts(main.u, sys) && !converts(alt.u, sys) && inSys(alt.u)) {
+          const txt = newAmount(orig, alt, f, "", true) || orig.slice(alt.start, alt.uEnd);
+          edits.push([main.start, alt.uEnd + altEnd[0].length, txt]);
+        } else if (isAlt && !converts(main.u, sys) && inSys(main.u) && converts(alt.u, sys)) {
+          // "1 pound (500 grams)" in US units: the amount is already US, so the bracket is left out.
+          const t = newAmount(orig, main, f, sys, true);
+          edits.push([main.start, alt.uEnd + altEnd[0].length, t != null ? t : orig.slice(main.start, main.uEnd)]);
+        } else {
+          const t = newAmount(orig, main, f, sys, true);
+          if (t != null) edits.push([main.start, main.uEnd, t]);
+          if (second) {
+            const t2 = newAmount(orig, second, f, sys, true);
+            if (t2 != null) edits.push([second.start, second.uEnd, t2]);
+            end = second.uEnd;
+          }
+          // Other bracketed amounts: multiplied when the line is measured, converted either way.
+          for (const pmm of low.slice(end).matchAll(PAREN_AMT)) {
+            const am = amountAt(low, end + pmm.index + pmm[0].length);
+            if (!am || !am.u || am.u.kind === "n") continue;
+            const t3 = newAmount(orig, am, f, sys, measured);
+            if (t3 != null) edits.push([am.start, am.uEnd, t3]);
+          }
+        }
+        // "2 eggs" -> "1 egg", "1 onion, diced" -> "2 onions, diced".
+        // Only a known noun right after the amount (or after "large"), followed by nothing, punctuation or a
+        // preparation word, so "1 egg yolk" and "2 red onions" are left alone.
+        if (!main.u && f !== 1) {
+          let at = main.uStart;
+          let w = low.slice(at).match(/^([a-z]+)(?=$|[\s,;(])\s*([a-z]*)/);
+          if (w && SIZE_WORD.test(w[1]) && w[2]) {
+            at += w[0].length - w[2].length;
+            w = low.slice(at).match(/^([a-z]+)(?=$|[\s,;(])\s*([a-z]*)/);
+          }
+          if (w && (PL[w[1]] || SG[w[1]]) && (!w[2] || DROP.has(w[2]))) {
+            edits.push([at, at + w[1].length, agree(orig.slice(at, at + w[1].length), (main.b != null ? main.b : main.a) * f)]);
+          }
+        }
+      }
+      let out = orig;
+      edits.sort((x, y) => y[0] - x[0]).forEach(([s0, e0, t]) => { out = out.slice(0, s0) + t + out.slice(e0); });
+      return convertTemps(out, sys);
+    }
+
+    return { parseLine, combine, fmtNum, usVol, scaleLine, convertTemps };
   })();
   /* ---- shopping list: combined view (end) ---- */
+
+  // Recipe amounts: a multiplier per recipe (kept for this tab) and the units (remembered on this device).
+  const SCALES = [[0.5, "\u00bd\u00d7", "half"], [1, "1\u00d7", "as written"], [2, "2\u00d7", "double"], [3, "3\u00d7", "triple"]];
+  const scales = (() => { try { return JSON.parse(sessionStorage.getItem("rb.scale") || "{}") || {}; } catch (_) { return {}; } })();
+  const scaleOf = (id) => (SCALES.some(([v]) => v === scales[id]) ? scales[id] : 1);
+  const UNIT_OPTS = [["", "Units as written"], ["metric", "Metric units"], ["us", "US units"]];
+  let units = (() => { const v = store.get("units", ""); return v === "metric" || v === "us" ? v : ""; })();
+  // Ingredient lines as shown on the recipe page (and added to the shopping list).
+  const shownIngredients = (r) => { const f = scaleOf(r._id); return r.ingredients.map((s) => SHOP.scaleLine(s, f, units)); };
 
   // Recently opened recipes, newest first, for "Continue cooking" on Home.
   let recentIds = (() => { const v = store.get("recent", []); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; })();
@@ -1542,12 +1739,19 @@
     deletedById = new Map(allRecipes.filter(isDeleted).map((r) => [r._id, r]));
   }
 
+  let offlineCopy = false;
+  const offlineNote = () => (offlineCopy ? '<div class="note-offline" role="status">Offline: showing the recipes saved on this device. ' +
+    "New recipes and changes appear when you are back online.</div>" : "");
+
   async function load() {
     try {
       const res = await fetch("recipes.json?t=" + Date.now(), { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
+      // sw.js marks the copy it kept on this device when the network did not answer.
+      const wasOffline = offlineCopy;
+      offlineCopy = res.headers.get("X-Offline-Copy") === "1";
       const text = await res.text();
-      if (text === rawText) return false;
+      if (text === rawText) return offlineCopy !== wasOffline;
       const data = JSON.parse(text);
       rawText = text;
       loadError = "";
@@ -1735,7 +1939,7 @@
   }
 
   function viewHome() {
-    if (!recipes.length) return head("Recipes", "", homeBtns) + attentionNote() + EMPTY_SITE;
+    if (!recipes.length) return head("Recipes", "", homeBtns) + offlineNote() + attentionNote() + EMPTY_SITE;
     const cont = recentIds.map((id) => byId.get(id)).filter(Boolean).slice(0, 10);
     const shuffle = recipes.length > SPOT_N
       ? '<button class="link-btn" type="button" data-act="shuffle">' + icon("shuffle") + "Shuffle</button>" : "";
@@ -1746,7 +1950,7 @@
     }).join("");
     const types = counts("type").map(([t, n]) =>
       '<button class="chip" type="button" data-act="typeTile" data-v="' + esc(t) + '">' + esc(t) + " <small>" + n + "</small></button>").join("");
-    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + attentionNote() +
+    return head("Recipes", esc(plural(recipes.length, "recipe")), homeBtns) + offlineNote() + attentionNote() +
       rowSection("In the spotlight", spotlight(), shuffle, "spot") +
       rowSection("Continue cooking", cont) +
       rowSection("Recently added", recipes.slice(0, 10), recipes.length > 10 ? '<button class="link-btn" type="button" data-act="seeNewest">See all</button>' : "") +
@@ -1770,7 +1974,44 @@
     const hl = highlighter(terms);
     // With Ingredients only on, the name and meta are not searched, so they are not highlighted either.
     const opts = { hl: bstate.ing ? esc : hl, match: (r) => matchLine(r, terms, bstate.ing, hl) };
-    return { html: grid(shown, opts), count };
+    bList = shown;
+    bOpts = opts;
+    const n = Math.min(shown.length, bShown);
+    return { html: grid(shown.slice(0, n), opts) + moreBtn(shown.length - n), count };
+  }
+
+  /* ----- browse paging ----- */
+  // Browse draws the first BROWSE_PAGE matches and adds more as you scroll, so typing stays fast
+  // with thousands of recipes. The number drawn is remembered (sessionStorage), so coming back
+  // from a recipe draws as many again and returns to the same spot.
+  const BROWSE_PAGE = 48;
+  let bShown = (() => { try { return Math.max(BROWSE_PAGE, +sessionStorage.getItem("rb.bshown") || 0); } catch (_) { return BROWSE_PAGE; } })();
+  let bList = [], bOpts = null, bObserver = null;
+  function setShown(n) {
+    bShown = Math.max(BROWSE_PAGE, n);
+    try { sessionStorage.setItem("rb.bshown", String(bShown)); } catch (_) {}
+  }
+  const moreBtn = (left) => (left > 0 ? '<div class="more-wrap" id="bmore"><button class="btn ghost" type="button" data-act="browseMore">' +
+    "Show more (" + left + " left)</button></div>" : "");
+  function showMoreResults() {
+    const g = $("#results .grid");
+    if (!g) return;
+    const from = g.children.length;
+    const next = bList.slice(from, from + BROWSE_PAGE);
+    if (!next.length) return;
+    g.insertAdjacentHTML("beforeend", next.map((r) => card(r, bOpts)).join(""));
+    setShown(from + next.length);
+    const m = $("#bmore");
+    if (m) m.outerHTML = moreBtn(bList.length - from - next.length);
+    watchMore();
+  }
+  // Loads the next page well before the end of the list comes into view (the button stays as a fallback).
+  function watchMore() {
+    if (bObserver) { bObserver.disconnect(); bObserver = null; }
+    const m = $("#bmore");
+    if (!m || !("IntersectionObserver" in window)) return;
+    bObserver = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) showMoreResults(); }, { rootMargin: "0px 0px 1200px 0px" });
+    bObserver.observe(m);
   }
 
   function filterBtnInner() {
@@ -1787,11 +2028,20 @@
 
   // Updates the results, count, filter badge and pills in place, so the search box keeps focus
   // and the keyboard stays up.
-  function updateResults() {
+  // keepPage: keep as many cards drawn as now (e.g. a card was removed); otherwise start from the first page.
+  function updateResults(keepPage) {
     const el = $("#results");
     if (!el) return;
+    if (!keepPage) setShown(BROWSE_PAGE);
     const res = browseResults();
     el.innerHTML = res.html;
+    if (!keepPage) {
+      // New search or filter: show its first results, just under the search bar (only ever scrolls up).
+      const bar = $("#bbar");
+      const y = window.scrollY + el.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : 0);
+      if (y < window.scrollY) window.scrollTo(0, Math.max(0, y));
+    }
+    watchMore();
     $("#bcount").textContent = res.count;
     $("#qclear").hidden = !bstate.q;
     const n = activeFilters().length;
@@ -1805,11 +2055,11 @@
   }
 
   function viewBrowse() {
-    if (!recipes.length) return head("Browse", "", addBtn) + EMPTY_SITE;
+    if (!recipes.length) return head("Browse", "", addBtn) + offlineNote() + EMPTY_SITE;
     const res = browseResults();
     const s = sortDef(bstate.sort);
     const n = activeFilters().length;
-    return head("Browse", '<span id="bcount">' + esc(res.count) + "</span>", addBtn) +
+    return head("Browse", '<span id="bcount">' + esc(res.count) + "</span>", addBtn) + offlineNote() +
       '<div class="browse-bar" id="bbar">' +
         '<div class="search-row">' +
           '<label class="search">' + icon("browse") +
@@ -1831,7 +2081,7 @@
         "</div>" +
         '<div class="pills" id="pills"' + (n ? "" : " hidden") + ">" + pillsHtml() + "</div>" +
       "</div>" +
-      '<div id="results">' + res.html + "</div>";
+      '<h2 class="sr">Results</h2><div id="results">' + res.html + "</div>";
   }
 
   /* ----- filter sheet ----- */
@@ -2035,10 +2285,25 @@
   // One ingredient row on a recipe page: a checkbox that selects the line for the shopping list,
   // plus a small note when the line is already on the list.
   function ingRow(r, s, i, on) {
-    const st = shop.status(r, s);
+    const st = lineStatus(r, i, s);
     return '<button class="ing pickable' + (on ? " on" : "") + '" type="button" role="checkbox" aria-checked="' + on +
       '" data-act="selIng" data-i="' + i + '"><span class="box" aria-hidden="true"></span><span class="txt">' + fmtItem(s) +
       (st === "open" ? ' <span class="onlist">On list</span>' : "") + "</span></button>";
+  }
+  // Whether ingredient i is on the shopping list, whichever multiplier or units it was added with.
+  function lineStatus(r, i, shown) {
+    if (!shop.groups.some((g) => g.id === r._id)) return "";
+    const st = shop.status(r, shown);
+    if (st) return st;
+    const raw = r.ingredients[i];
+    for (const [f] of SCALES) {
+      for (const [u] of UNIT_OPTS) {
+        const t = SHOP.scaleLine(raw, f, u);
+        const s2 = t !== shown && shop.status(r, t);
+        if (s2) return s2;
+      }
+    }
+    return "";
   }
   // The add button under the ingredients: "Add N selected" while something is selected, else "Add all".
   function addRowInner(r) {
@@ -2083,9 +2348,12 @@
     const t = ticks.get(id);
     const tab = rtabs[id] || "ing";
     const nI = r.ingredients.length, nS = r.steps.length;
+    const f = scaleOf(id);
+    const servings = r.servings && f !== 1
+      ? r.servings.replace(/^\d+(?:[.,]\d+)?/, (n) => String(Math.round(+n.replace(",", ".") * f * 10) / 10)) : r.servings;
     const facts = [
       r._min != null ? [timeEst(r), "Time, about"] : null,
-      r.servings ? [r.servings, "Servings"] : null,
+      r.servings ? [servings, "Servings"] : null,
       [String(nI), nI === 1 ? "Ingredient" : "Ingredients"],
       [String(nS), nS === 1 ? "Step" : "Steps"],
     ].filter(Boolean);
@@ -2093,13 +2361,21 @@
     // Tapping an ingredient selects it; the button under the list adds the selection (or, with
     // nothing selected, every ingredient) to the shopping list in one go.
     const chosen = sel.get(id);
-    const ings = r.ingredients.map((s, i) => '<li>' + ingRow(r, s, i, chosen.includes(i)) + "</li>").join("");
+    const lines = shownIngredients(r);
+    const ings = lines.map((s, i) => '<li>' + ingRow(r, s, i, chosen.includes(i)) + "</li>").join("");
+    // Multiplier and units. Amounts in the steps are not changed (only temperatures are converted).
+    const amountBar = '<div class="amt-bar"><div class="amt-scale" role="group" aria-label="Amounts">' +
+      SCALES.map(([v, t, label]) => '<button class="chip" type="button" data-act="scale" data-f="' + v + '" aria-pressed="' + (v === f) +
+        '">' + t + '<span class="sr"> (' + label + ")</span></button>").join("") + "</div>" +
+      '<label class="chip select"><span id="unitsLabel">' + esc(UNIT_OPTS.find(([k]) => k === units)[1]) + "</span>" + icon("chevDown") +
+        '<select id="units" aria-label="Units">' + UNIT_OPTS.map(([k, label]) =>
+          '<option value="' + k + '"' + (k === units ? " selected" : "") + ">" + esc(label) + "</option>").join("") + "</select></label></div>";
     const addRow = '<div class="add-row" id="addRow">' + addRowInner(r) + "</div>";
     const steps = r.steps.map((s, i) => {
       const on = t.s === i;
       return '<li><button class="step' + (on ? " on" : "") + '" type="button" aria-pressed="' + on + '" data-act="tickStep" data-i="' + i +
         '"><span class="num" aria-hidden="true">' + (i + 1) + '</span><span class="txt"><span class="sr">Step ' + (i + 1) + ": </span>" +
-        fmtItem(s) + "</span></button></li>";
+        fmtItem(SHOP.convertTemps(s, units)) + "</span></button></li>";
     }).join("");
     const link = sourceLink(r);
     return bar + '<article class="recipe">' + cover(r, "hero") +
@@ -2123,9 +2399,12 @@
       '<div class="r-cols" data-tab="' + tab + '">' +
         '<section class="p-ing"><div class="panel-head"><h2>Ingredients</h2>' +
           '<button class="link-btn" id="clearSel" type="button" data-act="clearSel"' + (chosen.length ? "" : " hidden") + ">Clear selection</button></div>" +
+          amountBar +
           '<p class="pick-note">Tap ingredients to select them for your shopping list.</p>' +
           '<ul class="ings">' + ings + "</ul>" + addRow + "</section>" +
-        '<section class="p-steps"><div class="panel-head"><h2>Steps</h2></div><ol class="steps">' + steps + "</ol></section>" +
+        '<section class="p-steps"><div class="panel-head"><h2>Steps</h2></div>' +
+          (f !== 1 ? '<p class="pick-note">Amounts in the steps are for the recipe as written (1\u00d7).</p>' : "") +
+          '<ol class="steps">' + steps + "</ol></section>" +
       "</div>" +
       (r.added ? '<p class="added">Added ' + esc(r.added) + "</p>" : "") +
       "</article>";
@@ -2301,6 +2580,8 @@
 
   // After a redraw of the edit page: size the text boxes and put the focus back where it was.
   function afterRender() {
+    if (current.name === "browse") watchMore();
+    else if (bObserver) { bObserver.disconnect(); bObserver = null; }
     if (!edit || current.name !== "r" || current.arg !== edit.id) return;
     document.querySelectorAll("textarea.ed-ta").forEach(grow);
     syncEditBar();
@@ -3218,7 +3499,7 @@
       });
       // Lists that depend on saved state are redrawn so the card disappears straight away.
       if (current.name === "saved") refresh();
-      else if (current.name === "browse" && bstate.savedOnly) updateResults();
+      else if (current.name === "browse" && bstate.savedOnly) updateResults(true);
       toast(on ? "Saved" : "Removed from Saved");
     },
     ingOnly(el) {
@@ -3227,6 +3508,7 @@
       saveBrowse();
       updateResults();
     },
+    browseMore() { showMoreResults(); },
     clearSearch() {
       clearTimeout(qTimer);
       bstate.q = "";
@@ -3297,6 +3579,13 @@
         b.setAttribute("aria-pressed", String(on));
       });
     },
+    scale(el) {
+      const id = current.arg, v = +el.dataset.f;
+      if (!byId.get(id) || !SCALES.some(([x]) => x === v)) return;
+      if (v === 1) delete scales[id]; else scales[id] = v;
+      try { sessionStorage.setItem("rb.scale", JSON.stringify(scales)); } catch (_) {}
+      refresh();
+    },
     rtab(el) {
       const t = el.dataset.t === "steps" ? "steps" : "ing";
       rtabs[current.arg] = t;
@@ -3322,7 +3611,8 @@
       const r = byId.get(current.arg);
       if (!r) return;
       const chosen = sel.get(r._id);
-      const texts = el.dataset.m === "sel" ? r.ingredients.filter((_, i) => chosen.includes(i)) : r.ingredients;
+      const lines = shownIngredients(r);
+      const texts = el.dataset.m === "sel" ? lines.filter((_, i) => chosen.includes(i)) : lines;
       if (!texts.length) return;
       const res = shop.add(r, texts);
       sel.clear(r._id);
@@ -3600,6 +3890,10 @@
       toast(token.exp() ? "Reminder set for " + token.exp() : "Expiry date removed");
       renderSheet();
       if (current.name === "") refresh();
+    } else if (id === "units") {
+      units = e.target.value === "metric" || e.target.value === "us" ? e.target.value : "";
+      store.set("units", units, true);
+      refresh();
     } else if (id === "sort") {
       bstate.sort = sortDef(e.target.value)[0];
       $("#sortLabel").textContent = sortDef(bstate.sort)[1];
@@ -3647,6 +3941,14 @@
     wake.sync();
     if (await load()) refresh();
   });
+  // Back online after showing the saved copy: fetch again.
+  window.addEventListener("online", async () => { if (await load()) refresh(); });
+
+  // Keep a copy of the site and recipes on the device, so it opens without a connection.
+  // sw.js always asks the network first, so online visits get fresh data.
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 
   // Closing or reloading the page with an unsaved edit asks first.
   window.addEventListener("beforeunload", (e) => { if (editDirty()) { e.preventDefault(); e.returnValue = ""; } });

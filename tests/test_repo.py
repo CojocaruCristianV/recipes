@@ -126,6 +126,28 @@ class Deploy(unittest.TestCase):
             if wf.name != "deploy-site.yml":
                 self.assertNotIn("deploy-pages@", wf.read_text(), wf.name)
 
+    def test_every_file_the_site_uses_is_published(self):
+        """Files index.html loads from the site (service worker, manifest, icons) are copied by the
+        deploy job, and a change to any of them triggers deploy.yml and check.yml."""
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        used = set(re.findall(r'<link rel="[^"]*" href="((?!data:|https?:)[^"]+)"', html))
+        used |= set(re.findall(r'serviceWorker\.register\("([^"]+)"\)', html))
+        self.assertIn("sw.js", used)
+        self.assertIn("manifest.webmanifest", used)
+        manifest = json.loads((ROOT / "manifest.webmanifest").read_text(encoding="utf-8"))
+        used |= {icon["src"] for icon in manifest["icons"]}
+        build = re.search(r"- name: Build site artifact\n\s+run: \|\n((?:\s{10}.+\n)+)",
+                          (WORKFLOWS / "deploy-site.yml").read_text()).group(1)
+        deploy_paths = re.findall(r"^      - (\S+)$", (WORKFLOWS / "deploy.yml").read_text(), re.M)
+        check_paths = _paths("check.yml", "push")
+        for f in sorted(used):
+            self.assertTrue((ROOT / f).is_file(), f"{f} is used by the site but missing")
+            top = f.split("/")[0]
+            self.assertRegex(build, rf"(?<![\w.]){re.escape(top)}(?![\w.])", f"deploy-site.yml does not copy {f}")
+            want = top + "/**" if "/" in f else f
+            self.assertIn(want, deploy_paths, f"deploy.yml does not run when {f} changes")
+            self.assertIn(want, check_paths, f"check.yml does not run when {f} changes")
+
     def test_queue_is_swept_every_hour(self):
         text = (WORKFLOWS / "process.yml").read_text()
         self.assertRegex(text, r'cron: "\d+ \* \* \* \*"')

@@ -11,6 +11,9 @@ on:
       - index.html
       - recipes.json
       - history.json
+      - sw.js
+      - manifest.webmanifest
+      - icons/**
   workflow_dispatch:
 
 permissions:
