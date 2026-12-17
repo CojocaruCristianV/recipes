@@ -519,7 +519,14 @@
   .rr-opt[aria-checked="true"]::before { box-shadow: inset 0 0 0 5px var(--accent); }
   .ed-in.rr-ta { height: auto; min-height: 168px; padding: 10px 12px; line-height: 1.4; resize: vertical; }
   @media (prefers-color-scheme: dark) { .more-item.danger, .more-item.danger b { color: #ff8a80; } }
-  .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cover-img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+  /* With a photo: no drawn icon, and a soft dark fade at the bottom keeps the cuisine label readable. */
+  .cover.has-photo .cover-ic { display: none; }
+  .cover.has-photo::before {
+    content: ""; position: absolute; inset: 45% 0 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .5));
+  }
+  .cover .badge-time, .cover .cover-cuisine { z-index: 3; }
   .cover.mini { width: 56px; height: 56px; flex: none; border-radius: var(--radius-s); }
   .cover.mini .cover-ic { width: 26px; height: 26px; }
   .cover.mini .badge-time, .cover.mini .cover-cuisine { display: none; }
@@ -815,6 +822,8 @@
 
   /* ================= icons (inline SVG, drawn in code) ================= */
   const ICON = {
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M4 17.5l5-4.5 4 3.5 3-2.5 4.5 3.5"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5h2a3.5 3.5 0 0 0 3.5-3.5c0-4.2-3.6-7.7-8-7.7z"/><circle cx="7.8" cy="11" r="1.1"/><circle cx="10.5" cy="7.3" r="1.1"/><circle cx="15" cy="7.8" r="1.1"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     person: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.9-3.6 3.9-5.8 7.5-5.8s6.6 2.2 7.5 5.8"/>',
@@ -2009,7 +2018,9 @@
         source: /^https?:\/\/\S+$/i.test(str(r.source)) ? str(r.source) : "",
         needs_review: r.needs_review === true, added: str(r.added),
         servings: str(r.servings), prep_time: str(r.prep_time), cook_time: str(r.cook_time),
-        image: /^https:\/\/\S+$/i.test(str(r.image)) ? str(r.image) : "",
+        // A photo of the dish: from its web page, or the post's cover photo saved with the site.
+        image: /^(https:\/\/\S+|covers\/[A-Za-z0-9_-]{1,80}\.jpg)$/i.test(str(r.image)) ? str(r.image) : "",
+        cover: r.cover === "colour" ? "colour" : "",
         deleted: /^\d{4}-\d{2}-\d{2}$/.test(str(r.deleted)) ? str(r.deleted) : "",
         _i: i, _id: id, _min: parseMinutes(r.time), _plat: platformOf(r.url),
       });
@@ -2460,13 +2471,15 @@
 
   function cover(r, cls) {
     const [c1, c2, ic] = coverStyle(r);
-    // Recipes from a web page may have a photo of the dish (shown on the recipe page only; if it
-    // fails to load, the generated cover stays).
-    const img = cls === "hero" && r.image ? '<img class="cover-img" src="' + esc(r.image) + '" alt="" loading="lazy" ' +
-      'referrerpolicy="no-referrer" onerror="this.remove()">' : "";
+    // A photo of the dish when there is one (covers/<code>.jpg, cropped around the food, or the
+    // picture of the recipe's web page), unless the colour cover was chosen. If the photo fails to
+    // load, the generated colour cover shows instead.
+    const photo = showsPhoto(r);
+    const img = photo ? '<img class="cover-img" src="' + esc(r.image) + '" alt="" loading="lazy" decoding="async" ' +
+      'referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()">' : "";
     // Without a photo the recipe page gets a short band instead of a big picture.
-    const slim = cls === "hero" && !r.image ? " slim" : "";
-    return '<div class="cover' + (cls ? " " + cls : "") + slim + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
+    const slim = cls === "hero" && !photo ? " slim" : "";
+    return '<div class="cover' + (cls ? " " + cls : "") + slim + (photo ? " has-photo" : "") + '" style="--c1:' + c1 + ";--c2:" + c2 + '">' +
       icon(ic, "cover-ic", 1.6) + img +
       (r._min != null ? '<span class="badge-time" title="Estimated time">' + icon("clock") + esc(timeEst(r)) + "</span>" : "") +
       (r.cuisine ? '<span class="cover-cuisine">' + esc(r.cuisine) + "</span>" : "") + "</div>";
@@ -3623,9 +3636,32 @@
     if (ch) { localDel.save(); applyDeletes(); }
   }
 
+  // Cover choices ("Use colour cover" / "Use photo") sent from this device and not applied yet:
+  // { <id>: { cover, n: issue, at: ms } }. Shown straight away; dropped once recipes.json agrees.
+  const COVERS_KEY = "recipes-covers";
+  const localCover = {
+    map: (() => { try { const m = JSON.parse(localStorage.getItem(COVERS_KEY) || "{}"); return m && typeof m === "object" ? m : {}; } catch (_) { return {}; } })(),
+    save() { try { localStorage.setItem(COVERS_KEY, JSON.stringify(this.map)); } catch (_) {} },
+    add(id, cover, n) { this.map[id] = { cover, n, at: Date.now() }; this.save(); watchPending(); },
+    get(id) { const p = this.map[id]; return p && Date.now() - p.at < PENDING_MS ? p : null; },
+    any() { return Object.keys(this.map).some((id) => this.get(id)); },
+    check() {
+      let ch = false;
+      Object.keys(this.map).forEach((id) => {
+        const r = allRecipes.find((x) => x._id === id);
+        if (!this.get(id) || !r || r.cover === this.map[id].cover) { delete this.map[id]; ch = true; }
+      });
+      if (ch) this.save();
+    },
+  };
+  // The cover a recipe shows: its photo, unless it has none or the colour cover was chosen.
+  const coverChoice = (r) => { const p = localCover.get(r._id); return p ? p.cover : r.cover; };
+  const showsPhoto = (r) => !!r.image && coverChoice(r) !== "colour";
+
   // Called whenever recipes.json changed: a recipe that now differs from the sent version has its change live.
   function checkPending() {
     checkDeletes();
+    localCover.check();
     let ch = false;
     Object.keys(pending.map).forEach((id) => {
       const p = pending.map[id], r = byId.get(id);
@@ -3645,7 +3681,8 @@
     pending.prune();
     adds.prune();
     localDel.prune();
-    if (!Object.keys(pending.map).length && !adds.recent() && !localDel.any()) return;
+    localCover.check();
+    if (!Object.keys(pending.map).length && !adds.recent() && !localDel.any() && !localCover.any()) return;
     pendingTimer = setTimeout(async () => {
       if (document.visibilityState === "visible" && !edit && await load()) refresh();
       watchPending();
@@ -3911,6 +3948,17 @@
       '<p class="sum-intro">It is removed from your library for good once the bot has applied it (about a minute). ' +
       "<b>This cannot be undone</b>: it will no longer be in Deleted recipes and cannot be restored. " +
       "Sharing its link again adds it as a new recipe.</p>";
+  }
+  async function sendCover(r, want) {
+    if (sending) return;
+    const body = issueBody((want ? "Show the colour cover instead of the photo: " : "Show the photo again: ") + r.name + "\n" + r.url, [],
+      { recipebot: "cover", v: 1, url: r.url, cover: want });
+    const sent = await postIssue("Cover: " + r.name, body, ["cover", "queued"], () => sendCover(r, want));
+    if (!sent) return;
+    localCover.add(r._id, want, sent.number);
+    closeSheet(true);
+    refresh();
+    toast(want ? "Colour cover chosen" : "Photo chosen");
   }
   function deletedBody() {
     const list = [...deletedById.values()].sort((a, b) => (b.deleted || "").localeCompare(a.deleted || ""));
@@ -4890,12 +4938,22 @@
           (wake.supported ? '<div class="more-switch">' + switchRow("wakeSw", "Keep screen on", wake.on, "while a recipe is open") + "</div>" : "") +
           item("collOpen", "folder", "Collections", "Add this recipe to a collection, such as Weeknight or Guests.") +
           item("editStart", "edit", "Edit recipe", "Change the name, cuisine, type, time, ingredients or steps.") +
+          (r.image ? (showsPhoto(r)
+            ? item("coverSet", "palette", "Use colour cover", "Show the colour cover instead of the photo, on every device.")
+            : item("coverSet", "image", "Use photo", "Show the photo of the dish instead of the colour cover, on every device.")) : "") +
           item("reread", "reread", "Read again",
             "Replace the ingredients and steps: from text you paste (such as a pinned comment), a recipe page, or let the bot read the post again.") +
           '<button class="more-item danger" type="button" data-act="deleteAsk">' + icon("trash") +
             "<div><b>Delete recipe</b><span>Hide it from your recipes. You can restore it later in Settings.</span></div></button>" +
           "</div>",
       });
+    },
+    // Photo or colour cover for the open recipe (sent like an edit, so it applies on every device).
+    coverSet() {
+      const r = byId.get(current.arg);
+      if (!r || !r.image) return;
+      const want = showsPhoto(r) ? "colour" : "";
+      withToken(() => sendCover(r, want));
     },
     histReload() { hist = null; histErr = ""; refresh(); },
     attnDismiss(el) {

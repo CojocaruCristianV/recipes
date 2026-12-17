@@ -73,6 +73,8 @@ DEFAULTS: dict = {
         "gemini_usd_per_link_max": 0.02,
     },
     "history": {"max_entries": 500},
+    # covers.py: the model that finds the food in cover photos (the other models follow as backups).
+    "covers": {"model": "gemini-3.5-flash-lite"},
     "run": {
         "max_items_per_run": 15,
         "run_budget_s": 660,

@@ -58,6 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Photo covers: for N Instagram recipes without a photo, download the post's cover "
                           "photo, ask Gemini where the food is and crop around it; a preview in "
                           ".covers-preview/ unless --apply is given")
+    p.add_argument("--recent", type=int, default=0, metavar="DAYS",
+                   help="With --covers: only recipes added in the last DAYS days (after each processing run)")
     p.add_argument("--only", default="",
                    help="With --covers: only these post codes (comma separated), e.g. DOFwHOeDkrU,CrS0cKog-jo")
     p.add_argument("--apply", action="store_true",
@@ -99,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
 
         only = [c.strip() for c in args.only.split(",") if c.strip()] or None
         try:
-            out = covers.run(cfg, args.covers, apply=args.apply, only=only)
+            out = covers.run(cfg, args.covers, apply=args.apply, only=only, recent_days=args.recent)
         except PublishError as e:
             log(status="error", error=sanitize(e))
             return 3

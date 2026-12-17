@@ -149,6 +149,46 @@ class DeleteRestore(unittest.TestCase):
         self.assertEqual(updated, [])
         self.assertIsInstance(errors[1], store.Missing)
 
+    def test_cover_choice_changes_only_the_cover_field(self):
+        recs = [dict(record(IG, name="A"), image="covers/X.jpg"), record(OTHER, name="B")]
+        p = processor(FakeGemini(), recs)
+        item = Processor.item_from_issue(issue(8, "cover", IG))
+        item.data["cover"] = "colour"
+        out = run_one(p, item.url, records=recs, kind="cover", data=item.data)
+        self.assertEqual(out.status, "ok", out.error)
+        updated, applied, errors = store.apply_updates(recs, [out.update])
+        self.assertEqual(errors, [None])
+        self.assertEqual(updated[0]["cover"], "colour")
+        diff = {k for k in updated[0] if updated[0][k] != recs[0].get(k, "")}
+        self.assertEqual(diff, {"cover"})
+        self.assertEqual(updated[1], recs[1])
+        back = dict(item.data, cover="")
+        out = run_one(processor(FakeGemini(), updated), item.url, records=updated, kind="cover", data=back)
+        self.assertEqual(store.apply_updates(updated, [out.update])[0][0]["cover"], "")
+
+    def test_cover_issue_as_the_site_sends_it(self):
+        # Body copied from the site (More > Use colour cover), as posted in a browser test.
+        body = ("Show the colour cover instead of the photo: A\n" + IG + "\n\n"
+                "<!-- Read by the recipebot workflow. Please do not edit the block below. -->\n```json\n"
+                + json.dumps({"recipebot": "cover", "v": 1, "url": IG, "cover": "colour"}, indent=1) + "\n```\n")
+        gh = {"number": 10, "title": "Cover: A", "body": body, "labels": [{"name": "cover"}, {"name": "queued"}],
+              "user": {"login": "owner"}}
+        item = Processor.item_from_issue(gh)
+        self.assertEqual((item.kind, item.url, item.data.get("cover")), ("cover", IG, "colour"))
+        recs = [dict(record(IG, name="A"), image="covers/X.jpg")]
+        out = run_one(processor(FakeGemini(), recs), item.url, records=recs, kind="cover", data=item.data)
+        self.assertEqual(out.status, "ok", out.error)
+        self.assertEqual(store.apply_updates(recs, [out.update])[0][0]["cover"], "colour")
+
+    def test_cover_choice_is_checked(self):
+        recs = [record(IG, name="A")]
+        p = processor(FakeGemini(), recs)
+        item = Processor.item_from_issue(issue(9, "cover", IG))
+        for want, why in (("red", "Unknown cover"), ("", "no photo yet")):
+            out = run_one(p, item.url, records=recs, kind="cover", data=dict(item.data, cover=want))
+            self.assertEqual(out.status, "invalid")
+            self.assertIn(why, out.error)
+
     def test_build_helpers(self):
         r = record(IG)
         self.assertEqual(edits.build_delete(r, "2026-12-15")["deleted"], "2026-12-15")

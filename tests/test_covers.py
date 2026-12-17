@@ -146,6 +146,19 @@ class Run(unittest.TestCase):
         self.assertEqual([r["name"] for r in got], ["Dish 0", "Dish 3", "Dish 4", "Dish 5"])
         self.assertEqual([r["name"] for r in covers.pick(library(), 10, ["CODE0004"])], ["Dish 4"])
 
+    def test_pick_recent_only(self):
+        recs = library()
+        for i, r in enumerate(recs):
+            r["added"] = f"2026-12-{10 + i:02d}"
+        got = covers.pick(recs, 10, since="2026-12-14")
+        self.assertEqual([r["name"] for r in got], ["Dish 5", "Dish 4"], "newest first, older ones left out")
+
+    def test_nothing_recent_makes_no_gemini_setup(self):
+        with mock.patch.object(store, "load", lambda *a: [dict(r) for r in library()]), \
+                mock.patch.object(covers, "Gemini", side_effect=AssertionError("no Gemini")):
+            out = covers.run(cfg(), 10, apply=True, recent_days=3)
+        self.assertEqual(out, {"checked": 0, "saved": 0, "usd": 0.0, "stopped": ""})
+
     def run_covers(self, recs, apply, fake_download, publish=None, n=10, answers=None):
         FakeG.answers = answers or {}
         with tempfile.TemporaryDirectory() as tmp:
@@ -297,3 +310,12 @@ class Prices(unittest.TestCase):
         self.assertEqual(len(chain), len(set(chain)))
         for alias in ("gemini-3.7-flash", "gemini-3.5-flash"):
             self.assertNotIn(alias, chain, "Google routes it to another model in the list")
+
+
+class CoversModel(unittest.TestCase):
+    def test_covers_model_first_then_the_usual_chain(self):
+        c = {"gemini": {"model": "gemini-3.8-flash", "fallback_models": ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]},
+             "covers": {"model": "gemini-3.5-flash-lite"}}
+        g = covers._covers_cfg(c)["gemini"]
+        self.assertEqual([g["model"], *g["fallback_models"]], ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"])
+        self.assertEqual(c["gemini"]["model"], "gemini-3.8-flash", "the shared config is not changed")

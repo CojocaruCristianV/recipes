@@ -174,3 +174,9 @@ max_push_attempts = 5
 # and each try may use Apify credit. After this many tries in a row it is marked failed, with the
 # reason; the retry label starts it again from zero.
 max_waits = 24
+
+[covers]
+# Model that finds the food in a cover photo (covers.py). Compared on 10 recipes in Dec 2026:
+# 3.5 Flash-Lite cropped like 3.8 Flash in 9 of 10 at less than half the price; the main model
+# and the backups from [gemini] are tried after it.
+model = "gemini-3.5-flash-lite"

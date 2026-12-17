@@ -11,6 +11,8 @@ The site opens an issue whose body ends with a ```json block:
   delete: {"recipebot": "delete", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
   restore: {"recipebot": "restore", "v": 1, "url": "<canonical url>"}
   purge:  {"recipebot": "purge", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
+  cover:  {"recipebot": "cover", "v": 1, "url": "<canonical url>", "cover": "colour" | ""}
+          (show the colour cover instead of the photo, or the photo again)
 
 Deleting is a soft delete: the record stays in recipes.json with a "deleted" date, the website
 hides it everywhere, and a restore request clears the date again. Nothing else is removed.
@@ -31,7 +33,7 @@ from collections import Counter
 from . import clean, urlnorm
 from .models import FIELD_DEFAULTS, RECIPE_FIELDS
 
-KINDS = ("edit", "reread", "delete", "restore", "purge")
+KINDS = ("edit", "reread", "delete", "restore", "purge", "cover")
 # Fields compared by the conflict check and shown in change summaries.
 EDITABLE = ("name", "cuisine", "type", "time", "ingredients", "steps", "needs_review")
 MAX_ITEMS = 100

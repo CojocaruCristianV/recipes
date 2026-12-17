@@ -2,16 +2,14 @@ name: covers
 
 # Photo covers for Instagram recipes, centred on the food (recipebot/covers.py).
 # For each recipe without a photo: the post's cover photo from Instagram's public preview
-# address (free, no Apify, no login), one small Gemini image call (well under 0.001 USD) that
-# says where the food is, then a 720 x 540 crop saved as covers/<code>.jpg.
-# Without "apply" nothing is committed: the run summary lists what each recipe would get. With "apply" the photos and recipes.json are committed and the site
-# is published.
+# address (free, no Apify, no login), one small Gemini image call (about 0.0005 USD with
+# gemini-3.5-flash-lite) that says where the food is, then a 720 x 540 crop saved as covers/<code>.jpg.
+# Without "apply" nothing is committed: the run summary lists what each recipe would get.
+# With "apply" the photos and recipes.json are committed (every 25 recipes) and the site is published.
+# A run stops itself after about 50 minutes; run it again for the rest (done recipes are skipped).
+# New recipes get their photo automatically at the end of each process run.
 
 on:
-  # TEMPORARY test on the pull request branch: preview of 10 recipes, nothing saved.
-  push:
-    branches: [claude/photo-covers]
-    paths: [.github/workflows/covers.yml]
   workflow_dispatch:
     inputs:
       count:
@@ -36,11 +34,6 @@ concurrency:
 
 jobs:
   covers:
-    # TEMPORARY: the push test compares models on the same 10 recipes.
-    strategy:
-      fail-fast: false
-      matrix:
-        model: ${{ github.event_name == 'push' && fromJSON('["gemini-3.5-flash-lite", "gemini-4-hydrogen"]') || fromJSON('[""]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -50,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event_name == 'push' && github.ref || github.event.repository.default_branch }}
+          ref: ${{ github.event.repository.default_branch }}
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -69,12 +62,11 @@ jobs:
         id: run
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ matrix.model || vars.GEMINI_MODEL }}
-          COUNT: ${{ inputs.count || '10' }}
-          APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
-          # The temporary test prints the preview (crops + contact sheet) into the log, base64.
-          COVERS_PREVIEW_LOG: ${{ github.event_name == 'push' && '1' || '' }}
-          ONLY: ${{ github.event_name == 'push' && 'DOFwHOeDkrU,CrS0cKog-jo,DTNDyKMjOD2,BiQZ0DdnA81,CGkzAs6q2_E,CYHKBt_qrDQ,DS2xOW4DXVs,BtJ0EntltxD,Df0HP8_hU9z,C6bCzTtNoto' || inputs.only }}
+          # [covers] model in config.toml is tried first; this one and the backups after it.
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          COUNT: ${{ inputs.count }}
+          APPLY: ${{ inputs.apply }}
+          ONLY: ${{ inputs.only }}
         run: |
           case "$COUNT" in ''|*[!0-9]*) echo "::error::count must be a number"; exit 2;; esac
           case "$ONLY" in *[!A-Za-z0-9_,-]*) echo "::error::only: post codes separated by commas"; exit 2;; esac
@@ -82,7 +74,6 @@ jobs:
           if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
           if [ "$APPLY" = "true" ]; then args+=(--apply); fi
           python -m recipebot "${args[@]}"
-
 
   deploy:
     needs: covers

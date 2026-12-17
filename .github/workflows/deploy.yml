@@ -14,6 +14,7 @@ on:
       - sw.js
       - manifest.webmanifest
       - icons/**
+      - covers/**
   workflow_dispatch:
 
 permissions:

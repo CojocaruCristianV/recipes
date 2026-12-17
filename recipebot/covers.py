@@ -121,10 +121,27 @@ def make_cover(data: bytes, box: list[int] | None) -> bytes:
         return buf.getvalue()
 
 
-def pick(recipes: list[dict], n: int, only: list[str] | None = None) -> list[dict]:
-    """Active Instagram recipes without a photo, newest first (or the given post codes)."""
+def _covers_cfg(cfg: dict) -> dict:
+    """cfg with [covers] model first and the [gemini] model and backups after it."""
+    import copy
+
+    out = copy.deepcopy(cfg)
+    first = str((cfg.get("covers") or {}).get("model") or "").strip()
+    if first:
+        g = out["gemini"]
+        rest = [g["model"], *(g.get("fallback_models") or [])]
+        g["model"] = first
+        g["fallback_models"] = [m for m in rest if m != first]
+    return out
+
+
+def pick(recipes: list[dict], n: int, only: list[str] | None = None, since: str = "") -> list[dict]:
+    """Active Instagram recipes without a photo, newest first (or the given post codes; or only
+    those added on or after `since`, YYYY-MM-DD)."""
     out = []
-    for r in recipes:
+    for r in sorted(recipes, key=lambda x: str(x.get("added") or ""), reverse=True):
+        if since and str(r.get("added") or "") < since:
+            continue
         url = r.get("url") or ""
         if r.get("deleted") or r.get("image") or not url.startswith("https://www.instagram.com/p/"):
             continue
@@ -231,12 +248,19 @@ def report(rows: list[dict], total: int, tokens: dict, usd: float, model: str, s
     return "\n".join(lines) + "\n"
 
 
-def run(cfg: dict, n: int, apply: bool = False, only: list[str] | None = None) -> dict:
+def run(cfg: dict, n: int, apply: bool = False, only: list[str] | None = None, recent_days: int = 0) -> dict:
     n = max(1, min(int(n), MAX_PER_RUN))
     recipes = store.load()
     todo_all = pick(recipes, MAX_PER_RUN * 10)
-    todo = pick(recipes, n, only)
-    g = Gemini(cfg, deadline=time.monotonic() + RUN_LIMIT_S)
+    since = ""
+    if recent_days > 0:
+        from datetime import date, timedelta
+
+        since = (date.today() - timedelta(days=recent_days)).isoformat()
+    todo = pick(recipes, n, only, since)
+    if not todo and since:
+        return {"checked": 0, "saved": 0, "usd": 0.0, "stopped": ""}  # nothing new: no Gemini setup
+    g = Gemini(_covers_cfg(cfg), deadline=time.monotonic() + RUN_LIMIT_S)
     session = requests.Session()
     rows: list[dict] = []
     pending: list[dict] = []

@@ -27,6 +27,9 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Recipe photos (about 45 MB in all) are left to the browser's own cache, so the saved copy of
+  // the site stays small; offline, a recipe without its photo shows its colour cover.
+  if (url.pathname.includes("/covers/")) return;
   event.respondWith(networkFirst(event, req, url));
 });
 
