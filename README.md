@@ -83,6 +83,7 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 .github/workflows/check.yml     tests and site checks on pushes and pull requests that change the site, data, bot, config, tests or workflows
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
 .github/workflows/reclassify.yml  manual: checks again the cuisine of recipes saved with a broad one; saves with apply
+.github/workflows/covers.yml    manual: photo covers centred on the food for Instagram recipes; preview, or saves with apply
 .github/workflows/migrate.yml   bulk import of migration/manifest.json in batches (every 30 min until done, then it switches itself off)
 .github/workflows/deploy-site.yml  the deploy job itself, shared by process, migrate and deploy
 .github/workflows/labels.yml    creates the labels from .github/labels.json (runs when that file changes)
@@ -97,6 +98,7 @@ recipebot/                      Python package (python -m recipebot)
   probe.py      --probe: saves raw Apify output to .probe/ for debugging
   migrate.py    --migrate-init / --migrate N / --migrate-report: bulk import of a list of links
   reclassify.py --reclassify N [--apply]: cuisine check of recipes with a broad cuisine (report, or save)
+  covers.py     --covers N [--apply] [--only CODES]: cover photos, Gemini finds the food, 720x540 crops
   gemini.py     google-genai calls, JSON schema, inline vs File API, 429 handling
   models.py     pydantic: model output + strict recipes.json record
   clean.py      emoji/bullet/hashtag/numbering cleanup, cuisine/type normalization
@@ -105,7 +107,8 @@ recipebot/                      Python package (python -m recipebot)
   urlnorm.py    all platforms: tracking-param removal, short-link following, canonical keys, recipe ids
   history.py    history.json (extraction log): load, merge, cap
   gh.py         GitHub REST helpers
-  prompts/      system.txt, caption.txt, media.txt, web.txt, text.txt, translate.txt, reclassify.txt
+  prompts/      system.txt, caption.txt, media.txt, web.txt, text.txt, translate.txt, reclassify.txt,
+                cover.txt
                 (edit freely; $vars are substituted)
   config.py     loads config.toml over built-in defaults
 config.toml     model, fetcher order, Apify actors, web lookup, limits
@@ -113,6 +116,7 @@ index.html      the website (static, no dependencies)
 sw.js           keeps a copy of the site on the device, so it opens without a connection (network first)
 manifest.webmanifest, icons/   name and icons for Add to Home Screen
 recipes.json    the data (starts as [])
+covers/         recipe photos saved by covers.py (covers/<post code>.jpg)
 history.json    extraction log, written by the bot (created on the first run)
 migration/      manifest.json: the bulk import's list of links and what happened to each
 tests/          Python tests: python -m unittest discover -s tests -t . -v

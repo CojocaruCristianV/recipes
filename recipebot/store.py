@@ -198,6 +198,19 @@ def write_atomic(data: list[dict], path: Path | None = None, payload: str | None
         raise
 
 
+def write_bytes_atomic(path: Path, data: bytes) -> None:
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 def _git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
     if check and r.returncode != 0:
@@ -207,11 +220,12 @@ def _git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
 
 def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts: int = 5,
             history_entries: list[dict] | None = None, history_max: int = 500,
-            extra_files: dict[Path, str] | None = None, message: str = "") -> Published:
+            extra_files: dict[Path, str | bytes] | None = None, message: str = "") -> Published:
     """Merge new recipes and apply updates to recipes.json, add the extraction history
     entries to history.json, then commit and push (one commit for both files).
-    extra_files: other files to write in the same commit (path -> content), e.g. the bulk
-    import manifest; message replaces the commit message when given.
+    extra_files: other files to write in the same commit (path -> text, or bytes for a binary
+    file such as a cover photo), e.g. the bulk import manifest; message replaces the commit
+    message when given.
 
     Every attempt starts from the freshly pulled files, so updates are re-applied (and
     re-checked) against whatever is on the remote at that moment.
@@ -247,9 +261,15 @@ def publish(new: list[Recipe], updates: list[Update] | None = None, max_attempts
                          history.dumps(history.merged(history.load(), entries, history_max)))
             paths.append(hrel)
         for path, content in extra.items():
-            if path.exists() and path.read_text(encoding="utf-8") == content:
-                continue
-            write_atomic([], path, content)
+            if isinstance(content, bytes):
+                if path.exists() and path.read_bytes() == content:
+                    continue
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write_bytes_atomic(path, content)
+            else:
+                if path.exists() and path.read_text(encoding="utf-8") == content:
+                    continue
+                write_atomic([], path, content)
             paths.append(path.relative_to(ROOT).as_posix())
         if not paths:
             return res

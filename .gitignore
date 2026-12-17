@@ -23,3 +23,6 @@ _site/
 
 # Archives
 *.zip
+
+# Preview of: python -m recipebot --covers N (without --apply)
+.covers-preview/

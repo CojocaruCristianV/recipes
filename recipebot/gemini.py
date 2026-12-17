@@ -13,7 +13,7 @@ from string import Template
 from pydantic import ValidationError
 
 from .fetchers import MediaFile
-from .models import Extraction
+from .models import CoverCheck, Extraction
 
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 
@@ -184,15 +184,16 @@ class Gemini:
             raise GeminiBusy(step, self.busy_retries, "no time left in this run")
         return left
 
-    def _config(self, model: str, light: bool = False, step: str = ""):
+    def _config(self, model: str, light: bool = False, step: str = "", schema=Extraction, system: bool = True):
         from google.genai import types
 
         kw: dict = dict(
-            system_instruction=self.system,
             response_mime_type="application/json",
-            response_schema=Extraction,
+            response_schema=schema,
             temperature=float(self.cfg["temperature"]),
         )
+        if system:
+            kw["system_instruction"] = self.system
         left = self._remaining(step)
         if left is not None and (self._timeout_s <= 0 or left - 10 < self._timeout_s):
             # Never let one request run past the run deadline.
@@ -328,7 +329,7 @@ class Gemini:
         return (t.get("in", 0) * float(self.cfg.get("price_in_per_m", 0)) +
                 t.get("out", 0) * float(self.cfg.get("price_out_per_m", 0))) / 1_000_000
 
-    def _call(self, contents: list, step: str, has_media: bool):
+    def _call(self, contents: list, step: str, has_media: bool, schema=Extraction, system: bool = True):
         """generate_content over the fallback chain.
 
         - quota used up (429) or model gone: that model is out for the rest of the run,
@@ -348,7 +349,7 @@ class Gemini:
             light = has_media and attempt > 0
             model = self.model
             try:
-                config = self._config(model, light, step)
+                config = self._config(model, light, step, schema, system)
                 self._pace()
                 resp = self.client.models.generate_content(model=model, contents=contents, config=config)
                 self._note_used(model)
@@ -462,6 +463,26 @@ class Gemini:
             existing_cuisines=_fmt_values(cuisines),
         )
         return self._generate([text], "cuisine check")
+
+    def locate_food(self, image: bytes, name: str) -> CoverCheck:
+        """Where the dish is in a post's cover photo (one small image call; see covers.py).
+        No recipe instructions are sent: only the photo, the recipe name and the question."""
+        from google.genai import types
+
+        text = Template(_prompt("cover.txt")).safe_substitute(name=name.strip() or "(no name)")
+        parts = [types.Part.from_bytes(data=image, mime_type="image/jpeg"), text]
+        last: Exception | None = None
+        for _ in range(2):
+            resp = self._call(parts, "cover photo", True, schema=CoverCheck, system=False)
+            try:
+                parsed = getattr(resp, "parsed", None)
+                out = parsed if isinstance(parsed, CoverCheck) else CoverCheck.model_validate_json(resp.text or "")
+                if len(out.box) == 4:
+                    return out
+                last = ValueError(f"box has {len(out.box)} numbers")
+            except (ValidationError, ValueError) as e:
+                last = e
+        raise GeminiError(f"Invalid model output after retry: {str(last)[:160]}")
 
     def from_media(
         self,

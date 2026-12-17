@@ -5,4 +5,5 @@ apify-client==3.6.0
 pydantic==2.14.4
 requests==2.34.2
 tzdata==2026.6
+pillow==13.0.0
 yt-dlp==2026.12.12

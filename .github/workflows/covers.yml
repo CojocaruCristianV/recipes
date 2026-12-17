@@ -1,0 +1,91 @@
+name: covers
+
+# Photo covers for Instagram recipes, centred on the food (recipebot/covers.py).
+# For each recipe without a photo: the post's cover photo from Instagram's public preview
+# address (free, no Apify, no login), one small Gemini image call (well under 0.001 USD) that
+# says where the food is, then a 720 x 540 crop saved as covers/<code>.jpg.
+# Without "apply" nothing is committed: the run summary lists what each recipe would get. With "apply" the photos and recipes.json are committed and the site
+# is published.
+
+on:
+  # TEMPORARY test on the pull request branch: preview of 10 recipes, nothing saved.
+  push:
+    branches: [claude/photo-covers]
+    paths: [.github/workflows/covers.yml]
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "How many recipes (1-1200)"
+        required: true
+        default: "10"
+      apply:
+        description: "Save the photos to the site (otherwise a preview only)"
+        type: boolean
+        default: false
+      only:
+        description: "Optional: only these Instagram post codes, comma separated"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: covers
+  cancel-in-progress: false
+
+jobs:
+  covers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    outputs:
+      saved: ${{ steps.run.outputs.saved }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || github.event.repository.default_branch }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Covers
+        id: run
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          COUNT: ${{ inputs.count || '10' }}
+          APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
+          # The temporary test prints the preview (crops + contact sheet) into the log, base64.
+          COVERS_PREVIEW_LOG: ${{ github.event_name == 'push' && '1' || '' }}
+          ONLY: ${{ github.event_name == 'push' && 'DOFwHOeDkrU,CrS0cKog-jo,DTNDyKMjOD2,BiQZ0DdnA81,CGkzAs6q2_E,CYHKBt_qrDQ,DS2xOW4DXVs,BtJ0EntltxD,Df0HP8_hU9z,C6bCzTtNoto' || inputs.only }}
+        run: |
+          case "$COUNT" in ''|*[!0-9]*) echo "::error::count must be a number"; exit 2;; esac
+          case "$ONLY" in *[!A-Za-z0-9_,-]*) echo "::error::only: post codes separated by commas"; exit 2;; esac
+          args=(--covers "$COUNT")
+          if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          if [ "$APPLY" = "true" ]; then args+=(--apply); fi
+          python -m recipebot "${args[@]}"
+
+
+  deploy:
+    needs: covers
+    if: >-
+      !cancelled() && needs.covers.outputs.saved != '0' && needs.covers.outputs.saved != ''
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-site.yml
