@@ -1383,7 +1383,7 @@
   },
   {
     "name": "Stuffed Rosti Potatoes With Cheese",
-    "cuisine": "Various",
+    "cuisine": "Swiss",
     "type": "Side",
     "time": "45 min",
     "ingredients": [
@@ -2342,7 +2342,7 @@
   },
   {
     "name": "Wine Braised Beef Rolls",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "2 h 45 min",
     "ingredients": [
@@ -3584,7 +3584,7 @@
   },
   {
     "name": "Vietnamese Coffee Cupcakes",
-    "cuisine": "Fusion",
+    "cuisine": "Vietnamese",
     "type": "Dessert",
     "time": "1 h",
     "ingredients": [
@@ -3671,7 +3671,7 @@
   },
   {
     "name": "Oven Fried Chicken Sandwich",
-    "cuisine": "Fusion",
+    "cuisine": "American",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -7169,7 +7169,7 @@
   },
   {
     "name": "Watermelon With Blue Cheese And Mint",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Salad",
     "time": "5 min",
     "ingredients": [
@@ -9466,7 +9466,7 @@
   },
   {
     "name": "Chimichurri Steak Sandwich with Fries",
-    "cuisine": "Fusion",
+    "cuisine": "Argentine",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -10318,7 +10318,7 @@
   },
   {
     "name": "Garlic Butter Shrimp",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -11973,7 +11973,7 @@
   },
   {
     "name": "Smoky and Creamy Caramelised Onion Butter Beans",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -12317,7 +12317,7 @@
   },
   {
     "name": "Garlic Mayonnaise",
-    "cuisine": "Various",
+    "cuisine": "French",
     "type": "Condiment",
     "time": "55 min",
     "ingredients": [
@@ -14556,7 +14556,7 @@
   },
   {
     "name": "Crispy Roasted Potatoes with Rosemary & Garlic",
-    "cuisine": "Various",
+    "cuisine": "British",
     "type": "Side",
     "time": "1 h 15 min",
     "ingredients": [
@@ -16685,7 +16685,7 @@
   },
   {
     "name": "High Protein Jjajangbap",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -21030,7 +21030,7 @@
   },
   {
     "name": "Coconut Poached Salmon",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -21231,7 +21231,7 @@
   },
   {
     "name": "Chicken Meatball Hot Pot",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Soup",
     "time": "30 min",
     "ingredients": [
@@ -22176,7 +22176,7 @@
   },
   {
     "name": "Crispy Gochujang Chicken Burger",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -22550,7 +22550,7 @@
   },
   {
     "name": "Squash Coconut Curry Noodle Soup",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Soup",
     "time": "30 min",
     "ingredients": [
@@ -22632,7 +22632,7 @@
   },
   {
     "name": "No-Bake Brownies",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "40 min",
     "ingredients": [
@@ -24008,7 +24008,7 @@
   },
   {
     "name": "Crunchy, Fruity Carrot Salad",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -24578,7 +24578,7 @@
   },
   {
     "name": "Black Rice Salad",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Salad",
     "time": "10 min",
     "ingredients": [
@@ -24688,7 +24688,7 @@
   },
   {
     "name": "Kimchi Fried Rice",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -25067,7 +25067,7 @@
   },
   {
     "name": "Asian Cucumber Salad",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -26201,7 +26201,7 @@
   },
   {
     "name": "Korean Meatballs",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -26369,7 +26369,7 @@
   },
   {
     "name": "The Perfect Chicken Tender",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -26960,7 +26960,7 @@
   },
   {
     "name": "Japanese Ground Beef Curry",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -29431,7 +29431,7 @@
   },
   {
     "name": "Kimchi Bacon Fried Rice With Burnt Chilli Corn",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -29720,7 +29720,7 @@
   },
   {
     "name": "Peanut Chili Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -30927,7 +30927,7 @@
   },
   {
     "name": "Chicken Thigh & Honey Gochujang Instant Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "25 min",
     "ingredients": [
@@ -31577,7 +31577,7 @@
   },
   {
     "name": "Tuna Sushi Wrap",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "10 min",
     "ingredients": [
@@ -32096,7 +32096,7 @@
   },
   {
     "name": "Lazy One-Pan Pad Thai",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -32587,7 +32587,7 @@
   },
   {
     "name": "Thai Barbecue Chicken with Peanut Sauce",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -32733,7 +32733,7 @@
   },
   {
     "name": "Korean Beef Bowls",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -32969,7 +32969,7 @@
   },
   {
     "name": "Spicy Chili Rice Paper Wontons",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -33609,7 +33609,7 @@
   },
   {
     "name": "Vegan Japchae",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -33884,7 +33884,7 @@
   },
   {
     "name": "Pad Kra Pao",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -34117,7 +34117,7 @@
   },
   {
     "name": "Thai Basil Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -34502,7 +34502,7 @@
   },
   {
     "name": "Tzatziki Tomato Butter Beans",
-    "cuisine": "Fusion",
+    "cuisine": "Mediterranean",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -36394,7 +36394,7 @@
   },
   {
     "name": "Michelin Star Hummus",
-    "cuisine": "Various",
+    "cuisine": "Middle Eastern",
     "type": "Condiment",
     "time": "48 h 40 min",
     "ingredients": [
@@ -36769,7 +36769,7 @@
   },
   {
     "name": "Ultimate Tomato Salad",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -37142,7 +37142,7 @@
   },
   {
     "name": "Homemade Labneh",
-    "cuisine": "Various",
+    "cuisine": "Middle Eastern",
     "type": "Condiment",
     "time": "24 h",
     "ingredients": [
@@ -37650,7 +37650,7 @@
   },
   {
     "name": "Dan Dan Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -37788,7 +37788,7 @@
   },
   {
     "name": "Chicken Pad Thai",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -37835,7 +37835,7 @@
   },
   {
     "name": "Rice Cooker Gyudon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "35 min",
     "ingredients": [
@@ -38487,7 +38487,7 @@
   },
   {
     "name": "Caramel Popcorn",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "1 h 30 min",
     "ingredients": [
@@ -38732,7 +38732,7 @@
   },
   {
     "name": "Air Fryer Gochujang Chicken",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "1 h 25 min",
     "ingredients": [
@@ -39316,7 +39316,7 @@
   },
   {
     "name": "Spicy Cucumber Noodle Salad with Crispy Beef",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -39357,7 +39357,7 @@
   },
   {
     "name": "Pad Kee Mao",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -39949,7 +39949,7 @@
   },
   {
     "name": "Thai Glass Noodle Salad",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Salad",
     "time": "25 min",
     "ingredients": [
@@ -42430,7 +42430,7 @@
   },
   {
     "name": "Herby Chicken Meatball Bowl",
-    "cuisine": "Fusion",
+    "cuisine": "Mediterranean",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -42478,7 +42478,7 @@
   },
   {
     "name": "Pho Ga (Vietnamese Chicken Noodle Soup)",
-    "cuisine": "Asian",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "1 h 15 min",
     "ingredients": [
@@ -42747,7 +42747,7 @@
   },
   {
     "name": "Breakfast Bagel Sandwich",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "10 min",
     "ingredients": [
@@ -43836,7 +43836,7 @@
   },
   {
     "name": "Peanut Chilli Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
