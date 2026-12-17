@@ -5427,7 +5427,7 @@
   },
   {
     "name": "Pizza Puff Pastry Star",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Side",
     "time": "35 min",
     "ingredients": [
@@ -5708,7 +5708,7 @@
   },
   {
     "name": "Pear and Gorgonzola Salad",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -6651,7 +6651,7 @@
   },
   {
     "name": "Chicken and Pepper Curry",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "55 min",
     "ingredients": [
@@ -7428,7 +7428,7 @@
   },
   {
     "name": "Miso Mushroom Pasta",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -7571,7 +7571,7 @@
   },
   {
     "name": "Zucchini Burgers",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -8912,7 +8912,7 @@
   },
   {
     "name": "Ginger Scallion Chilli Oil Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -10645,7 +10645,7 @@
   },
   {
     "name": "Soy & Honey Chicken Stir Fry",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -10722,7 +10722,7 @@
   },
   {
     "name": "Chilli Garlic Udon",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -11249,7 +11249,7 @@
   },
   {
     "name": "Apricot Chicken",
-    "cuisine": "Fusion",
+    "cuisine": "Middle Eastern",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -11676,7 +11676,7 @@
   },
   {
     "name": "Spicy Beef Yaki Udon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Noodles",
     "time": "25 min",
     "ingredients": [
@@ -13455,7 +13455,7 @@
   },
   {
     "name": "Spicy Miso Udon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -13566,7 +13566,7 @@
   },
   {
     "name": "Silky Smooth Mashed Potatoes",
-    "cuisine": "Various",
+    "cuisine": "French",
     "type": "Side",
     "time": "40 min",
     "ingredients": [
@@ -17081,7 +17081,7 @@
   },
   {
     "name": "Sour Candied Citrus Peels",
-    "cuisine": "Various",
+    "cuisine": "French",
     "type": "Dessert",
     "time": "1 h 40 min",
     "ingredients": [
@@ -17122,7 +17122,7 @@
   },
   {
     "name": "Chicken, Pepper and Harissa Orzo",
-    "cuisine": "Fusion",
+    "cuisine": "Mediterranean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -17504,7 +17504,7 @@
   },
   {
     "name": "Orange Chicken",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -18899,7 +18899,7 @@
   },
   {
     "name": "Baked Salmon with Avocado Mash and Pickled Red Onions",
-    "cuisine": "Fusion",
+    "cuisine": "Middle Eastern",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -19378,7 +19378,7 @@
   },
   {
     "name": "Crispy Chickpea Snack",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Side",
     "time": "30 min",
     "ingredients": [
@@ -21841,7 +21841,7 @@
   },
   {
     "name": "Miso Chicken Ramen",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Soup",
     "time": "45 min",
     "ingredients": [
@@ -23125,7 +23125,7 @@
   },
   {
     "name": "Pickled Red Onions Brine",
-    "cuisine": "Various",
+    "cuisine": "Mexican",
     "type": "Condiment",
     "time": "15 min",
     "ingredients": [
@@ -23324,7 +23324,7 @@
   },
   {
     "name": "Crispy Rice Paper Dumplings",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "35 min",
     "ingredients": [
@@ -24249,7 +24249,7 @@
   },
   {
     "name": "Homemade Teriyaki Sauce",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Condiment",
     "time": "20 min",
     "ingredients": [
@@ -25653,7 +25653,7 @@
   },
   {
     "name": "Brioche Milk Buns",
-    "cuisine": "Various",
+    "cuisine": "Japanese",
     "type": "Bread",
     "time": "2 h 30 min",
     "ingredients": [
@@ -25908,7 +25908,7 @@
   },
   {
     "name": "Fried Pork Chop with Curried Cabbage",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -26128,7 +26128,7 @@
   },
   {
     "name": "Cold Somen with Ume",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -27421,7 +27421,7 @@
   },
   {
     "name": "Chantarelle Tagliatelle",
-    "cuisine": "Fusion",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -27942,7 +27942,7 @@
   },
   {
     "name": "Chicken Pho",
-    "cuisine": "Asian",
+    "cuisine": "Vietnamese",
     "type": "Noodles",
     "time": "45 min",
     "ingredients": [
@@ -28164,7 +28164,7 @@
   },
   {
     "name": "Garlic Butter Oyakodon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -28652,7 +28652,7 @@
   },
   {
     "name": "Marry Me Butterbeans",
-    "cuisine": "Fusion",
+    "cuisine": "American",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -31306,7 +31306,7 @@
   },
   {
     "name": "Miso Chicken & Spinach Rice",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -31426,7 +31426,7 @@
   },
   {
     "name": "Dirty Wild Rice",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -31975,7 +31975,7 @@
   },
   {
     "name": "Egg Salad Wrap",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -33056,7 +33056,7 @@
   },
   {
     "name": "Rice Paper Dumplings",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Dinner",
     "time": "30 min",
     "ingredients": [
@@ -33525,7 +33525,7 @@
   },
   {
     "name": "One Pan Creamy Cajun Salmon Orzo",
-    "cuisine": "Fusion",
+    "cuisine": "American",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -33845,7 +33845,7 @@
   },
   {
     "name": "Coconut Lentil Curry with Ground Beef (High-Protein Meal Prep)",
-    "cuisine": "Asian",
+    "cuisine": "Indian",
     "type": "Main Course",
     "time": "50 min",
     "ingredients": [
@@ -34159,7 +34159,7 @@
   },
   {
     "name": "Chorizo & Mushroom Orzo",
-    "cuisine": "Fusion",
+    "cuisine": "Mediterranean",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -34548,7 +34548,7 @@
   },
   {
     "name": "High Protein Ground Beef Mongolian Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -35737,7 +35737,7 @@
   },
   {
     "name": "Harissa Butter Beans with Crispy Feta Egg",
-    "cuisine": "Fusion",
+    "cuisine": "Middle Eastern",
     "type": "Breakfast",
     "time": "15 min",
     "ingredients": [
@@ -37551,7 +37551,7 @@
   },
   {
     "name": "Japanese Cabbage Salad with Sesame Dressing",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -38136,7 +38136,7 @@
   },
   {
     "name": "Strawberry Cream Cheese Pie",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "9 h",
     "ingredients": [
@@ -38185,7 +38185,7 @@
   },
   {
     "name": "Black Pepper Tofu Stir Fry with Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -39179,7 +39179,7 @@
   },
   {
     "name": "Pork Donburi",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -39476,7 +39476,7 @@
   },
   {
     "name": "Peach Crumble Cheesecake",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "2 h 30 min",
     "ingredients": [
@@ -40792,7 +40792,7 @@
   },
   {
     "name": "Peanut Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -41322,7 +41322,7 @@
   },
   {
     "name": "One-Pot Dirty Cabbage",
-    "cuisine": "Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -41450,7 +41450,7 @@
   },
   {
     "name": "Ants Climbing a Tree",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -41528,7 +41528,7 @@
   },
   {
     "name": "Chicken Chow Fun",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -42860,7 +42860,7 @@
   },
   {
     "name": "Oi Kimchi",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Salad",
     "time": "30 min",
     "ingredients": [
@@ -42900,7 +42900,7 @@
   },
   {
     "name": "One Pan Peanut Chili Oil Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -43254,7 +43254,7 @@
   },
   {
     "name": "Homemade Chili Oil",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Condiment",
     "time": "20 min",
     "ingredients": [
@@ -43447,7 +43447,7 @@
   },
   {
     "name": "Caesar Parmesan Potato Salad",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Salad",
     "time": "1 h 15 min",
     "ingredients": [
