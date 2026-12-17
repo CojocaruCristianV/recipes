@@ -4189,7 +4189,7 @@
   },
   {
     "name": "Pork With Mushroom Cream Sauce",
-    "cuisine": "Various",
+    "cuisine": "French",
     "type": "Main",
     "time": "1 h 25 min",
     "ingredients": [
@@ -5060,7 +5060,7 @@
   },
   {
     "name": "Cheater Strawberry Ice Cream",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "4 h 10 min",
     "ingredients": [
@@ -6343,7 +6343,7 @@
   },
   {
     "name": "Chocolate and Sour Cherry Parfait",
-    "cuisine": "Various",
+    "cuisine": "French",
     "type": "Dessert",
     "time": "1 h 40 min",
     "ingredients": [
@@ -8759,7 +8759,7 @@
   },
   {
     "name": "Creamy Capsicum Pasta",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "20 min + 4 h",
     "ingredients": [
@@ -8882,7 +8882,7 @@
   },
   {
     "name": "Air Fryer Baked Peaches with Ice Cream and Rum Honey Syrup",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "15 min",
     "ingredients": [
@@ -11819,7 +11819,7 @@
   },
   {
     "name": "Crumbed Lamb Cutlets",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -12188,7 +12188,7 @@
   },
   {
     "name": "Ginger Turmeric Immunity Shots",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Drink",
     "time": "15 min",
     "ingredients": [
@@ -12974,7 +12974,7 @@
   },
   {
     "name": "Homemade Donuts with Custard Cream",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "2 h",
     "ingredients": [
@@ -14671,7 +14671,7 @@
   },
   {
     "name": "Basil & Scallion Oil Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "10 min",
     "ingredients": [
@@ -15308,7 +15308,7 @@
   },
   {
     "name": "Reina Pepiada Arepas",
-    "cuisine": "Various",
+    "cuisine": "Venezuelan",
     "type": "Main",
     "time": "1 h 15 min",
     "ingredients": [
@@ -15483,7 +15483,7 @@
   },
   {
     "name": "Golden Thai Curry Chicken Noodle Soup",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Soup",
     "time": "20 min",
     "ingredients": [
@@ -16820,7 +16820,7 @@
   },
   {
     "name": "Roast Chicken Margherita with Cheese Stuffed Gnocchi",
-    "cuisine": "Fusion",
+    "cuisine": "Italian",
     "type": "Main Course",
     "time": "1 h 40 min",
     "ingredients": [
@@ -17196,7 +17196,7 @@
   },
   {
     "name": "Smoky Pork Fillet with Orange Chickpeas",
-    "cuisine": "Fusion",
+    "cuisine": "Spanish",
     "type": "Main Course",
     "time": "30 min",
     "ingredients": [
@@ -17896,7 +17896,7 @@
   },
   {
     "name": "Grilled Fish With Chermoula Green Sauce And Fennel Slaw",
-    "cuisine": "Fusion",
+    "cuisine": "Middle Eastern",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -22664,7 +22664,7 @@
   },
   {
     "name": "One Pot Chicken Tikka Masala Rice",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -22943,7 +22943,7 @@
   },
   {
     "name": "Homemade Snickers Bar",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "1 h 30 min",
     "ingredients": [
@@ -23152,7 +23152,7 @@
   },
   {
     "name": "Sun Dried Tomato High-Protein Egg Biscuits",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Breakfast",
     "time": "35 min",
     "ingredients": [
@@ -23275,7 +23275,7 @@
   },
   {
     "name": "Jollof Rice",
-    "cuisine": "Fusion",
+    "cuisine": "West African",
     "type": "Main",
     "time": "1 h",
     "ingredients": [
@@ -23453,7 +23453,7 @@
   },
   {
     "name": "Keema Fried Rice",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -23754,7 +23754,7 @@
   },
   {
     "name": "Matzo Smash Burgers",
-    "cuisine": "Fusion",
+    "cuisine": "American",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -23798,7 +23798,7 @@
   },
   {
     "name": "Garlicky Soy Chicken Rice",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -24609,7 +24609,7 @@
   },
   {
     "name": "Kani Cucumber Salad",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Salad",
     "time": "10 min",
     "ingredients": [
@@ -25288,7 +25288,7 @@
   },
   {
     "name": "Fridge Clear Out Pasta Salad",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Salad",
     "time": "20 min",
     "ingredients": [
@@ -25731,7 +25731,7 @@
   },
   {
     "name": "Butter Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -26018,7 +26018,7 @@
   },
   {
     "name": "Spring Roll Salad",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Vietnamese",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -26250,7 +26250,7 @@
   },
   {
     "name": "Hot Honey Butter",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Condiment",
     "time": "10 min",
     "ingredients": [
@@ -27762,7 +27762,7 @@
   },
   {
     "name": "Nasi Goreng",
-    "cuisine": "Asian",
+    "cuisine": "Indonesian",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -29799,7 +29799,7 @@
   },
   {
     "name": "Pad Kra Pao",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -30340,7 +30340,7 @@
   },
   {
     "name": "Butter Chicken Meatballs",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -31466,7 +31466,7 @@
   },
   {
     "name": "Crispy Tuna Onigirazu",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -31736,7 +31736,7 @@
   },
   {
     "name": "One Pot Spicy Soy Chicken Rice",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -34589,7 +34589,7 @@
   },
   {
     "name": "Ropa Vieja",
-    "cuisine": "Fusion",
+    "cuisine": "Cuban",
     "type": "Main",
     "time": "2 h 30 min",
     "ingredients": [
@@ -35074,7 +35074,7 @@
   },
   {
     "name": "Sticky Cumin Lamb Mince Bowl",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -35951,7 +35951,7 @@
   },
   {
     "name": "Spicy Salmon Sushi Rice Bowl",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -36340,7 +36340,7 @@
   },
   {
     "name": "Double Pepper Shredded Tofu Stir Fry",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -36937,7 +36937,7 @@
   },
   {
     "name": "Coconut Chicken Rice Bowls",
-    "cuisine": "Fusion",
+    "cuisine": "Caribbean",
     "type": "Dinner",
     "time": "30 min",
     "ingredients": [
@@ -37015,7 +37015,7 @@
   },
   {
     "name": "Adobo Chicken Rice",
-    "cuisine": "Asian",
+    "cuisine": "Filipino",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -37253,7 +37253,7 @@
   },
   {
     "name": "Mango Avocado Prawn Salad",
-    "cuisine": "Various",
+    "cuisine": "Caribbean",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -37457,7 +37457,7 @@
   },
   {
     "name": "Thai Beef Drunken Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -37616,7 +37616,7 @@
   },
   {
     "name": "Karaage",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -38639,7 +38639,7 @@
   },
   {
     "name": "Spicy Pad See Ew",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -39689,7 +39689,7 @@
   },
   {
     "name": "Chicken Tikka Masala",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "1 h 30 min",
     "ingredients": [
@@ -40223,7 +40223,7 @@
   },
   {
     "name": "Vietnamese Summer Rolls with Peanut and Hoisin Sauce",
-    "cuisine": "Asian",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -40435,7 +40435,7 @@
   },
   {
     "name": "Homemade Salmon Sushi Platter",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "1 h 40 min",
     "ingredients": [
@@ -40711,7 +40711,7 @@
   },
   {
     "name": "Satay Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Indonesian",
     "type": "Main",
     "time": "2 h 15 min",
     "ingredients": [
@@ -40750,7 +40750,7 @@
   },
   {
     "name": "One-Pot Butter Bean & Lentil Dahl",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -41068,7 +41068,7 @@
   },
   {
     "name": "Chinese Chili Oil",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Condiment",
     "time": "20 min",
     "ingredients": [
@@ -41769,7 +41769,7 @@
   },
   {
     "name": "Dutch Metric Cinnamon Rolls",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "2 h 30 min",
     "ingredients": [
@@ -43298,7 +43298,7 @@
   },
   {
     "name": "Taiwanese Braised Pork Rice",
-    "cuisine": "Asian",
+    "cuisine": "Taiwanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -43765,7 +43765,7 @@
   },
   {
     "name": "Kewpie Mayo",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Condiment",
     "time": "5 min",
     "ingredients": [
