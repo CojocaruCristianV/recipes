@@ -21153,7 +21153,7 @@
   },
   {
     "name": "Spinach Rice Bowl",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -23553,7 +23553,7 @@
   },
   {
     "name": "Addictive Cabbage",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -23757,7 +23757,7 @@
   },
   {
     "name": "Ground Beef Curry",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -24094,7 +24094,7 @@
   },
   {
     "name": "Korean Mushroom Soup",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Soup",
     "time": "25 min",
     "ingredients": [
@@ -24253,7 +24253,7 @@
   },
   {
     "name": "Crispy Spiral Rice Paper Dumplings",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "35 min",
     "ingredients": [
@@ -24421,7 +24421,7 @@
   },
   {
     "name": "Chicken Tikka Masala Base Sauce",
-    "cuisine": "Asian",
+    "cuisine": "Indian",
     "type": "Condiment",
     "time": "25 min",
     "ingredients": [
@@ -24771,7 +24771,7 @@
   },
   {
     "name": "Thai Basil Chicken Stir-Fry",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -24889,7 +24889,7 @@
   },
   {
     "name": "Oi Muchim (Spicy Korean Cucumber Salad)",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -24989,7 +24989,7 @@
   },
   {
     "name": "Bibim Guksu With Buckwheat Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "10 min",
     "ingredients": [
@@ -27082,7 +27082,7 @@
   },
   {
     "name": "Sri Lankan Pumpkin Curry",
-    "cuisine": "Asian",
+    "cuisine": "Sri Lankan",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -28036,7 +28036,7 @@
   },
   {
     "name": "Rotisserie Chicken Pho",
-    "cuisine": "Asian",
+    "cuisine": "Vietnamese",
     "type": "Noodles",
     "time": "1 h 30 min",
     "ingredients": [
@@ -29183,7 +29183,7 @@
   },
   {
     "name": "Jajangmyeon Made With Pasta",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "2 h 30 min",
     "ingredients": [
@@ -31400,7 +31400,7 @@
   },
   {
     "name": "Japanese Yogurt Cheesecake",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Dessert",
     "time": "3 h",
     "ingredients": [
@@ -32056,7 +32056,7 @@
   },
   {
     "name": "Cucumber and Soft Tofu Salad",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Salad",
     "time": "10 min",
     "ingredients": [
@@ -32523,7 +32523,7 @@
   },
   {
     "name": "Drunken Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Noodles",
     "time": "20 min",
     "ingredients": [
@@ -32737,7 +32737,7 @@
   },
   {
     "name": "Chicken and Basil Stir-Fry",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -33483,7 +33483,7 @@
   },
   {
     "name": "Crispy Pork Dumplings",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -34353,7 +34353,7 @@
   },
   {
     "name": "Creamy Vegan Mapo Tofu Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -35605,7 +35605,7 @@
   },
   {
     "name": "Gochujang Rice",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -37214,7 +37214,7 @@
   },
   {
     "name": "Padakjeon",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -37745,7 +37745,7 @@
   },
   {
     "name": "Cumin Lamb and Tofu Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -38650,7 +38650,7 @@
   },
   {
     "name": "Chicken Vegetable Stir-Fry",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -39052,7 +39052,7 @@
   },
   {
     "name": "Beef Yaki Udon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "10 min",
     "ingredients": [
@@ -39451,7 +39451,7 @@
   },
   {
     "name": "Jajangmyeon",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -39866,7 +39866,7 @@
   },
   {
     "name": "One Pot Creamy Coconut Curry Chicken",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -40984,7 +40984,7 @@
   },
   {
     "name": "Thai Curry Beef Broth Bowls",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -42395,7 +42395,7 @@
   },
   {
     "name": "Korean Mayak Eggs",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Condiment",
     "time": "15 min + 8 h",
     "ingredients": [
@@ -43258,7 +43258,7 @@
   },
   {
     "name": "Cold Sesame Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -43779,7 +43779,7 @@
   },
   {
     "name": "Kewpie Mayo",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Condiment",
     "time": "10 min",
     "ingredients": [
