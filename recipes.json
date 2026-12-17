@@ -560,7 +560,7 @@
   },
   {
     "name": "Pan Sautéed Mushrooms",
-    "cuisine": "Various",
+    "cuisine": "French",
     "type": "Side",
     "time": "15 min",
     "ingredients": [
@@ -924,7 +924,7 @@
   },
   {
     "name": "Bang Bang Chicken Crispy Rice Salad",
-    "cuisine": "Asian Fusion",
+    "cuisine": "American",
     "type": "Salad",
     "time": "30 min",
     "ingredients": [
@@ -3090,7 +3090,7 @@
   },
   {
     "name": "Sweet Banana Pies",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "55 min",
     "ingredients": [
@@ -5356,7 +5356,7 @@
   },
   {
     "name": "Honey Garlic Shrimp Stir-Fry",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main Course",
     "time": "25 min",
     "ingredients": [
@@ -5459,7 +5459,7 @@
   },
   {
     "name": "Mascarpone Cherry Tomato Toast with Honey",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Breakfast",
     "time": "5 min",
     "ingredients": [
@@ -10528,7 +10528,7 @@
   },
   {
     "name": "Creamy Sesame Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -19113,7 +19113,7 @@
   },
   {
     "name": "Coconut Prawn Curry",
-    "cuisine": "Asian",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -21185,7 +21185,7 @@
   },
   {
     "name": "Creamy Coconut Dal",
-    "cuisine": "Asian",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -21509,7 +21509,7 @@
   },
   {
     "name": "Spicy Tom Kha",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Soup",
     "time": "40 min",
     "ingredients": [
@@ -23234,7 +23234,7 @@
   },
   {
     "name": "Giant Summer Roll",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -23627,7 +23627,7 @@
   },
   {
     "name": "Sesame Peanut Beans",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -23870,7 +23870,7 @@
   },
   {
     "name": "Crispy Chicken Thighs With Red Coconut Curry",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -25373,7 +25373,7 @@
   },
   {
     "name": "Fresh Spring Rolls with Peanut Dipping Sauce",
-    "cuisine": "Asian",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -27508,7 +27508,7 @@
   },
   {
     "name": "Oyakodon Chicken and Egg Rice",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -28349,7 +28349,7 @@
   },
   {
     "name": "Crispy Rice Paper Dumplings",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -28446,7 +28446,7 @@
   },
   {
     "name": "Khao Soi",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Noodles",
     "time": "1 h 15 min",
     "ingredients": [
@@ -28544,7 +28544,7 @@
   },
   {
     "name": "Creamy and Spicy Peanut Butter Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "25 min",
     "ingredients": [
@@ -28596,7 +28596,7 @@
   },
   {
     "name": "Thai Basil Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -29183,7 +29183,7 @@
   },
   {
     "name": "Spicy Tuna Hand Rolls",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -29302,7 +29302,7 @@
   },
   {
     "name": "Vietnamese Chicken Noodle Salad",
-    "cuisine": "Asian",
+    "cuisine": "Vietnamese",
     "type": "Noodles",
     "time": "30 min",
     "ingredients": [
@@ -29527,7 +29527,7 @@
   },
   {
     "name": "Spicy Korean Pork Rice Bowl",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -29685,7 +29685,7 @@
   },
   {
     "name": "Spicy Cucumber Kimchi Noodle Salad",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Salad",
     "time": "30 min",
     "ingredients": [
@@ -29931,7 +29931,7 @@
   },
   {
     "name": "Pad See Ew",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "10 min",
     "ingredients": [
@@ -29981,7 +29981,7 @@
   },
   {
     "name": "Pad Kra Pao",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -30276,7 +30276,7 @@
   },
   {
     "name": "Homemade Kewpie Mayo",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Condiment",
     "time": "5 min",
     "ingredients": [
@@ -31015,7 +31015,7 @@
   },
   {
     "name": "Chili Crispy Pork Noodle",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -31175,7 +31175,7 @@
   },
   {
     "name": "One-Pan Thai Chicken Peanut Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -31265,7 +31265,7 @@
   },
   {
     "name": "Drunken Fried Rice",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -31652,7 +31652,7 @@
   },
   {
     "name": "Tuna Avocado Crispy Rice Salad",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Salad",
     "time": "35 min",
     "ingredients": [
@@ -31862,7 +31862,7 @@
   },
   {
     "name": "Garlic Beef Udon Soup Noodle",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Noodles",
     "time": "20 min",
     "ingredients": [
@@ -32047,7 +32047,7 @@
   },
   {
     "name": "Crispy Shaved Tofu Salad",
-    "cuisine": "Asian Fusion",
+    "cuisine": "American",
     "type": "Salad",
     "time": "40 min",
     "ingredients": [
@@ -32249,7 +32249,7 @@
   },
   {
     "name": "Peanut Chili Oil Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -32665,7 +32665,7 @@
   },
   {
     "name": "French Toast Cloud",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "55 min",
     "ingredients": [
@@ -32873,7 +32873,7 @@
   },
   {
     "name": "Rice Paper Banh Cuon",
-    "cuisine": "Asian",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -33389,7 +33389,7 @@
   },
   {
     "name": "Pad See Ew",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -34458,7 +34458,7 @@
   },
   {
     "name": "Honey Gochujang Chicken with Homemade Pickles",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -35429,7 +35429,7 @@
   },
   {
     "name": "Oyakodon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Dinner",
     "time": "15 min",
     "ingredients": [
@@ -36293,7 +36293,7 @@
   },
   {
     "name": "Chili Crab Fried Rice",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Singaporean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -36688,7 +36688,7 @@
   },
   {
     "name": "Lemon Pepper Chicken Strips",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -38289,7 +38289,7 @@
   },
   {
     "name": "Quick Chicken Curry",
-    "cuisine": "Asian",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -38929,7 +38929,7 @@
   },
   {
     "name": "Basic NY Bagels",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Bread",
     "time": "26 h",
     "ingredients": [
@@ -39860,7 +39860,7 @@
   },
   {
     "name": "Saucy Beef Udon Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "35 min",
     "ingredients": [
@@ -40409,7 +40409,7 @@
   },
   {
     "name": "Scaled Bagel Dough",
-    "cuisine": "Various",
+    "cuisine": "Jewish",
     "type": "Bread",
     "time": "2 h",
     "ingredients": [
@@ -40616,7 +40616,7 @@
   },
   {
     "name": "Taiwanese Popcorn Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Taiwanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -41031,7 +41031,7 @@
   },
   {
     "name": "Crispy Chilli Oil",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Condiment",
     "time": "30 min",
     "ingredients": [
@@ -41574,7 +41574,7 @@
   },
   {
     "name": "Bibimguksu",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "10 min",
     "ingredients": [
@@ -41861,7 +41861,7 @@
   },
   {
     "name": "One Pot Hainanese Chicken and Rice",
-    "cuisine": "Asian",
+    "cuisine": "Singaporean",
     "type": "Main",
     "time": "35 min",
     "ingredients": [
@@ -42567,7 +42567,7 @@
   },
   {
     "name": "Dan Dan Noodles",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -43121,7 +43121,7 @@
   },
   {
     "name": "Thai Red Chicken Meatball Curry",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -43576,7 +43576,7 @@
   },
   {
     "name": "Science Based Fudgy Crackle Top Brownies",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "2 h 35 min",
     "ingredients": [
