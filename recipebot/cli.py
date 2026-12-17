@@ -50,6 +50,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Bulk import: settle these entries without importing them (likely duplicate -> "
                           "duplicate, failed / not a recipe -> removed); writes the manifest; recipes.json "
                           "is not touched. --reason TEXT says why")
+    src.add_argument("--reclassify", type=int, metavar="N",
+                     help="Check again the cuisine of N recipes saved with a broad one (Asian, Fusion...) "
+                          "with one small Gemini call each, and list the proposed changes; writes nothing")
     p.add_argument("--reason", default="", help="With --migrate-drop: why the entries are dropped")
     p.add_argument("--spread", action="store_true",
                    help="With --migrate: take the links spread over the whole list (test batch)")
@@ -80,6 +83,16 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001
             log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
             return 1
+
+    if args.reclassify is not None:
+        from . import reclassify
+
+        try:
+            out = reclassify.run(cfg, args.reclassify)
+        except Exception as e:  # noqa: BLE001
+            log(status="error", error=sanitize(f"{type(e).__name__}: {e}"))
+            return 1
+        return 0 if out["checked"] else 1
 
     if args.migrate_init or args.migrate is not None or args.migrate_report or args.migrate_accept or args.migrate_drop:
         from . import migrate, store

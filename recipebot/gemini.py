@@ -435,6 +435,34 @@ class Gemini:
         )
         return self._generate([text], "web")
 
+    def translate(self, name: str, ingredients: list[str], steps: list[str], time_: str,
+                  cuisines: list[str], types_: list[str]) -> Extraction:
+        """English version of a recipe read in another language (text only, one small call)."""
+        text = Template(_prompt("translate.txt")).safe_substitute(
+            name=name.strip() or "(no name)",
+            ingredients=json.dumps(ingredients, ensure_ascii=False, indent=0),
+            steps=json.dumps(steps, ensure_ascii=False, indent=0),
+            n_ingredients=len(ingredients),
+            n_steps=len(steps),
+            time=time_.strip(),
+            existing_cuisines=_fmt_values(cuisines),
+            existing_types=_fmt_values(types_),
+        )
+        return self._generate([text], "translation")
+
+    def reclassify(self, recipe: dict, cuisines: list[str]) -> Extraction:
+        """The cuisine of a saved recipe, checked again (text only, one small call; see reclassify.py)."""
+        text = Template(_prompt("reclassify.txt")).safe_substitute(
+            current=str(recipe.get("cuisine") or ""),
+            type=str(recipe.get("type") or ""),
+            time=str(recipe.get("time") or ""),
+            name=str(recipe.get("name") or ""),
+            ingredients="\n".join(str(x) for x in (recipe.get("ingredients") or [])[:30]),
+            steps="\n".join(str(x)[:300] for x in (recipe.get("steps") or [])[:12]),
+            existing_cuisines=_fmt_values(cuisines),
+        )
+        return self._generate([text], "cuisine check")
+
     def from_media(
         self,
         caption: str,

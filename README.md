@@ -19,9 +19,17 @@ A link that is already there (same post, same TikTok video, or same web page, al
 of an Instagram recipe) is answered with **duplicate** and a link to the existing recipe, without any Apify or
 Gemini call. A deleted recipe is the exception: sending its link again **reads it again from scratch** (see "Deleting a recipe").
 
-**Recipe websites** (any https link that is not Instagram or TikTok) are read directly: schema.org/JSON-LD
-recipe data when the page has it (name, ingredients, steps, prep/cook time, servings, image; no Gemini call),
-otherwise Gemini reads the page text. Paid pages are refused.
+**Recipe websites** (any https link that is not Instagram or TikTok) are read directly: schema.org recipe data
+when the page has it (name, ingredients, steps, prep/cook time, servings, image; no Gemini call), as JSON-LD or
+as the older microdata markup that some blogs still use (e.g. WordPress EasyRecipe cards), otherwise Gemini
+reads the page text. Paid pages are refused.
+
+**Other languages.** Every recipe is saved in English. A recipe that is still in another language after it was
+read (recipe data is copied word for word, and Gemini sometimes keeps a caption's language) gets one small
+text-only Gemini call that translates it and picks its cuisine and type; the method then ends in ", translated".
+A quick word check decides this, with no API call, so English recipes cost nothing extra. The translation is
+used only when it keeps every ingredient and step; otherwise the recipe is saved as read, and the issue comment
+and the log say so.
 
 For **Instagram and TikTok** the bot prefers a written recipe over the video. It tries these sources in order
 and stops at the first one that gives a complete recipe:
@@ -74,6 +82,7 @@ links are not stored, and nothing else about the post is kept. The newest 500 en
 .github/workflows/deploy.yml    publishes the site when its files (index.html, recipes.json, sw.js...) change on main by hand (merged PR, web edit)
 .github/workflows/check.yml     tests and site checks on pushes and pull requests that change the site, data, bot, config, tests or workflows
 .github/workflows/probe.yml     manual: what the Apify actor returns for one post (debugging missed recipes)
+.github/workflows/reclassify.yml  manual: checks again the cuisine of recipes saved with a broad one; a report only
 .github/workflows/migrate.yml   bulk import of migration/manifest.json in batches (every 30 min until done, then it switches itself off)
 .github/workflows/deploy-site.yml  the deploy job itself, shared by process, migrate and deploy
 .github/workflows/labels.yml    creates the labels from .github/labels.json (runs when that file changes)
@@ -83,9 +92,11 @@ recipebot/                      Python package (python -m recipebot)
   processor.py  per-item flow (new recipe, edit, read again, delete, restore), retries, issue outcomes, publishing
   edits.py      website edits: request parsing, conflict check, validation, change summary
   fetchers.py   Apify -> yt-dlp chain, block detection, creator comments, bio links, Apify usage
-  web.py        creator website lookup: safe fetching, Apify web fallback, recipe JSON-LD, paywall check
+  web.py        creator website lookup: safe fetching, Apify web fallback, recipe data (JSON-LD and
+                microdata), English check, paywall check
   probe.py      --probe: saves raw Apify output to .probe/ for debugging
   migrate.py    --migrate-init / --migrate N / --migrate-report: bulk import of a list of links
+  reclassify.py --reclassify N: cuisine check of recipes with a broad cuisine (report only, writes nothing)
   gemini.py     google-genai calls, JSON schema, inline vs File API, 429 handling
   models.py     pydantic: model output + strict recipes.json record
   clean.py      emoji/bullet/hashtag/numbering cleanup, cuisine/type normalization
@@ -94,7 +105,8 @@ recipebot/                      Python package (python -m recipebot)
   urlnorm.py    all platforms: tracking-param removal, short-link following, canonical keys, recipe ids
   history.py    history.json (extraction log): load, merge, cap
   gh.py         GitHub REST helpers
-  prompts/      system.txt, caption.txt, media.txt, web.txt, text.txt  (edit freely; $vars are substituted)
+  prompts/      system.txt, caption.txt, media.txt, web.txt, text.txt, translate.txt, reclassify.txt
+                (edit freely; $vars are substituted)
   config.py     loads config.toml over built-in defaults
 config.toml     model, fetcher order, Apify actors, web lookup, limits
 index.html      the website (static, no dependencies)
@@ -132,6 +144,16 @@ For a long list of saved links (one per line), the bot imports them in batches i
 To add held duplicates you decide to keep: `python -m recipebot --migrate-accept 297,1068` (the numbers from the list). It adds them from the saved `candidate` to `recipes.json`, marks them `imported` in the manifest, and writes both files for you to commit. Nothing is fetched and Gemini is not called. To settle entries you do not want imported: `python -m recipebot --migrate-drop 31,66 --reason "..."`. A likely duplicate becomes `duplicate` (its saved recipe is discarded); a failed or not-a-recipe entry becomes `removed`. `recipes.json` is not touched.
 
 **Failures** are tried once more on the next run (`max_attempts = 2`) and then stay `failed` with the reason; nothing is skipped silently. Imported recipes do not appear in Extraction history or the Home notice, so those stay about your own shares; the manifest is the record for the import.
+
+## Checking broad cuisines again
+
+Many recipes were saved with a broad cuisine (Asian, Asian Fusion, Fusion, Various) where a specific one
+(Thai, Japanese, Korean...) would sort them better. The prompts now ask for the most specific cuisine, so new
+recipes get one. For recipes already in the library: **Actions → reclassify → Run workflow** with a count. Each
+recipe gets one small text-only Gemini call (name, ingredients, steps), and the run summary lists the proposed
+cuisine next to the current one, with the Gemini cost (well under 0.01 USD per recipe). It is a report only:
+nothing is committed and `recipes.json` is not changed. The recipes are taken in turn from each broad value, in
+the same order every run.
 
 ## Setup (one time, about 20 minutes)
 
@@ -436,7 +458,7 @@ To move from Safari to the Home Screen app, or to a new phone: Export on the old
 | **Pages not updating** | The bot's changes are published by `process`, and changes you merge or edit on `main` by the `deploy` workflow (Actions → deploy → Run workflow publishes again by hand). Pages source must be **GitHub Actions**. Check the `deploy` job in Actions (the `github-pages` environment must allow `main`). The CDN can take up to 10 minutes for `index.html`. |
 | **Workflow not triggering** | Issues opened by someone other than the repo owner are skipped by design. Actions must be enabled, and the workflow file must be on the default branch. GitHub turns off cron after 60 days without repo activity; shares still trigger runs, and you can re-enable it on the Actions tab. |
 | **Stuck in `processing`** | A run crashed or timed out. The next run (the next share, a `retry` label, Run workflow or the hourly run) picks up `processing` issues automatically; add `retry` to start one now. |
-| **Wrong cuisine / type** | Use **Edit** on the recipe page, or edit `recipes.json` directly (keep the format). Future runs reuse whatever values are there. Prompts are in `recipebot/prompts/`. |
+| **Wrong cuisine / type** | Use **Edit** on the recipe page, or edit `recipes.json` directly (keep the format). Future runs reuse whatever values are there, except type names that mean the same as another (Main Course, Dinner and Lunch become Main; the list is `TYPE_ALIAS` in `recipebot/clean.py`, the same as on the website). Prompts are in `recipebot/prompts/`. |
 | **Site: "GitHub did not accept the token"** (401) | The token expired, was revoked or was pasted wrong. The site forgets it and asks again; your edit is kept. Paste the current token (the same one as in your Shortcut, if you rotated it there). |
 | **Site: "The token cannot create issues"** (403 / 404) | The token isn't scoped to `recipes`, or Issues isn't set to Read and write. A 404 also happens if Issues is disabled in repo Settings. |
 | **Site: "GitHub refused the request"** (422) | Usually the `recipe` / `edit` / `reread` / `queued` labels don't exist yet. On GitHub: Actions → **labels** → Run workflow. |

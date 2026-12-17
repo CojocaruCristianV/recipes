@@ -28,12 +28,14 @@ def ex(name="Chili Oil", ingredients=("1 cup oil", "2 tbsp chili flakes"), steps
 class FakeGemini:
     """Records every call. caption / web / media are Extractions or exceptions to raise."""
 
-    def __init__(self, caption=None, web_=None, media=None, text=None):
+    def __init__(self, caption=None, web_=None, media=None, text=None, translation=None):
         self.caption = caption if caption is not None else ex(cap_ing=False, cap_steps=False, ingredients=(), steps=())
         self.text = text if text is not None else ex()
         self.texts: list[str] = []  # what from_text was given
         self.web = web_ if web_ is not None else ex()
         self.media = media if media is not None else ex(ingredients=("~1 cup oil",), steps=("Fry.",))
+        self.translation = translation
+        self.translated: list[tuple] = []  # what translate was given
         self.calls: list[str] = []
         self.busy_retries = 0
         self.used: list[str] = []
@@ -64,6 +66,19 @@ class FakeGemini:
 
     def from_media(self, caption, media, missing, cuisines, types_, comments=None):
         return self._ret("media", self.media)
+
+    def translate(self, name, ingredients, steps, time_, cuisines, types_):
+        # translation may be a function of (name, ingredients, steps); by default every line gets
+        # an English prefix, so the result reads as English and keeps the number of items.
+        self.translated.append((name, list(ingredients), list(steps)))
+        if callable(self.translation):
+            v = self.translation(name, list(ingredients), list(steps))
+        elif self.translation is not None:
+            v = self.translation
+        else:
+            v = ex(name=f"English {name}", ingredients=[f"the {x} with salt" for x in ingredients],
+                   steps=[f"Add the {x} and mix it" for x in steps], cuisine="Romanian", type_="Dessert")
+        return self._ret("translation", v)
 
 
 
@@ -103,6 +118,28 @@ def ld_page(name="Crispy Chili Oil", ingredients=("1 cup neutral oil", "3 tbsp c
     data.update(extra or {})
     return (f"<html><head><title>{name} | Site</title><script type=\"application/ld+json\">{json.dumps(data)}"
             "</script></head><body><h1>" + name + "</h1></body></html>")
+
+
+def ro_microdata_page() -> str:
+    """The layout of an older WordPress recipe card (EasyRecipe): microdata only, in Romanian, inside
+    a <p>, with a lazy-loaded photo whose src is a placeholder."""
+    return ("<html><head><title>Biscuiti cu ciocolata - Blog</title></head><body><article><p>Povestea retetei.<br />"
+            '<div class="easyrecipe" itemscope itemtype="http://schema.org/Recipe">'
+            '<div itemprop="name" class="ERSName">Biscuiti cu ciocolata</div>'
+            '<img itemprop="image" src="data:image/png;base64,AAAA" data-src="https://blog.example.ro/img/biscuiti.jpg" />'
+            '<div class="ERSTime">Timp de preparare <time itemprop="prepTime" datetime="PT20M">20 mins</time></div>'
+            '<time itemprop="cookTime" datetime="PT12M">12 mins</time><time itemprop="totalTime" datetime="PT32M">32</time>'
+            '<div>Portii: <span itemprop="recipeYield">10-14</span></div>'
+            '<div class="ERSIngredients"><div>Ingrediente</div><ul>'
+            '<li class="ingredient" itemprop="ingredients">120 gr unt\n   moale</li>'
+            '<li class="ingredient" itemprop="ingredients">75 gr zahar brun</li>'
+            '<li class="ingredient" itemprop="ingredients">180 gr faina alba</li>'
+            '<li class="ingredient" itemprop="ingredients">&frac12; lingurita de sare</li></ul></div>'
+            '<div class="ERSInstructions"><div>Preparare</div><ol>'
+            '<li class="instruction" itemprop="recipeInstructions">Incalzeste cuptorul la 180 de grade.</li>'
+            '<li class="instruction" itemprop="recipeInstructions">Amesteca untul cu zaharul, apoi adauga faina.</li>'
+            '<li class="instruction" itemprop="recipeInstructions">Coace biscuitii timp de 10-12 minute.</li>'
+            "</ol></div></div><br /></p></article></body></html>")
 
 
 def text_page(title="Grandma's Plum Cake") -> str:

@@ -8,7 +8,8 @@ Where it looks, in order:
      WordPress search API or the sitemap.
 
 How pages are read:
-  - schema.org Recipe data (JSON-LD), which most recipe sites embed, is used word for word,
+  - schema.org Recipe data, which most recipe sites embed, is used word for word: JSON-LD, or
+    the older microdata markup (itemprop attributes in the HTML) that some blogs still use,
   - otherwise the readable page text is returned for Gemini to read (text only, no media).
 
 Rules:
@@ -30,6 +31,7 @@ import time
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import timedelta
+from html.parser import HTMLParser
 from typing import Callable
 from urllib.parse import quote_plus, urljoin, urlparse
 
@@ -390,9 +392,178 @@ def _first_str(v) -> str:
     return clean_text(v) if v else ""
 
 
+# ---- schema.org microdata: itemscope / itemtype / itemprop attributes in the HTML.
+
+# Elements whose value is an attribute, not their text (as in the microdata spec), plus the lazy
+# loading attributes many blogs put the real image address in.
+_MD_URL_ATTR = {"a": "href", "area": "href", "link": "href", "img": "src", "audio": "src",
+                "video": "src", "source": "src", "embed": "src", "iframe": "src", "track": "src",
+                "object": "data"}
+_MD_LAZY = ("data-src", "data-lazy-src", "data-original")
+_MD_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
+            "track", "wbr", "param", "keygen"}
+# Tags that start a new line in the text of a property, so one block of steps can be split.
+_MD_BREAK = {"br", "p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "dt", "dd"}
+# Older vocabulary (data-vocabulary.org and early schema.org) names for the same fields.
+_MD_ALIAS = {"ingredient": "recipeIngredient", "ingredients": "recipeIngredient",
+             "instructions": "recipeInstructions", "photo": "image", "yield": "recipeYield"}
+# Fields that are always lists; the rest keep their first value only.
+_MD_LISTS = {"recipeIngredient", "recipeInstructions", "itemListElement"}
+
+
+class _Microdata(HTMLParser):
+    """The top-level microdata items of a page, as {"@type": ..., field: [values]} dicts."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.items: list[dict] = []
+        # Open elements: (tag, item started here or None, text capture started here or None).
+        # A capture is (text parts, the value lists its text goes into when the element ends).
+        self.stack: list[tuple[str, dict | None, tuple[list, list] | None]] = []
+        self.skip = 0  # inside <script> / <style>
+
+    def _scope(self) -> dict | None:
+        return next((item for _, item, _c in reversed(self.stack) if item is not None), None)
+
+    def _text(self, piece: str) -> None:
+        for _, _i, cap in self.stack:
+            if cap is not None:
+                cap[0].append(piece)
+
+    def _close(self, i: int) -> None:
+        """Close the open elements from index i up; a closed property gets its text as value."""
+        for tag, _item, cap in reversed(self.stack[i:]):
+            if cap is not None:
+                lines = (ln.strip() for ln in "".join(cap[0]).split("\n"))
+                text = "\n".join(ln for ln in lines if ln)
+                for target in cap[1]:
+                    target.append(text)
+            if tag in ("script", "style"):
+                self.skip = max(0, self.skip - 1)
+        del self.stack[i:]
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v if v is not None else "") for k, v in attrs}
+        if tag == "p" and self.stack and self.stack[-1][0] == "p":
+            self._close(len(self.stack) - 1)  # <p>one<p>two: the first paragraph ends
+        if tag == "li":  # an <li> left open in the same list ends where the next one starts
+            for i in range(len(self.stack) - 1, -1, -1):
+                t = self.stack[i][0]
+                if t in ("ul", "ol", "menu"):
+                    break
+                if t == "li":
+                    self._close(i)
+                    break
+        if tag in _MD_BREAK:
+            self._text("\n")
+        props = [_MD_ALIAS.get(p, p) for p in a.get("itemprop", "").split()]
+        parent = self._scope()
+        item = cap = None
+        if "itemscope" in a:
+            types = [t.rstrip("/").rsplit("/", 1)[-1] for t in a.get("itemtype", "").split()]
+            item = {"@type": types[0] if len(types) == 1 else types}
+            if parent is None:
+                self.items.append(item)
+            for p in props if parent is not None else []:
+                parent.setdefault(p, []).append(item)
+        elif props and parent is not None:
+            value = self._attr_value(tag, a)
+            if value is not None:
+                for p in props:
+                    parent.setdefault(p, []).append(value)
+            elif tag not in _MD_VOID:
+                cap = ([], [parent.setdefault(p, []) for p in props])
+        if tag not in _MD_VOID:
+            self.stack.append((tag, item, cap))
+            if tag in ("script", "style"):
+                self.skip += 1
+
+    @staticmethod
+    def _attr_value(tag: str, a: dict) -> str | None:
+        if tag in _MD_URL_ATTR:
+            v = a.get(_MD_URL_ATTR[tag], "")
+            if not v or v.startswith("data:"):  # a placeholder: the real image is lazy-loaded
+                v = next((a[k] for k in _MD_LAZY if a.get(k)), v)
+            return v
+        if tag == "meta" or "content" in a:
+            return a.get("content", "")
+        if tag == "time" and a.get("datetime"):
+            return a["datetime"]
+        if tag in ("data", "meter") and "value" in a:
+            return a["value"]
+        return None
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag not in _MD_VOID and self.stack and self.stack[-1][0] == tag:
+            self._close(len(self.stack) - 1)
+
+    def handle_endtag(self, tag):
+        if tag in _MD_BREAK:
+            self._text("\n")
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                self._close(i)
+                return
+
+    def handle_data(self, data):
+        if not self.skip:
+            # Line breaks in the HTML source are only spaces; <br>, <p>, <li> make the lines.
+            self._text(_WS_RE.sub(" ", data))
+
+    def close(self):
+        super().close()
+        self._close(0)
+
+
+def _md_flat(item: dict) -> dict:
+    """A microdata item as a JSON-LD-like object: list fields stay lists, others keep one value."""
+    out: dict = {"@type": item.get("@type")}
+    for k, vals in item.items():
+        if k == "@type":
+            continue
+        vals = [_md_flat(v) if isinstance(v, dict) else v for v in vals]
+        if k == "recipeIngredient":
+            # One element may hold the whole list, one ingredient per line.
+            vals = [ln for v in vals if isinstance(v, str) for ln in v.split("\n") if ln.strip()]
+        out[k] = vals if k in _MD_LISTS else vals[0] if vals else ""
+    return out
+
+
+def _md_objects(html: str):
+    """Every microdata item on the page, nested items included (like _ld_objects)."""
+    if "itemscope" not in (html or ""):
+        return
+    p = _Microdata()
+    try:
+        p.feed(html)
+        p.close()
+    except Exception:  # noqa: BLE001 - broken markup: use what was read
+        pass
+    stack = [_md_flat(i) for i in p.items]
+    while stack:
+        o = stack.pop(0)
+        yield o
+        for v in o.values():
+            for x in v if isinstance(v, list) else [v]:
+                if isinstance(x, dict):
+                    stack.append(x)
+
+
+def _recipe_objects(html: str):
+    """JSON-LD objects first; the page's microdata is only read when JSON-LD gave no recipe."""
+    yield from _ld_objects(html)
+    yield from _md_objects(html)
+
+
+def _one(v):
+    """The first value of a field that may hold several."""
+    return v[0] if isinstance(v, list) and v else v
+
+
 def ld_recipe(html: str) -> WebRecipe | None:
-    """The first schema.org Recipe on the page that has both ingredients and steps."""
-    for o in _ld_objects(html):
+    """The first schema.org Recipe on the page (JSON-LD or microdata) with ingredients and steps."""
+    for o in _recipe_objects(html):
         if not _has_type(o, "Recipe"):
             continue
         ings = [clean_text(x) for x in (o.get("recipeIngredient") or o.get("ingredients") or [])
@@ -400,18 +571,39 @@ def ld_recipe(html: str) -> WebRecipe | None:
         steps = _steps(o.get("recipeInstructions") or [])
         if not ings or not steps:
             continue
-        minutes = iso_minutes(o.get("totalTime"))
+        minutes = iso_minutes(_one(o.get("totalTime")))
         if minutes is None:
-            parts = [iso_minutes(o.get(k)) for k in ("prepTime", "cookTime")]
+            parts = [iso_minutes(_one(o.get(k))) for k in ("prepTime", "cookTime")]
             minutes = sum(p for p in parts if p) or None
         y = o.get("recipeYield")
         servings = clean_text(y[0] if isinstance(y, list) and y else y) if y else ""
         image = _first_str(o.get("image"))
-        return WebRecipe(clean_text(o.get("name")), ings, steps, minutes, servings[:60],
-                         iso_minutes(o.get("prepTime")), iso_minutes(o.get("cookTime")),
+        return WebRecipe(clean_text(_one(o.get("name"))), ings, steps, minutes, servings[:60],
+                         iso_minutes(_one(o.get("prepTime"))), iso_minutes(_one(o.get("cookTime"))),
                          image if image.startswith("https://") and len(image) <= 500 else "",
                          _first_str(o.get("recipeCuisine"))[:40], _first_str(o.get("recipeCategory"))[:40])
     return None
+
+
+# Common English recipe words. A recipe in English has plenty of them (at least 18% of its words
+# in every recipe of the library, 45% typically); other languages have almost none (under 12%).
+_EN_WORDS = frozenset("""
+the and with of to in into until for or on onto add mix stir heat cook bake serve minute minutes
+cup cups tbsp tsp teaspoon teaspoons tablespoon tablespoons then about over from each large small
+chopped finely is it your you salt pepper water oil sugar flour butter garlic onion egg eggs cut
+place remove pan bowl together let when are fresh black white sauce some all once while can be out
+up off well this that pour taste""".split())
+
+
+def looks_english(lines: list[str]) -> bool:
+    """A cheap check, no API call: is this recipe text in English? Short texts count as English."""
+    words = re.findall(r"[^\W\d_]+", " ".join(lines).lower())
+    if len(words) < 8:
+        return True
+    letters = "".join(words)
+    if sum(c.isascii() for c in letters) < 0.5 * len(letters):
+        return False  # another script (Cyrillic, Greek, Arabic, Chinese...)
+    return sum(w in _EN_WORDS for w in words) >= 0.15 * len(words)
 
 
 def og_image(page: "Page") -> str:

@@ -56,6 +56,7 @@ STEP_TEXT = {
     "build": "building the recipe",
     "edit": "applying the edit",
     "page": "reading the recipe page",
+    "translation": "translating the recipe into English",
     "delete": "deleting the recipe",
     "restore": "restoring the recipe",
 }
@@ -203,6 +204,8 @@ class _Work:
     step: str = "fetch"
     platform: str = "instagram"  # "instagram" | "tiktok" | "web"
     url: str = ""  # canonical link of the item being read
+    # Translations asked for, by recipe text: a retry never pays for the same call twice.
+    translations: dict = field(default_factory=dict)
     links_done: bool = False
     web: object | None = None  # web.Web, shared by every lookup of this item (one page cache)
     # Extra fields from structured recipe data: servings, prep_time, cook_time, image.
@@ -392,16 +395,19 @@ class Processor:
             raise Duplicate(dup, f"its recipe page {found.url} is already in the library")
         if found.recipe:
             r = found.recipe
+            # A page in another language: its own cuisine and category words are not used either.
+            foreign = not web.looks_english([r.name, *r.ingredients, *r.steps])
             ex = Extraction(
                 is_recipe=True,
                 name=(cap.name if cap and cap.name else r.name) or r.name or found.title,
-                cuisine=(cap.cuisine if cap else "") or r.cuisine,
-                type=(cap.type if cap else "") or r.category,
+                cuisine=(cap.cuisine if cap else "") or ("" if foreign else r.cuisine),
+                type=(cap.type if cap else "") or ("" if foreign else r.category),
                 time=web.fmt_minutes(r.minutes) or (cap.time if cap else ""),
                 ingredients=r.ingredients, steps=r.steps,
                 caption_has_ingredients=True, caption_has_steps=True,
                 needs_review=False, review_reason="",
             )
+            translated = foreign and self._english(work, ex, cuisines, types_)  # fills cuisine and type too
             if not ex.cuisine or not ex.type:
                 # A tiny text-only call fills cuisine and type when neither the caption nor the
                 # page named them.
@@ -409,7 +415,7 @@ class Processor:
                 ex.cuisine, ex.type = ex.cuisine or guess.cuisine, ex.type or guess.type
             work.extra = {"servings": r.servings, "prep_time": web.fmt_minutes(r.prep_minutes),
                           "cook_time": web.fmt_minutes(r.cook_minutes), "image": found.image}
-            how = "structured data"
+            how = "structured data, translated" if translated else "structured data"
         else:
             work.step = "page"
             ex = self.gemini.from_web(found.text, found.title, found.url, caption, cuisines, types_)
@@ -421,6 +427,54 @@ class Processor:
         work.source_url = found.url
         work.trace["link_used"] = found.url
         return ex, f"website, {how} ({found.via})"
+
+    def _english(self, work: _Work, ex: Extraction, cuisines: list[str], types_: list[str]) -> bool:
+        """Translate a recipe that is still not in English: one small text-only Gemini call.
+
+        Pages with recipe data are copied word for word, and Gemini sometimes keeps a caption in its
+        own language. The translation is only used when it keeps every ingredient and step (same
+        number of items, now in English); otherwise the recipe stays as read and the reason goes
+        to the log and the history. Returns True when ex was translated.
+        """
+        if web.looks_english([ex.name, *ex.ingredients, *ex.steps]):
+            return False
+        key = json.dumps([ex.name, ex.ingredients, ex.steps], ensure_ascii=False)
+        if key not in work.translations:
+            step, work.step = work.step, "translation"
+            tr, why = None, ""
+            try:
+                tr = self.gemini.translate(ex.name, ex.ingredients, ex.steps, ex.time, cuisines, types_)
+            except GeminiError as e:
+                if type(e) is not GeminiError:
+                    raise  # busy or unavailable: handled like any other Gemini call (step stays)
+                why = "the answer could not be read"
+            work.step = step
+            if tr is not None:
+                tr.ingredients = [x for x in tr.ingredients if str(x).strip()]
+                tr.steps = [x for x in tr.steps if str(x).strip()]
+                if (len(tr.ingredients), len(tr.steps)) != (len(ex.ingredients), len(ex.steps)):
+                    why = (f"it had {len(tr.ingredients)} ingredients and {len(tr.steps)} steps instead of "
+                           f"{len(ex.ingredients)} and {len(ex.steps)}")
+                elif not web.looks_english([tr.name, *tr.ingredients, *tr.steps]):
+                    why = "it was still not in English"
+            if why:
+                tr = None
+                log(url=work.url, status="translation-skip", reason=f"Kept in the original language: {why}")
+            work.translations[key] = tr
+        tr = work.translations[key]
+        work.trace["translation"] = "ok" if tr else "failed"
+        if not tr:
+            return False
+        ex.name = tr.name.strip() or ex.name
+        ex.ingredients, ex.steps = list(tr.ingredients), list(tr.steps)
+        ex.cuisine, ex.type = ex.cuisine or tr.cuisine, ex.type or tr.type
+        ex.time = ex.time or tr.time
+        return True
+
+    def _translated(self, work: _Work, ex: Extraction, source: str, cuisines: list[str],
+                    types_: list[str]) -> str:
+        """The last check before a recipe is built: translate it if it is still not in English."""
+        return source + ", translated" if self._english(work, ex, cuisines, types_) else source
 
     def _more_comments(self, work: _Work) -> list[str]:
         """The deeper comments fetch (once per item); returns the comments that were new."""
@@ -558,7 +612,7 @@ class Processor:
         return Recipe(
             name=name,
             cuisine=clean.normalize_category(ex.cuisine, cuisines, "Various"),
-            type=clean.normalize_category(ex.type, types_, "Other"),
+            type=clean.normalize_category(clean.tidy_type(ex.type), types_, "Other"),
             time=clean.clean_line(ex.time) or "TBD",
             ingredients=ingredients,
             steps=steps,
@@ -622,6 +676,7 @@ class Processor:
                 author = work.post.author
                 if work.platform == "tiktok" and "/@/video/" in item.canonical and author:
                     item.canonical = item.canonical.replace("/@/", f"/@{author}/")
+            source = self._translated(work, ex, source, cuisines, types_)
             work.step = "build"
             recipe = self._build(ex, item.canonical, ci, cs, cuisines, types_, author=author,
                                  source=work.source_url, extra=work.extra)
@@ -784,6 +839,7 @@ class Processor:
             except NotRecipe as e:
                 where = {"text": "in the text you pasted", "link": "on that page"}.get(mode, "when reading it again")
                 raise NothingToReread(f"No recipe was found {where} ({e}).") from None
+            source = self._translated(work, ex, source, cuisines, types_)
             work.step = "build"
             if mode == "text":
                 # Only what the text holds; a part it lacks keeps the current lines (no TBD filler).
@@ -914,7 +970,7 @@ class Processor:
         state = {r["url"]: r for r in existing if r.get("url")}
         active = [r for r in existing if not r.get("deleted")]
         cuisines = store.distinct(active, "cuisine")
-        types_ = store.distinct(active, "type")
+        types_ = clean.type_choices(store.distinct(active, "type"))
         budget = int(self.cfg["run"]["run_budget_s"])
         limit = int(self.cfg["run"]["max_items_per_run"])
 
@@ -1179,6 +1235,8 @@ class Processor:
         if t.get("more_comments"):
             how.append("all comments read")
         how.append("video downloaded" if t.get("video") else "no video download needed")
+        if t.get("translation") == "failed":
+            how.append("kept in its original language: the English translation could not be used (see the log)")
         lines.append(f"Extraction: {'; '.join(how)}.")
         if r.source:
             lines.append(f"Recipe from: {r.source}")
@@ -1248,6 +1306,8 @@ class Processor:
                              "Name, cuisine, type, time and date were kept.")
                 how = (["all comments read"] if t.get("more_comments") else []) + \
                     ["video downloaded" if t.get("video") else "no video download needed"]
+                if t.get("translation") == "failed":
+                    how.append("kept in its original language: the English translation could not be used (see the log)")
                 lines.append(f"Extraction: {'; '.join(how)}.")
             if r.get("source") != before.get("source"):
                 lines.append(f"Recipe from: {r.get('source') or 'the post itself'}")
