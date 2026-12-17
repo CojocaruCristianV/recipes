@@ -1,5 +1,44 @@
 [
   {
+    "name": "Asian Cucumber Salad",
+    "cuisine": "Asian",
+    "type": "Salad",
+    "time": "15 min",
+    "ingredients": [
+      "2 pounds (about 8) Persian or Japanese cucumbers, stripey peeled",
+      "1 large jalapeño, seeds and veins removed if desired, thinly sliced",
+      "3 scallions, finely sliced",
+      "1 garlic clove, finely grated or pounded with a pinch of salt",
+      "½ cup coarsely chopped cilantro leaves",
+      "16 large mint leaves, coarsely chopped",
+      "½ cup toasted peanuts, coarsely chopped",
+      "¼ cup neutral-tasting oil",
+      "4 to 5 tablespoons lime juice",
+      "4 teaspoons seasoned rice wine vinegar",
+      "1 tablespoon fish sauce",
+      "1 teaspoon sugar"
+    ],
+    "steps": [
+      "Slice the cucumbers and add them to a large mixing bowl.",
+      "Chop cilantro, mint, scallions, and jalapeño, and add them to the bowl with the cucumbers.",
+      "Crush or coarsely chop the toasted peanuts and add them to the bowl.",
+      "In a separate small bowl, whisk together the neutral oil, lime juice, seasoned rice wine vinegar, fish sauce, grated garlic, and sugar until well combined.",
+      "Pour the dressing over the salad ingredients.",
+      "Toss everything together by hand until well coated, then serve."
+    ],
+    "url": "https://www.instagram.com/p/DhBfvrShoYz/",
+    "author": "zach.sweren",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-17",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Butter Chicken",
     "cuisine": "Indian",
     "type": "Main",

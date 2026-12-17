@@ -1,5 +1,23 @@
 [
  {
+  "at": "2026-12-17T19:15:03+00:00",
+  "issue": 82,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/BoqrwPM2o3",
+  "url": "https://www.instagram.com/p/DhBfvrShoYz/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption + video",
+  "video": true,
+  "media_read": "video",
+  "ms": 66277,
+  "saved": true,
+  "name": "Asian Cucumber Salad",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-17T10:19:58+00:00",
   "issue": 75,
   "kind": "add",
