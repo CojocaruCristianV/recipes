@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-17T08:18:32+00:00",
+  "issue": 70,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/EHGlVaSX2",
+  "url": "https://www.instagram.com/p/DhCAJcwh9Yr/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 9740,
+  "saved": true,
+  "name": "Life-Changing Beef Ragu",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-17T07:33:07+00:00",
   "issue": 65,
   "kind": "add",

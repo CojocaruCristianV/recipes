@@ -1,5 +1,43 @@
 [
   {
+    "name": "Life-Changing Beef Ragu",
+    "cuisine": "Italian",
+    "type": "Main",
+    "time": "3 h 15 min",
+    "ingredients": [
+      "2 lbs boneless chuck roast",
+      "1 medium yellow onion",
+      "1 large fennel bulb",
+      "one 28oz can whole or diced tomatoes with the juice",
+      "one 14oz can tomato sauce",
+      "1 tsp red wine or balsamic vinegar",
+      "salt + pepper",
+      "8-12oz of your fav pasta",
+      "freshly grated parmesan",
+      "fresh parsley or basil"
+    ],
+    "steps": [
+      "Preheat your oven to 350F.",
+      "Cut 2lbs boneless chuck roast into 6 large pieces. Cut 1 medium yellow onion in half, then trim and halve 1 large fennel bulb.",
+      "To a large Dutch oven, add one 28oz can whole or diced tomatoes with the juice, one 14oz can tomato sauce, and 1 tsp red wine or balsamic vinegar.",
+      "Nestle in your beef, onion, and fennel. Season with a couple generous pinches salt + pepper. Cover and pop into the oven for 2.5-3 hours, or until the beef easily falls apart with a fork.",
+      "Cook 8-12oz of your fav pasta according to package instructions. I used my Kaizen high protein lowcarb pasta.",
+      "Remove the beef from the pot, shred it, and discard any excess fat that doesn’t shred.",
+      "Using an immersion blender, blend the tomato sauce, onion, and fennel until completely smooth. Add the shredded beef back in, toss in your cooked pasta, and mix well.",
+      "Serve with lots of freshly grated parmesan and fresh parsley or basil."
+    ],
+    "url": "https://www.instagram.com/p/DhCAJcwh9Yr/",
+    "author": "shredhappens",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-17",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "deleted": ""
+  },
+  {
     "name": "Chocolate Chip Cookies",
     "cuisine": "American",
     "type": "Dessert",
