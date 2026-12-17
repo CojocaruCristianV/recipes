@@ -49,34 +49,81 @@ function expectList(title, recipes, want) {
 expectList("eggs from two recipes are added up",
   [["A", ["2 eggs"]], ["B", ["3 eggs"]]],
   ["Eggs \u2014 5"]);
-expectList("parsley in tablespoons, cups and a bunch",
+expectList("parsley in tablespoons, cups and a bunch: a little over a cup is a cup",
   [["A", ["1 tablespoon of parsley"]], ["B", ["1 cup chopped parsley"]], ["C", ["a bunch of parsley"]]],
-  ["Parsley \u2014 1 cup + 1 tbsp + 1 bunch"]);
-expectList("teaspoons and tablespoons are converted",
+  ["Parsley \u2014 1 bunch + 1 cup"]);
+expectList("teaspoons and tablespoons add up to the next spoon, no ~",
   [["A", ["1 tbsp olive oil", "~1 tsp vanilla extract"]], ["B", ["2 tsp olive oil", "1 Tsp Vanilla Extract"]]],
-  ["Olive oil \u2014 1 tbsp + 2 tsp", "Vanilla extract \u2014 ~2 tsp"]);
-expectList("grams, kilograms and estimates",
+  ["Olive oil \u2014 2 tbsp", "Vanilla extract \u2014 2 tsp"]);
+expectList("grams, kilograms, and spoons of butter turned into grams",
   [["A", ["~170 g butter"]], ["B", ["150g Unsalted Butter, softened", "2 tbsp butter"]], ["C", ["1 kg flour", "250 g plain flour"]]],
-  ["All purpose flour \u2014 1.25 kg", "Butter \u2014 2 tbsp + ~170 g", "Unsalted butter \u2014 150 g"]);
-expectList("salt and pepper, to taste, pinches",
+  ["All purpose flour \u2014 1.25 kg", "Butter \u2014 200 g", "Unsalted butter \u2014 150 g"]);
+expectList("salt and pepper are listed last; notes only when there is no amount",
   [["A", ["Salt, to taste", "salt and pepper"]], ["B", ["1 pinch salt", "Large pinch of Salt", "Black pepper (to taste)"]]],
-  ["Black pepper \u2014 to taste", "Salt \u2014 2 pinches + to taste"]);
+  ["Black pepper \u2014 to taste", "Salt \u2014 2 pinches"]);
 expectList("garlic cloves written three ways",
   [["A", ["3 cloves garlic, minced (~10 g)"]], ["B", ["2 garlic cloves, minced"]], ["C", ["~3 cloves garlic, sliced", "1 whole head garlic, halved"]]],
-  ["Garlic \u2014 ~8 cloves + 1 head"]);
+  ["Garlic \u2014 8 cloves + 1 head"]);
 expectList("spring onions, green onions and scallions",
   [["A", ["4 spring onions, finely chopped"]], ["B", ["2 green onions"]], ["C", ["green onions, generous amount", "1 bunch scallions"]]],
-  ["Spring onions \u2014 6 + 1 bunch + generous amount"]);
-expectList("ranges count the larger number, fractions and lemon juice",
+  ["Spring onions \u2014 6 + 1 bunch"]);
+expectList("ranges count the larger number, fractions, and lemon juice in lemons",
   [["A", ["4-5 medium carrots, sliced (270 g)", "1/2 cup water", "juice of 1 lemon"]],
    ["B", ["1 1/4 cups water", "\u00bd cup water", "3 tbsp lemon juice", "Juice of 2 lemons"]]],
-  ["Carrots \u2014 5", "Lemon juice \u2014 3 tbsp + 3 lemons", "Water \u2014 2 1/4 cups"]);
-expectList("egg yolks stay separate from eggs; singular when one",
-  [["A", ["3 Egg Yolks", "1 fried egg"]], ["B", ["7 egg yolks"]]],
-  ["Egg \u2014 1", "Egg yolks \u2014 10"]);
+  ["Carrots \u2014 5", "Lemons \u2014 4", "Water \u2014 2 1/4 cups"]);
+expectList("limes, lime juice and chopped spring onion",
+  [["A", ["1 lime", "2 tbsp lime juice", "2 spring onions"]], ["B", ["Juice of 1/2 lime", "1/4 cup chopped spring onions"]]],
+  ["Limes \u2014 3", "Spring onions \u2014 4"]);
+expectList("egg yolks and whites are bought as eggs; singular when one",
+  [["A", ["3 Egg Yolks", "1 fried egg"]], ["B", ["7 egg yolks", "1 egg white"]], ["C", ["1 egg"]]],
+  ["Eggs \u2014 13"]);
+expectList("one egg",
+  [["A", ["1 egg yolk"]]],
+  ["Egg \u2014 1"]);
 expectList("lines that cannot be read are kept, and merged when they are the same",
   [["A", ["TBD: spices", "Salt for boiling"]], ["B", ["TBD: spices"]]],
-  ["Salt \u2014 for boiling", "TBD: spices"]);
+  ["TBD: spices", "Salt \u2014 for boiling"]);
+expectList("spoons add up to tablespoons, and just under a cup is a cup",
+  [["A", ["1 tbsp soy sauce", "~3/4 cup butter", "1 tbsp sugar"]], ["B", ["1 1/2 tsp soy sauce", "3 tbsp butter", "1 tsp sugar", "1 tsp butter"]]],
+  ["Butter \u2014 1 cup", "Soy sauce \u2014 1 1/2 tbsp", "Sugar \u2014 1 1/2 tbsp"]);
+expectList("light soy sauce is soy sauce; dark soy sauce is not",
+  [["A", ["1 tbsp light soy sauce", "1 tsp dark soy sauce"]], ["B", ["1 tbsp soy sauce"]]],
+  ["Dark soy sauce \u2014 1 tsp", "Soy sauce \u2014 2 tbsp"]);
+expectList("cups and grams of flour are one weight; of water one volume",
+  [["A", ["2 tbsp flour", "2 tbsp water"]], ["B", ["250 g all-purpose flour", "240 g water", "1/2 cup reserved pasta water"]]],
+  ["All purpose flour \u2014 270 g", "Water \u2014 390 ml"]);
+expectList("a cup and ounces of butter",
+  [["A", ["1/2 cup butter"]], ["B", ["4 oz butter"]]],
+  ["Butter \u2014 8 oz"]);
+expectList("garlic: minced spoons and plain numbers are cloves",
+  [["A", ["1 tbsp minced garlic", "4 cloves garlic"]], ["B", ["2 garlic, crushed", "1/2 tsp garlic powder"]]],
+  ["Garlic \u2014 9 cloves", "Garlic powder \u2014 1/2 tsp"]);
+expectList("coconut milk in 400 ml cans, rounded up",
+  [["A", ["1 1/2 cups coconut milk"]], ["B", ["1 can (400 ml) coconut milk"]]],
+  ["Coconut milk \u2014 2 cans"]);
+expectList("T is a tablespoon, t a teaspoon, C a cup",
+  [["A", ["2 T miso", "1.5 C water"]], ["B", ["1 t miso", "1/2 c water"]]],
+  ["Miso \u2014 2 1/2 tbsp", "Water \u2014 2 cups"]);
+expectList("odd unit words: no, pcs, btl, block, portion",
+  [["A", ["1 no Onion", "3 Italian sausages", "1/3 btl Red Wine", "~1 block (200 g) super firm tofu"]],
+   ["B", ["1/2 no Onion", "2 pcs Italian sausage", "2 portions udon noodles", "1 block super firm tofu"]]],
+  ["Italian sausages \u2014 5", "Onions \u2014 2", "Red wine \u2014 1 bottle", "Super firm tofu \u2014 2 blocks", "Udon noodles \u2014 2 portions"]);
+expectList("herb leaves are the herb; bay leaves stay bay leaves",
+  [["A", ["10 fresh basil leaves", "2 bay leaves"]], ["B", ["1 bunch basil", "Handful fresh mint leaves", "1 bay leaf"]]],
+  ["Basil \u2014 10 leaves + 1 bunch", "Bay leaves \u2014 3", "Mint \u2014 1 handful"]);
+expectList("spring onion stalks are spring onions; a pinch next to a spoon is left out",
+  [["A", ["2 spring onions", "1 tsp sugar"]], ["B", ["~1 stalk spring onion", "1 dash sugar", "1 dash fish sauce"]]],
+  ["Fish sauce \u2014 1 dash", "Spring onions \u2014 3", "Sugar \u2014 1 tsp"]);
+expectList("optional only when every line says so; half a lemon is one lemon",
+  [["A", ["2 peaches (optional)", "1 tbsp sesame seeds (optional)", "1/2 lemon"]], ["B", ["1 tbsp sesame seeds"]]],
+  ["Lemon \u2014 1", "Peaches \u2014 2 (optional)", "Sesame seeds \u2014 2 tbsp"]);
+expectList("zest in fruit, cornflour is cornstarch, \"cut into\" is preparation, a raw yolk is an egg",
+  [["A", ["1/2 lemon zest", "1 tbsp cornflour", "1 carrot cut into strips", "1 raw egg yolk"]],
+   ["B", ["Zest of 1 lemon", "~1/2 cup cornstarch", "2 carrots", "2 eggs"]]],
+  ["Carrots \u2014 3", "Cornstarch \u2014 2/3 cup", "Eggs \u2014 3", "Lemon zest \u2014 2 lemons"]);
+expectList("the first choice of \"chicken or vegetable stock\" is chicken stock",
+  [["A", ["2 cups chicken or vegetable stock", "1 large or 2 medium yellow onions"]], ["B", ["1 cup chicken stock"]]],
+  ["Chicken stock \u2014 3 cups", "Yellow onion \u2014 1"]);
 expectList("ticked lines are not counted until every line is ticked",
   [["A", [{ t: "2 eggs", c: true }, "1 cup milk"]], ["B", ["3 eggs", { t: "1 cup milk", c: true }]]],
   ["Eggs \u2014 3", "Milk \u2014 1 cup"]);
@@ -90,6 +137,20 @@ expectList("ticked lines are not counted until every line is ticked",
     JSON.stringify(eggs.refs) === "[[0,0],[1,0]]" && onion && !onion.done;
   if (ok) passed++; else { failed++; console.log("FAIL done / sources / refs: " + JSON.stringify(list)); }
 }
+
+// Usually at home: listed last and marked.
+{
+  const list = SHOP.combine([group("A", ["1 cup water", "Salt", "2 eggs", "pepper"])]);
+  const ok = JSON.stringify(list.map((e) => e.key + ":" + e.home)) === '["egg:false","black pepper:true","salt:true","water:true"]';
+  if (ok) passed++; else { failed++; console.log("FAIL usually at home: " + JSON.stringify(list.map((e) => e.key + ":" + e.home))); }
+}
+
+// US volumes the way they are measured.
+[[1, "1 tsp"], [1.5, "1 1/2 tsp"], [5, "2 tbsp"], [4.5, "1 1/2 tbsp"], [12, "1/4 cup"], [15, "1/3 cup"], [18, "3/8 cup"],
+  [27, "2/3 cup"], [46, "1 cup"], [51, "1 cup"], [54, "1 1/4 cups"], [0.2, "1/4 tsp"]].forEach(([tsp, want]) => {
+  const got = SHOP.usVol(tsp * 4.92892);
+  if (got === want) passed++; else { failed++; console.log("FAIL usVol(" + tsp + " tsp) = " + got + ", want " + want); }
+});
 
 // Amount formatting.
 [[1.25, "1 1/4"], [0.333, "1/3"], [2, "2"], [0.5, "1/2"], [2.99, "3"], [1.4, "1.4"]].forEach(([x, want]) => {
