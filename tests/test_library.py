@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from recipebot import edits, fetchers, history, store
+from recipebot import edits, fetchers, history, store, urlnorm
 from recipebot.models import Recipe
 from recipebot.processor import Item, Processor
 
@@ -103,6 +103,51 @@ class DeleteRestore(unittest.TestCase):
         with FakeWeb({SITE: ld_page()}):
             out = run_one(p, SITE)
         self.assertFalse(out.possible_duplicate)
+
+    def test_purge_removes_only_that_deleted_recipe(self):
+        recs = [record(IG, name="A", deleted="2026-12-10"), record(OTHER, name="B")]
+        p = processor(FakeGemini(), recs)
+        item = Processor.item_from_issue(issue(4, "purge", IG))
+        self.assertEqual(item.kind, "purge")
+        out = run_one(p, item.url, records=recs, kind="purge", data=item.data)
+        self.assertEqual(out.status, "ok", out.error)
+        updated, applied, errors = store.apply_updates(recs, [out.update])
+        self.assertEqual(errors, [None])
+        self.assertEqual([r["name"] for r in updated], ["B"], "only that record is removed")
+        self.assertEqual(applied[0], (recs[0], {}))
+        self.assertEqual(store.commit_message(recs, updated, [], applied), "Delete for good: A")
+        self.assertIn(urlnorm.key(IG), p._index, "still known until the removal is pushed")
+        p._unindex(IG)
+        self.assertNotIn(urlnorm.key(IG), p._index, "then its link can be shared again as a new recipe")
+
+    def test_purge_refuses_an_active_recipe(self):
+        recs = [record(IG, name="A")]
+        p = processor(FakeGemini(), recs)
+        item = Processor.item_from_issue(issue(5, "purge", IG))
+        out = run_one(p, item.url, records=recs, kind="purge", data=item.data)
+        self.assertEqual(out.status, "invalid")
+        self.assertIn("Delete it first", out.error)
+        self.assertIsNone(out.update)
+
+    def test_purge_refused_when_restored_meanwhile(self):
+        recs = [record(IG, name="A", deleted="2026-12-10")]
+        p = processor(FakeGemini(), recs)
+        item = Processor.item_from_issue(issue(6, "purge", IG))
+        out = run_one(p, item.url, records=recs, kind="purge", data=item.data)
+        restored = [dict(recs[0], deleted="")]  # a restore was pushed before this purge
+        updated, applied, errors = store.apply_updates(restored, [out.update])
+        self.assertEqual(updated, restored, "the restored recipe is kept")
+        self.assertIsInstance(errors[0], edits.EditError)
+
+    def test_purge_then_other_update_of_same_recipe(self):
+        recs = [record(IG, name="A", deleted="2026-12-10")]
+        p = processor(FakeGemini(), recs)
+        item = Processor.item_from_issue(issue(7, "purge", IG))
+        purge = run_one(p, item.url, records=recs, kind="purge", data=item.data).update
+        restore = store.Update(IG, edits.build_restore)
+        updated, applied, errors = store.apply_updates(recs, [purge, restore])
+        self.assertEqual(updated, [])
+        self.assertIsInstance(errors[1], store.Missing)
 
     def test_build_helpers(self):
         r = record(IG)

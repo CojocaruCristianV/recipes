@@ -10,9 +10,12 @@ The site opens an issue whose body ends with a ```json block:
           or "link": "<recipe web page>" (read that page only)
   delete: {"recipebot": "delete", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
   restore: {"recipebot": "restore", "v": 1, "url": "<canonical url>"}
+  purge:  {"recipebot": "purge", "v": 1, "url": "<canonical url>", "name": "<name shown>"}
 
 Deleting is a soft delete: the record stays in recipes.json with a "deleted" date, the website
 hides it everywhere, and a restore request clears the date again. Nothing else is removed.
+A purge ("Delete for good") removes the record from recipes.json, only for a recipe that is
+already deleted.
 
 This module parses and validates that block, checks that the recipe did not change since
 the edit started, builds the updated record and describes the changes for the issue comment.
@@ -28,7 +31,7 @@ from collections import Counter
 from . import clean, urlnorm
 from .models import RECIPE_FIELDS
 
-KINDS = ("edit", "reread", "delete", "restore")
+KINDS = ("edit", "reread", "delete", "restore", "purge")
 # Fields compared by the conflict check and shown in change summaries.
 EDITABLE = ("name", "cuisine", "type", "time", "ingredients", "steps", "needs_review")
 MAX_ITEMS = 100

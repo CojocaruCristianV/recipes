@@ -236,6 +236,11 @@ class Processor:
             if k:
                 self._index[k] = r
 
+    def _unindex(self, url: str) -> None:
+        """Forget a recipe removed for good, so its link can be shared again as a new recipe."""
+        self._records = [x for x in self._records if x.get("url") != url]
+        self._index = {k: r for k, r in self._index.items() if r.get("url") != url}
+
     def load_library(self, records: list[dict]) -> None:
         self._records, self._index = [], {}
         for r in records:
@@ -638,7 +643,7 @@ class Processor:
             return self.process_edit(item, state, cuisines, types_)
         if item.kind == "reread":
             return self.process_reread(item, state, cuisines, types_)
-        if item.kind in ("delete", "restore"):
+        if item.kind in ("delete", "restore", "purge"):
             return self.process_delete(item, state)
         if not item.url:
             return Outcome(item, "failed", error="No link found in the issue. Share an Instagram post, a TikTok "
@@ -735,7 +740,10 @@ class Processor:
         return best
 
     def process_delete(self, item: Item, state: dict[str, dict]) -> Outcome:
-        """Soft delete / restore requested on the website. Never calls Gemini, never removes data."""
+        """Soft delete / restore / permanent delete requested on the website. Never calls Gemini.
+
+        A permanent delete ("purge") removes the record from recipes.json, and only a record that is
+        already in Deleted recipes: an active recipe is always deleted softly first."""
         kind = item.kind
 
         def out(status: str, **kw) -> Outcome:
@@ -752,6 +760,18 @@ class Processor:
         if current is None:
             return out("invalid", error="This recipe is no longer in the library.")
         today = self.today()
+        not_deleted = ("Only a recipe in Deleted recipes can be deleted for good. Delete it first; "
+                       "nothing was changed.")
+        if kind == "purge":
+            if not current.get("deleted"):
+                return out("invalid", error=not_deleted)
+
+            def purge(cur: dict) -> dict:
+                if not cur.get("deleted"):  # restored meanwhile: keep it
+                    raise edits.EditError(not_deleted)
+                return store.REMOVE
+
+            return out("ok", before=current, after={}, update=store.Update(item.canonical, purge))
 
         def apply(cur: dict) -> dict:
             return edits.build_delete(cur, today) if kind == "delete" else edits.build_restore(cur)
@@ -980,7 +1000,7 @@ class Processor:
             if idx >= limit or time.monotonic() - start > budget:
                 stopped = stopped or "budget"
                 break
-            if stopped and item.kind not in ("edit", "delete", "restore"):
+            if stopped and item.kind not in ("edit", "delete", "restore", "purge"):
                 continue  # Gemini stopped this run; these need no Gemini, the rest stays queued
             t0 = time.monotonic()
             out = self.process_one(item, known, cuisines, types_, state)
@@ -1212,7 +1232,7 @@ class Processor:
         return f"https://{owner.lower()}.github.io/{name}/#/r/{urlnorm.recipe_id(url)}"
 
     def _apply_success(self, o: Outcome) -> None:
-        if o.kind in ("delete", "restore"):
+        if o.kind in ("delete", "restore", "purge"):
             self._apply_delete_success(o)
             return
         if o.kind in ("edit", "reread"):
@@ -1265,7 +1285,15 @@ class Processor:
         r = o.after or {}
         before = o.before or {}
         site = self._site_url(r.get("url", ""))
-        if o.kind == "restore":
+        if o.kind == "purge":
+            changed = not r
+            self._unindex(before.get("url", ""))  # removed and pushed: its link counts as new from now on
+            r = before
+            lines = [f"### Deleted for good: {before.get('name', '')}",
+                     "It was removed from recipes.json and cannot be restored from the website. Sharing its "
+                     "link again adds it as a new recipe."]
+            site = ""
+        elif o.kind == "restore":
             changed = bool(before.get("deleted"))
             lines = [f"### Restored: {r.get('name', '')}",
                      "It is back in the library." if changed else "It was not deleted, so nothing changed."]

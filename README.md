@@ -8,8 +8,8 @@ iOS Share Sheet -> GitHub Issue (queue) -> Actions: Apify / yt-dlp -> Gemini
   -> recipes.json commit -> Pages deploy -> issue comment + label + close
 ```
 
-Edits, "Read again", deletes and restores on the site use the same queue: the site opens
-an `edit`, `reread`, `delete` or `restore` issue, and the bot updates the recipe in place.
+Edits, "Read again", deletes, restores and deletes for good on the site use the same queue: the site opens
+an `edit`, `reread`, `delete`, `restore` or `purge` issue, and the bot updates the recipe in place.
 
 ## Where a recipe comes from
 
@@ -390,6 +390,7 @@ The site checks the token once with GitHub and saves it **on this device only**.
 
 - The toast has **Undo**. Later: **Settings → Deleted recipes** lists them with **Restore**; opening a deleted recipe's link also offers **Restore**.
 - **Redo a recipe that was read wrong:** delete it, then send its link again (Shortcut, **+**, or **Read again from scratch** on the deleted recipe's page). The bot reads it from scratch and the new version replaces the deleted one, with no duplicate. If reading fails, the old version stays in Deleted recipes. **Restore** brings back the old version without reading anything.
+- **Delete for good:** **Settings → Deleted recipes** has **Delete for good** next to **Restore**. After a confirmation it sends a `purge` issue and the bot removes the recipe from `recipes.json` completely. **This cannot be undone from the site** (the recipe is still in the git history). Only a recipe that is already deleted can be removed this way: the bot refuses a `purge` for an active recipe, and also when the recipe was restored before the request was applied. Sharing its link again afterwards adds it as a new recipe.
 - Only the repo owner can delete: the bot ignores delete issues from anyone else, the same rule as for new recipes and edits.
 
 ### Extraction history
@@ -421,7 +422,7 @@ When something went wrong, Home shows it at the top, so a failure is never only 
 - links sent from this device with **no answer after 30 minutes**;
 - the **token expiry** reminder (see "The GitHub token").
 
-A row goes away when the recipe is added after all, or when you tap **Dismiss** (hidden on this device only). Everything stays in **Settings → Extraction history**.
+A row goes away when the recipe is added after all, or when you tap **Dismiss**. With your GitHub token on the device, **Dismiss** adds the `dismissed` label to the issue and closes it, and every device (also Safari and the Home Screen app on the same iPhone, which keep separate storage) hides issues with that label. Without a token it hides the row on this device only. Everything stays in **Settings → Extraction history**.
 
 ### Your saved data
 

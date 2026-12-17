@@ -25,6 +25,11 @@
   "description": "Restore a deleted recipe"
  },
  {
+  "name": "purge",
+  "color": "5c0011",
+  "description": "Delete a deleted recipe for good (cannot be undone)"
+ },
+ {
   "name": "queued",
   "color": "fbca04",
   "description": "Waiting to be processed"
@@ -68,5 +73,10 @@
   "name": "not-recipe",
   "color": "eeeeee",
   "description": "No ingredients and no method"
+ },
+ {
+  "name": "dismissed",
+  "color": "cfd3d7",
+  "description": "Hidden from Needs attention on the website"
  }
 ]
