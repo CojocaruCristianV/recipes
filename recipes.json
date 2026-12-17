@@ -966,7 +966,7 @@
   },
   {
     "name": "Basil Emulsion",
-    "cuisine": "Various",
+    "cuisine": "French",
     "type": "Condiment",
     "time": "1 h 15 min",
     "ingredients": [
@@ -1509,7 +1509,7 @@
   },
   {
     "name": "Crispy Carrot Fries with Yogurt Dip",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Side",
     "time": "30 min",
     "ingredients": [
@@ -5855,7 +5855,7 @@
   },
   {
     "name": "Asian Noodles with Smoked Tofu",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "20 min",
     "ingredients": [
@@ -7707,7 +7707,7 @@
   },
   {
     "name": "Spiced Fried Eggs",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Breakfast",
     "time": "10 min",
     "ingredients": [
@@ -9751,7 +9751,7 @@
   },
   {
     "name": "Homemade Bounty Bars",
-    "cuisine": "Various",
+    "cuisine": "British",
     "type": "Dessert",
     "time": "3 h 15 min",
     "ingredients": [
@@ -14376,7 +14376,7 @@
   },
   {
     "name": "Sausage and Squash Chilli",
-    "cuisine": "Fusion",
+    "cuisine": "American",
     "type": "Main",
     "time": "1 h 30 min",
     "ingredients": [
@@ -14789,7 +14789,7 @@
   },
   {
     "name": "Flu Season Red Curry Noodle Soup",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Soup",
     "time": "25 min",
     "ingredients": [
@@ -15728,7 +15728,7 @@
   },
   {
     "name": "Instant Rice Noodle Bowls",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Soup",
     "time": "15 min",
     "ingredients": [
@@ -17236,7 +17236,7 @@
   },
   {
     "name": "Soboro-don",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -17356,7 +17356,7 @@
   },
   {
     "name": "Cold Soba Noodles with Perilla Oil",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "20 min",
     "ingredients": [
@@ -18021,7 +18021,7 @@
   },
   {
     "name": "Special Scrambled Eggs",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Breakfast",
     "time": "15 min",
     "ingredients": [
@@ -19450,7 +19450,7 @@
   },
   {
     "name": "Savory Egg Muffins",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Breakfast",
     "time": "25 min",
     "ingredients": [
@@ -19651,7 +19651,7 @@
   },
   {
     "name": "Mushroom Miso Udon",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Noodles",
     "time": "20 min",
     "ingredients": [
@@ -19732,7 +19732,7 @@
   },
   {
     "name": "Pesto Baked Carrots with Honey and Ricotta Cream",
-    "cuisine": "Fusion",
+    "cuisine": "Mediterranean",
     "type": "Side",
     "time": "40 min",
     "ingredients": [
@@ -21449,7 +21449,7 @@
   },
   {
     "name": "Marinated Olives",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Condiment",
     "time": "10 min + 3 days",
     "ingredients": [
@@ -22899,7 +22899,7 @@
   },
   {
     "name": "Quick Mushroom Quiche with Pita Crust",
-    "cuisine": "Fusion",
+    "cuisine": "French",
     "type": "Main",
     "time": "1 h",
     "ingredients": [
@@ -23195,7 +23195,7 @@
   },
   {
     "name": "High Protein Cheesecake Squares",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "6 h 50 min",
     "ingredients": [
@@ -24145,7 +24145,7 @@
   },
   {
     "name": "Cottage Cheese Mango Ice Cream",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "4 h 5 min",
     "ingredients": [
@@ -24538,7 +24538,7 @@
   },
   {
     "name": "Egg Curry",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Indian",
     "type": "Breakfast",
     "time": "20 min",
     "ingredients": [
@@ -25458,7 +25458,7 @@
   },
   {
     "name": "Cowboy Caviar Bean Salad",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Salad",
     "time": "10 min",
     "ingredients": [
@@ -25694,7 +25694,7 @@
   },
   {
     "name": "Bibim Guksu",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "10 min",
     "ingredients": [
@@ -25864,7 +25864,7 @@
   },
   {
     "name": "Salmon and Cream Pasta",
-    "cuisine": "Fusion",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -25953,7 +25953,7 @@
   },
   {
     "name": "Oven Cooked Pot Roast",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "4 h 30 min",
     "ingredients": [
@@ -27087,7 +27087,7 @@
   },
   {
     "name": "Noodle Dumpling Soup",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Soup",
     "time": "20 min",
     "ingredients": [
@@ -28084,7 +28084,7 @@
   },
   {
     "name": "Oyakodon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -28841,7 +28841,7 @@
   },
   {
     "name": "Butter Bean Korma",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -28968,7 +28968,7 @@
   },
   {
     "name": "Hoisin Garlic Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Noodles",
     "time": "15 min",
     "ingredients": [
@@ -29838,7 +29838,7 @@
   },
   {
     "name": "Pad See Ew",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Noodles",
     "time": "25 min",
     "ingredients": [
@@ -30240,7 +30240,7 @@
   },
   {
     "name": "Korean Mayak Eggs",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Side",
     "time": "15 min + 4 h",
     "ingredients": [
@@ -30459,7 +30459,7 @@
   },
   {
     "name": "Cucumber Peanut Butter Salad",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -31509,7 +31509,7 @@
   },
   {
     "name": "Yoghurt Tiramisu",
-    "cuisine": "Fusion",
+    "cuisine": "Italian",
     "type": "Dessert",
     "time": "5 min",
     "ingredients": [
@@ -33134,7 +33134,7 @@
   },
   {
     "name": "Rice Cooker Tofu Rice",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -33922,7 +33922,7 @@
   },
   {
     "name": "Spicy Japchae",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -34796,7 +34796,7 @@
   },
   {
     "name": "High Protein Salad",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Salad",
     "time": "30 min",
     "ingredients": [
@@ -35210,7 +35210,7 @@
   },
   {
     "name": "Hot Honey Baked Feta and Salmon Pasta",
-    "cuisine": "Fusion",
+    "cuisine": "Mediterranean",
     "type": "Dinner",
     "time": "30 min",
     "ingredients": [
@@ -36472,7 +36472,7 @@
   },
   {
     "name": "High Protein Blueberry Pancake",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Breakfast",
     "time": "15 min",
     "ingredients": [
@@ -36592,7 +36592,7 @@
   },
   {
     "name": "Korean Popcorn Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "1 h 30 min",
     "ingredients": [
@@ -36858,7 +36858,7 @@
   },
   {
     "name": "Homemade Rose Harissa",
-    "cuisine": "Various",
+    "cuisine": "Middle Eastern",
     "type": "Condiment",
     "time": "20 min",
     "ingredients": [
@@ -37871,7 +37871,7 @@
   },
   {
     "name": "Spicy Vegan Japchae",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -38033,7 +38033,7 @@
   },
   {
     "name": "Bang Bang Tofu Rice Paper Rolls",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Vietnamese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -38522,7 +38522,7 @@
   },
   {
     "name": "Cold Tomato Somen",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -38773,7 +38773,7 @@
   },
   {
     "name": "Rice Cooker Chana Masala",
-    "cuisine": "Asian",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -39777,7 +39777,7 @@
   },
   {
     "name": "Coconut Chicken Red Curry",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -40376,7 +40376,7 @@
   },
   {
     "name": "Spanish Inspired Chorizo and Chickpea Pasta",
-    "cuisine": "Fusion",
+    "cuisine": "Spanish",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -40527,7 +40527,7 @@
   },
   {
     "name": "Fudgy Chocolate Brownie",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "1 h",
     "ingredients": [
@@ -40982,7 +40982,7 @@
   },
   {
     "name": "Velveting Mongolian Beef",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -41157,7 +41157,7 @@
   },
   {
     "name": "Creamy Coconut Red Lentil Curry",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -42217,7 +42217,7 @@
   },
   {
     "name": "Hearty Chicken Stew",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "1 h",
     "ingredients": [
@@ -42977,7 +42977,7 @@
   },
   {
     "name": "One-Pot Chicken Adobo Rice",
-    "cuisine": "Asian",
+    "cuisine": "Filipino",
     "type": "Main",
     "time": "1 h",
     "ingredients": [
@@ -43067,7 +43067,7 @@
   },
   {
     "name": "Tandoori Chicken Loaf Pan",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "3 h 55 min",
     "ingredients": [
