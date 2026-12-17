@@ -108,6 +108,7 @@ scripts/check-site.mjs       checks the index.html script and recipes.json befor
 scripts/check-shopping.mjs   examples for the combined shopping list and the recipe page's 2x / metric / US amounts (node scripts/check-shopping.mjs)
 scripts/check-list.mjs       shopping list add / dedup / trip tests (node scripts/check-list.mjs)
 scripts/check-categories.mjs examples for the site's tidier types, main ingredients and time ranges (node scripts/check-categories.mjs)
+scripts/check-plan.mjs       week plan tests: days, planning on several days, moving, what goes to the list (node scripts/check-plan.mjs)
 ```
 
 ## Importing a list of recipes
@@ -229,9 +230,10 @@ Open the site from a **Home Screen icon** (Safari → Share → **Add to Home Sc
 
 | Tab | What it shows |
 |---|---|
-| **Home** | A **search box** (opens Browse ready to type), **Needs attention** (only when something does: recipes that failed or are stuck, and a reminder when the GitHub token is about to expire), **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** (the 8 biggest; **All** shows the rest), **Main ingredient** chips and **Types** chips (plus *Up to 30 min*). Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
+| **Home** | A **search box** (opens Browse ready to type), **Needs attention** (only when something does: recipes that failed or are stuck, and a reminder when the GitHub token is about to expire), **Planned for today** (when the week plan has something today), **In the spotlight** (6 random recipes, the same all day; **Shuffle** picks others), Continue cooking (recipes you opened lately; appears after you open one), Recently added, **Browse by cuisine** (the 8 biggest; **All** shows the rest), **Main ingredient** chips and **Types** chips (plus *Up to 30 min*). Tapping a tile or chip opens Browse filtered to it. The **+** button adds a recipe from a link; the gear icon opens Settings. |
 | **Browse** | Every recipe with search, filters and sort. The **+** button adds a recipe from a link. |
-| **Saved** | Recipes you saved with the heart, most recently saved first. The layout chip works here too. |
+| **Saved** | Recipes you saved with the heart, most recently saved first, and your **collections** (chips above the recipes). The layout chip works here too. |
+| **Plan** | The **week plan**: what to cook today and the next 6 days, plus *Any day*. One button adds it all to the shopping list. |
 | **List** | Your shopping list. The badge shows how many items are still to buy. |
 
 On a phone the tabs sit at the bottom; on a wide screen they move to a bar at the top.
@@ -259,8 +261,8 @@ On a phone the tabs sit at the bottom; on a wide screen they move to a bar at th
 - **½× 1× 2× 3×** above the ingredients multiply the amounts (and the servings, when known). The units menu shows them **as written**, in **metric** (cups and ounces to ml and g) or in **US** units (ml and g to cups, spoons, oz and lb); teaspoons and tablespoons are kept in both. Oven temperatures in the steps are converted too (180 °C = 350 °F). Only amounts are changed; the rest of each line stays as written, and amounts inside the steps are not multiplied. **Add to shopping list** adds the amounts as shown. The multiplier is kept per recipe while the app is open; the units choice is remembered.
 - Amounts starting with `~` are estimates (usually read from a video) and are shown in grey. `TBD:` marks a missing detail and is highlighted; recipes with gaps also get a *Review* tag.
 - Servings and prep / cook time are shown when the source had them; a photo is shown when a recipe website provided one.
-- **Save**, **Share** (the iOS share sheet; on a computer the link is copied) and **Instagram** / **TikTok** / **Website** (opens the original).
-- **Keep screen on**, **Edit**, **Read again** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
+- **Save**, **Plan** (pick the days to cook it; the button then shows the day), **Share** (the round share icon: the iOS share sheet; on a computer the link is copied) and the round **Instagram** / **TikTok** / **Website** icon (opens the original). When the recipe is in collections, *In Weeknight, Guests* under the buttons opens them.
+- **Keep screen on**, **Collections**, **Edit**, **Read again** and **Delete recipe** (red) are behind the **More** (⋯) button in the top-right corner, next to Back, so they are not tapped by mistake. See below.
 - Each recipe has its own link (`…/recipes/#/r/<code>`), so a shared link opens straight on that recipe.
 - You come back to the same scroll position and tab when you return to a page.
 
@@ -294,6 +296,20 @@ The **Keep screen on** switch in the recipe page's **More** (⋯) menu stops the
 - **Shopping trips.** Ticks belong to a trip. While you shop, a banner shows *Shopping trip in progress · X of Y ticked*; ticks survive closing the app. A trip ends when you tap **Untick all** (keeps the items, unticks them), **Remove bought** (deletes ticked items) or **Start a new trip now**. If ticks are more than 6 hours old, the banner says they are from your last trip, and the first tick of the next trip unticks the old ones automatically. Each of these actions has an **Undo** in its toast.
 - Recipes you delete are marked *Recipe deleted* on the list rather than removed silently; tap × to remove them.
 - **Copy / Share** sends the items still to buy, in the view on screen, as plain text: the share sheet on a phone (Notes, Messages, Reminders), the clipboard on a computer.
+
+### Week plan
+
+- On a recipe page tap **Plan** and pick one or more days: today, the next 6 days, or **Any day**. Tap a day again to take it off.
+- The **Plan** tab lists each day with its recipes. **Add** next to a day opens a picker: your saved and recently opened recipes, or search by name; tick as many as you like. On a recipe row, the calendar icon moves it to another day and × removes it (with **Undo**).
+- **Add N recipes to the shopping list** adds the ingredients of every recipe from today on, at the amounts and units you last chose on its page. A recipe planned on two days is added at twice the amounts. Lines already on the list are not added twice.
+- Days that have passed move to **Earlier**; **Clear** removes them (with **Undo**). Nothing is deleted on its own.
+- The plan is kept on this device, like the shopping list, and is part of Export/Import.
+
+### Collections
+
+- Group recipes into collections such as *Weeknight* or *Guests*. After you save a recipe, the toast offers **Add to collection**; it is also under **More** (⋯) → **Collections** on a recipe page. Tick the collections it belongs to, or type a name to make a new one. A recipe added to a collection is saved too.
+- On the **Saved** tab, the chips switch between **All saved** and each collection. In a collection, **Add recipes** opens the same picker as the week plan, and the ⋯ button renames or deletes it (deleting keeps the recipes in Saved, with **Undo**). **New collection** makes one and lets you pick its recipes straight away.
+- Removing the heart does not take a recipe out of its collections.
 
 ### Adding a recipe from the site
 
@@ -381,9 +397,9 @@ A row goes away when the recipe is added after all, or when you tap **Dismiss** 
 
 ### Your saved data
 
-Saved recipes, ticks, the shopping list, recently opened recipes and your Browse settings are stored **only on the device and browser you use**, in `localStorage`. Nothing is sent to GitHub, and nothing syncs between devices.
+Saved recipes, collections, the week plan, ticks, the shopping list, recently opened recipes and your Browse settings are stored **only on the device and browser you use**, in `localStorage`. Nothing is sent to GitHub, and nothing syncs between devices.
 
-Because the site has no server of its own, **the shopping list and its trip are per device**: there is no cross-device sync. Use **Copy / Share** to send the list to another device, or Export/Import below.
+Because the site has no server of its own, **the shopping list, its trip and the week plan are per device**: there is no cross-device sync. Use **Copy / Share** to send the list to another device, or Export/Import below.
 
 The only exception is what you send yourself with **Edit**, **Read again**, **Delete** / **Restore** or **+**: those create issues in the repo. The GitHub token they use is stored under its own key (`recipes-token`), separate from the rest, and it is never exported.
 
