@@ -2471,7 +2471,7 @@
   },
   {
     "name": "Teriyaki Chicken Pizza",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -2660,7 +2660,7 @@
   },
   {
     "name": "Mexican Chicken Pasta",
-    "cuisine": "Fusion",
+    "cuisine": "Mexican",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -4424,7 +4424,7 @@
   },
   {
     "name": "Teriyaki Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -5489,7 +5489,7 @@
   },
   {
     "name": "Salmon in Creamy Sun-Dried Tomato Sauce",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -6928,7 +6928,7 @@
   },
   {
     "name": "Egg & Mango Chutney Flatbreads",
-    "cuisine": "Fusion",
+    "cuisine": "British",
     "type": "Breakfast",
     "time": "12 min",
     "ingredients": [
@@ -13879,7 +13879,7 @@
   },
   {
     "name": "Gochujang Chicken Burgers with Bacon Kimchi Jam",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -15914,7 +15914,7 @@
   },
   {
     "name": "Balsamic Braised Chicken Thighs With Mushroom Cream Sauce And Herb Rice",
-    "cuisine": "Fusion",
+    "cuisine": "French",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -16110,7 +16110,7 @@
   },
   {
     "name": "Hokkien Mee",
-    "cuisine": "Asian",
+    "cuisine": "Malaysian",
     "type": "Noodles",
     "time": "30 min",
     "ingredients": [
@@ -16310,7 +16310,7 @@
   },
   {
     "name": "Thai Chicken Meatball Soup",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Thai",
     "type": "Soup",
     "time": "30 min",
     "ingredients": [
@@ -16725,7 +16725,7 @@
   },
   {
     "name": "Apple Pie With Crème Anglaise",
-    "cuisine": "Various",
+    "cuisine": "British",
     "type": "Dessert",
     "time": "2 h 30 min",
     "ingredients": [
@@ -16870,7 +16870,7 @@
   },
   {
     "name": "Sweet Red Onion Vinaigrette",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Condiment",
     "time": "5 min",
     "ingredients": [
@@ -16927,7 +16927,7 @@
   },
   {
     "name": "Crispy Garlic Chicken Rice and Broccoli",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -17394,7 +17394,7 @@
   },
   {
     "name": "Korean Spinach Side Dish",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Side",
     "time": "15 min",
     "ingredients": [
@@ -17665,7 +17665,7 @@
   },
   {
     "name": "Cold Korean-Inspired Coconut Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "20 min",
     "ingredients": [
@@ -20939,7 +20939,7 @@
   },
   {
     "name": "Pad Kra Pao",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -22385,7 +22385,7 @@
   },
   {
     "name": "Peanut Butter Shin Ramen",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "5 min",
     "ingredients": [
@@ -23030,7 +23030,7 @@
   },
   {
     "name": "Tuna Cucumber Boats",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -23067,7 +23067,7 @@
   },
   {
     "name": "Salmon, Mango Salsa and Coconut Rice Bowl",
-    "cuisine": "Fusion",
+    "cuisine": "Caribbean",
     "type": "Main Course",
     "time": "30 min",
     "ingredients": [
@@ -24315,7 +24315,7 @@
   },
   {
     "name": "Southern Living Carrot Cake",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dessert",
     "time": "1 h 30 min",
     "ingredients": [
@@ -25337,7 +25337,7 @@
   },
   {
     "name": "Butterbean and Chickpea Salad",
-    "cuisine": "Various",
+    "cuisine": "Mediterranean",
     "type": "Salad",
     "time": "25 min",
     "ingredients": [
@@ -26663,7 +26663,7 @@
   },
   {
     "name": "Jjajang Myeon",
-    "cuisine": "Asian",
+    "cuisine": "Korean",
     "type": "Noodles",
     "time": "3 h 30 min",
     "ingredients": [
@@ -27715,7 +27715,7 @@
   },
   {
     "name": "Chicken and Pork Coconut Adobo",
-    "cuisine": "Asian",
+    "cuisine": "Filipino",
     "type": "Main",
     "time": "2 h",
     "ingredients": [
@@ -27855,7 +27855,7 @@
   },
   {
     "name": "Honey Garlic Chicken",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -28208,7 +28208,7 @@
   },
   {
     "name": "Chicken Meatball Soup",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "1 h",
     "ingredients": [
@@ -28732,7 +28732,7 @@
   },
   {
     "name": "Crispy Rice Salmon",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -29894,7 +29894,7 @@
   },
   {
     "name": "Oyakodon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -30197,7 +30197,7 @@
   },
   {
     "name": "Oyakodon",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -30541,7 +30541,7 @@
   },
   {
     "name": "Loaded Tuna Salad Sandwich",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Salad",
     "time": "15 min",
     "ingredients": [
@@ -30872,7 +30872,7 @@
   },
   {
     "name": "Homemade Tomato Soup and Garlic Bread Grilled Cheese",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Dinner",
     "time": "1 h",
     "ingredients": [
@@ -31537,7 +31537,7 @@
   },
   {
     "name": "Chopped Cheese Tacos with Big Mac Sauce",
-    "cuisine": "Fusion",
+    "cuisine": "American",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -33012,7 +33012,7 @@
   },
   {
     "name": "Spicy Garlic Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -33300,7 +33300,7 @@
   },
   {
     "name": "Potato Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -34069,7 +34069,7 @@
   },
   {
     "name": "Peanut Miso Udon Noodles",
-    "cuisine": "Asian Fusion",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -35823,7 +35823,7 @@
   },
   {
     "name": "Chickpea Curry",
-    "cuisine": "Fusion",
+    "cuisine": "Indian",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -36039,7 +36039,7 @@
   },
   {
     "name": "Oyakodon in a Rice Cooker",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -36120,7 +36120,7 @@
   },
   {
     "name": "Creamy Sundried Tomato and Spinach Puy Lentils",
-    "cuisine": "Fusion",
+    "cuisine": "Mediterranean",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -37749,7 +37749,7 @@
   },
   {
     "name": "Easy Miso Ramen",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -39100,7 +39100,7 @@
   },
   {
     "name": "Chilled Tuna & Sesame Soba",
-    "cuisine": "Asian",
+    "cuisine": "Japanese",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -39141,7 +39141,7 @@
   },
   {
     "name": "Tomatatin",
-    "cuisine": "Fusion",
+    "cuisine": "French",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -39444,7 +39444,7 @@
   },
   {
     "name": "All Purpose Asian Stir Fry House Sauce",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Condiment",
     "time": "5 min",
     "ingredients": [
@@ -39996,7 +39996,7 @@
   },
   {
     "name": "Thai Cashew Chicken",
-    "cuisine": "Asian",
+    "cuisine": "Thai",
     "type": "Main",
     "time": "15 min",
     "ingredients": [
@@ -40130,7 +40130,7 @@
   },
   {
     "name": "Mongolian Beef Noodles Stir Fry",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "45 min",
     "ingredients": [
@@ -40263,7 +40263,7 @@
   },
   {
     "name": "Creamy High-Fibre Mushroom Barley",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -41414,7 +41414,7 @@
   },
   {
     "name": "Maple-Dijon Brussel Sprout & Chickpea Rice Bowl",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Main",
     "time": "25 min",
     "ingredients": [
@@ -41651,7 +41651,7 @@
   },
   {
     "name": "Egg Roll in a Bowl",
-    "cuisine": "Asian",
+    "cuisine": "Chinese",
     "type": "Main",
     "time": "30 min",
     "ingredients": [
@@ -41689,7 +41689,7 @@
   },
   {
     "name": "Roasted Sweet Potato with Crispy Chickpeas and Tahini Yogurt",
-    "cuisine": "Fusion",
+    "cuisine": "Middle Eastern",
     "type": "Main",
     "time": "40 min",
     "ingredients": [
@@ -41819,7 +41819,7 @@
   },
   {
     "name": "Caramelised Carrot and Chickpea Salad",
-    "cuisine": "Fusion",
+    "cuisine": "Middle Eastern",
     "type": "Salad",
     "time": "30 min",
     "ingredients": [
@@ -42133,7 +42133,7 @@
   },
   {
     "name": "Crispy Parmesan Carrots",
-    "cuisine": "Various",
+    "cuisine": "American",
     "type": "Side",
     "time": "35 min",
     "ingredients": [
@@ -42822,7 +42822,7 @@
   },
   {
     "name": "Smashed Beef Kabob with Cucumber Yogurt",
-    "cuisine": "Fusion",
+    "cuisine": "Middle Eastern",
     "type": "Main",
     "time": "20 min",
     "ingredients": [
@@ -43536,7 +43536,7 @@
   },
   {
     "name": "Roasted Carrot And Chickpea Farro Salad",
-    "cuisine": "Various",
+    "cuisine": "Italian",
     "type": "Salad",
     "time": "45 min",
     "ingredients": [
