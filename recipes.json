@@ -1,5 +1,45 @@
 [
   {
+    "name": "Vanilla Bean Burnt Basque Cheesecake",
+    "cuisine": "Spanish",
+    "type": "Dessert",
+    "time": "1 h + 15 h",
+    "ingredients": [
+      "907g (four 8oz blocks) full-fat cream cheese, room temperature",
+      "300g (1½ cups) granulated sugar",
+      "Zest of 1 lemon",
+      "15g (1 tbsp) vanilla bean paste",
+      "300g (6 large) eggs, room temperature",
+      "500g (2 cups + 2 tbsp) heavy cream",
+      "40g (⅓ cup) all-purpose flour",
+      "1 tsp salt"
+    ],
+    "steps": [
+      "Rub zest and sugar together with your fingers.",
+      "Add in flour and salt.",
+      "Combine.",
+      "In a high walled container, add your eggs, heavy cream & dry ingredients.",
+      "Use an immersion blender to combine, keeping the head of the blender below the top of the mixture.",
+      "Add your cream cheese.",
+      "Blend.",
+      "Cover and refrigerate minimum 1 hour or overnight.",
+      "Bake at 425F convection (or 450 standard) for 30 min till the top is dark amber.",
+      "Lower to 300F convection (325 standard) and bake for 15-20 more minutes till it reaches an internal temp of 118-125.",
+      "Let cool at room temp for 2 hours then cover & place in the fridge overnight."
+    ],
+    "url": "https://www.instagram.com/p/DhEZJhRCLnK/",
+    "author": "betterbakesbygrace",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-18",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Asian Cucumber Salad",
     "cuisine": "Asian",
     "type": "Salad",

@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-18T12:53:37+00:00",
+  "issue": 85,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/FQQ9QGo8W",
+  "url": "https://www.instagram.com/p/DhEZJhRCLnK/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 13355,
+  "saved": true,
+  "name": "Vanilla Bean Burnt Basque Cheesecake",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-17T19:15:03+00:00",
   "issue": 82,
   "kind": "add",
