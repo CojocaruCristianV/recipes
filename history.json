@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-20T10:20:33+00:00",
+  "issue": 87,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/EInJuiT_6",
+  "url": "https://www.instagram.com/p/DgSZAJOOLVz/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 10756,
+  "saved": true,
+  "name": "Gochujang Honey Chicken Tray Bake with Smashed Cucumber Salad",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-18T12:53:37+00:00",
   "issue": 85,
   "kind": "add",
