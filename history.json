@@ -1,5 +1,23 @@
 [
  {
+  "at": "2026-12-22T22:31:12+00:00",
+  "issue": 90,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/GEi2ezxWZ",
+  "url": "https://www.instagram.com/p/DhOVyKdB2-C/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption + video",
+  "video": true,
+  "media_read": "video",
+  "ms": 62489,
+  "saved": true,
+  "name": "Homemade Sticky Toffee Pudding",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-20T10:20:33+00:00",
   "issue": 87,
   "kind": "add",
