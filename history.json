@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-23T18:44:26+00:00",
+  "issue": 92,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/JO3q8cM0-",
+  "url": "https://www.instagram.com/p/DhRLaPPM5dz/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 13021,
+  "saved": true,
+  "name": "Herby Lamb Rice with Green Garlic Yogurt",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-23T18:42:04+00:00",
   "issue": 91,
   "kind": "add",
