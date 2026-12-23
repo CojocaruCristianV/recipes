@@ -1,5 +1,26 @@
 [
  {
+  "at": "2026-12-23T18:42:04+00:00",
+  "issue": 91,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/GZElr0PqK",
+  "url": "https://www.instagram.com/p/Dg7rEUqoNVL/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "video",
+  "caption_link": true,
+  "video": true,
+  "media_read": "video",
+  "ms": 53370,
+  "duplicate_of": "https://www.instagram.com/p/De6jSVSoYGu/",
+  "possible_duplicate": true,
+  "saved": true,
+  "name": "Ants Climbing a Tree",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-22T22:31:12+00:00",
   "issue": 90,
   "kind": "add",

@@ -1,5 +1,45 @@
 [
   {
+    "name": "Ants Climbing a Tree",
+    "cuisine": "Chinese",
+    "type": "Noodles",
+    "time": "25 min",
+    "ingredients": [
+      "~100 g glass noodles",
+      "~200 g ground pork",
+      "~1 shallot, minced",
+      "~1 scallion, sliced",
+      "~1 tbsp doubanjiang",
+      "~1 tbsp Shaoxing wine",
+      "~1 tsp dark soy sauce",
+      "~1/2 tsp sugar",
+      "~1/2 tsp Sichuan peppercorn powder",
+      "~1 cup water",
+      "~1 tbsp cornstarch slurry"
+    ],
+    "steps": [
+      "Soak glass noodles in warm water until softened, cut in half, and drain.",
+      "Stir-fry ground pork in a wok until browned.",
+      "Add minced shallot and sliced scallions, and sauté until fragrant.",
+      "Add doubanjiang, Shaoxing wine, dark soy sauce, sugar, and Sichuan peppercorn powder, and stir-fry to combine.",
+      "Pour in water and add the soaked glass noodles.",
+      "Cover with a lid and simmer until the noodles absorb the liquid.",
+      "Pour in cornstarch slurry and toss until the sauce thickens and coats the noodles.",
+      "Garnish with chopped scallions and serve."
+    ],
+    "url": "https://www.instagram.com/p/Dg7rEUqoNVL/",
+    "author": "daigasikfaan",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-23",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Homemade Sticky Toffee Pudding",
     "cuisine": "British",
     "type": "Dessert",
