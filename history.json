@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-24T11:42:30+00:00",
+  "issue": 94,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/FZiEcAu-y",
+  "url": "https://www.instagram.com/p/DhGWWEztyQG/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 11078,
+  "saved": true,
+  "name": "Sticky Toffee Pudding",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-23T18:44:26+00:00",
   "issue": 92,
   "kind": "add",
