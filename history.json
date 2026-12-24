@@ -1,5 +1,22 @@
 [
  {
+  "at": "2026-12-24T14:19:54+00:00",
+  "issue": 95,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://tastebazaar.ro/2020/07/pate-de-ficat-de-casa-cu-stafide.html",
+  "url": "https://tastebazaar.ro/2020/07/pate-de-ficat-de-casa-cu-stafide.html",
+  "platform": "web",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "website, structured data, translated",
+  "link_used": "https://tastebazaar.ro/2020/07/pate-de-ficat-de-casa-cu-stafide.html",
+  "ms": 8340,
+  "saved": true,
+  "name": "Homemade Liver Pate with Raisins",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-24T11:42:30+00:00",
   "issue": 94,
   "kind": "add",

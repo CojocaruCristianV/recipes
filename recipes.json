@@ -1,5 +1,45 @@
 [
   {
+    "name": "Homemade Liver Pate with Raisins",
+    "cuisine": "Romanian",
+    "type": "Condiment",
+    "time": "1 h 45 min",
+    "ingredients": [
+      "400 g chicken liver",
+      "100 g butter with 82% fat",
+      "1 medium onion",
+      "2 cloves garlic",
+      "2 tablespoons olive oil",
+      "½ bunch parsley",
+      "salt",
+      "a few sprigs of thyme (or dried thyme)",
+      "Optional:",
+      "a handful of raisins",
+      "30 ml sweet wine/ rum/ cognac",
+      "3 tablespoons melted butter"
+    ],
+    "steps": [
+      "If using raisins, soak them in alcohol or in water.",
+      "Saute the chopped onion in the olive oil and 1-2 tablespoons of water. After the onion has softened (3-4 minutes), add the crushed garlic and saute together for 1 minute.",
+      "Add the butter cut into large pieces and let it melt.",
+      "Add the liver, thyme, and salt, bring to a boil, cover the pot with a lid and let simmer, over medium heat, for 10-12 minutes.",
+      "Let cool for about 30 minutes, remove the thyme sprigs, add the chopped parsley, then blend everything with an immersion blender (or in a chopper).",
+      "Transfer the pate to a dish, place the drained raisins and thyme sprigs on top of it, and pour the melted butter over them.",
+      "Leave to cool in the refrigerator until the butter hardens."
+    ],
+    "url": "https://tastebazaar.ro/2020/07/pate-de-ficat-de-casa-cu-stafide.html",
+    "author": "",
+    "source": "https://tastebazaar.ro/2020/07/pate-de-ficat-de-casa-cu-stafide.html",
+    "needs_review": false,
+    "added": "2026-12-24",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "https://tastebazaar.ro/wp-content/uploads/2020/07/pate-de-ficat-cu-stafide.jpg",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Sticky Toffee Pudding",
     "cuisine": "British",
     "type": "Dessert",
