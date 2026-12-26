@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-26T00:58:06+00:00",
+  "issue": 97,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/Dp87I8R-e",
+  "url": "https://www.instagram.com/p/DhYPnH3ujW5/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 11506,
+  "saved": true,
+  "name": "Crispy Bottom Honey Miso Chicken and Rice",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-24T14:19:54+00:00",
   "issue": 95,
   "kind": "add",
