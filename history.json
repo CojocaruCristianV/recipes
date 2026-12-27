@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-27T00:17:22+00:00",
+  "issue": 98,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/H0S7BOp06",
+  "url": "https://www.instagram.com/p/DhNlaGNSCuf/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 13238,
+  "saved": true,
+  "name": "Creamy Tomato Beef Orzo",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-26T00:58:06+00:00",
   "issue": 97,
   "kind": "add",
