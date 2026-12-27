@@ -1,5 +1,48 @@
 [
   {
+    "name": "Jjajangmyeon",
+    "cuisine": "Korean",
+    "type": "Noodles",
+    "time": "30 min",
+    "ingredients": [
+      "300g (10oz) pork belly / jowl",
+      "shrimp (optional)",
+      "1 large onion",
+      "1/2 zucchini",
+      "knob of ginger",
+      "3 tbsp black bean paste",
+      "1/2 tbsp soy sauce",
+      "1 tbsp oyster sauce",
+      "1 tsp sugar",
+      "pinch msg",
+      "1:2 cornstarch to water ratio slurry",
+      "jjajang udon noodles",
+      "cucumber"
+    ],
+    "steps": [
+      "in a cold pan cook cut up pork meat with some water",
+      "add black bean paste and fry to get rid of bitterness",
+      "add ginger, onion, zucchini (shrimp)",
+      "add soy sauce and stir a bit",
+      "add sugar, oyster sauce, msg",
+      "add shrimp",
+      "add cornstarch slurry (add to desired thickness)",
+      "cook noodles separately",
+      "pour sauce over noodles and top with sliced cucumber"
+    ],
+    "url": "https://www.instagram.com/p/DfZ-wJ7yEZx/",
+    "author": "g_haniiiii",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-27",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Honey Gochujang Chicken Noodles",
     "cuisine": "Korean",
     "type": "Noodles",
