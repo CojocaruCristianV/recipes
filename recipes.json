@@ -1,5 +1,47 @@
 [
   {
+    "name": "Jjajang Rice (짜장밥)",
+    "cuisine": "Korean",
+    "type": "Main",
+    "time": "30 min",
+    "ingredients": [
+      "Potato",
+      "Onion",
+      "Zucchini",
+      "Carrot",
+      "Green Onion",
+      "Pork Belly",
+      "Garlic",
+      "Water",
+      "Black Bean Paste",
+      "Sugar",
+      "Cornstarch Mix",
+      "Sesame Oil"
+    ],
+    "steps": [
+      "Dice the onion, potato, zucchini, and carrot into small cubes, and chop the green onions.",
+      "Heat oil in a pot and sauté the chopped green onions to create scallion oil (pa-gireum).",
+      "Add the pork belly and minced garlic to the pot and stir-fry.",
+      "Add the diced vegetables and give everything a quick stir-fry.",
+      "Add the black bean paste and mix well.",
+      "Pour in about a cup of water and stir in a tablespoon of sugar.",
+      "Add cornstarch slurry to help thicken the sauce.",
+      "Finish with a drizzle of sesame oil.",
+      "Serve hot over steamed white rice."
+    ],
+    "url": "https://www.instagram.com/p/DhchHhxTENc/",
+    "author": "tim__joo",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-27",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Sheet Pan Adana Kebabs with Cacik and Sumac Onion Salad",
     "cuisine": "Middle Eastern",
     "type": "Main",
