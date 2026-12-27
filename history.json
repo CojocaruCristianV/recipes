@@ -1,5 +1,23 @@
 [
  {
+  "at": "2026-12-27T16:58:17+00:00",
+  "issue": 101,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/FUN71sUYN",
+  "url": "https://www.instagram.com/p/Dfe4zhIsqg5/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "video",
+  "video": true,
+  "media_read": "video",
+  "ms": 34249,
+  "saved": true,
+  "name": "Honey Gochujang Chicken Noodles",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-27T16:54:00+00:00",
   "issue": 100,
   "kind": "add",
