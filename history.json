@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-27T18:01:08+00:00",
+  "issue": 103,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/Gb0kEzJtU",
+  "url": "https://www.instagram.com/p/Dd6gJXhIBNw/",
+  "platform": "instagram",
+  "status": "duplicate",
+  "outcome": "duplicate",
+  "caption_link": true,
+  "ms": 11730,
+  "error": "its recipe page https://daigasikfaan.co/taiwanese-sesame-oil-chicken-and-mushroom-rice/ is already in the library",
+  "duplicate_of": "https://www.instagram.com/p/DUqD9VTCIEH/",
+  "saved": false
+ },
+ {
   "at": "2026-12-27T17:41:55+00:00",
   "issue": 102,
   "kind": "add",
