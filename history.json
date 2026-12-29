@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-29T16:21:28+00:00",
+  "issue": 105,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/GO1CEFOts",
+  "url": "https://www.instagram.com/p/Dhhi3z3BwMi/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 12475,
+  "saved": true,
+  "name": "Kaiserschmarrn",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-29T15:55:24+00:00",
   "issue": 104,
   "kind": "add",
