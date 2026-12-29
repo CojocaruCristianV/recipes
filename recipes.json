@@ -1,5 +1,39 @@
 [
   {
+    "name": "Cowboy Candy with Pineapple",
+    "cuisine": "American",
+    "type": "Condiment",
+    "time": "30 min",
+    "ingredients": [
+      "1 pound jalapeño peppers, sliced 1/4-inch thick",
+      "8 ounces fresh pineapple, 1/2-inch dice",
+      "1 cup granulated sugar",
+      "1/2 cup honey",
+      "3/4 cup apple cider vinegar",
+      "2 teaspoons kosher salt",
+      "3/4 teaspoon mustard seeds, (optional)",
+      "1/2 teaspoon ground turmeric, (optional)"
+    ],
+    "steps": [
+      "Add the sliced jalapeños, diced pineapple, sugar, honey, apple cider vinegar, salt, mustard seeds, and turmeric to a medium pot.",
+      "Stir to combine and bring the mixture to a boil over high heat. Cook, stirring often, until the jalapeños begin to wrinkle, about 5 minutes.",
+      "Transfer the jalapeños and pineapple to a clean jar with a slotted spoon.",
+      "Continue to boil the liquid until reduced by about 2/3 and the mixture looks glossy and syrupy, about 20 minutes. Pour the syrup over the jalapeños and pineapple and let cool completely at room temperature. Cover and refrigerate until ready to use.",
+      "The cowboy candy will last up to 3 weeks in the refrigerator."
+    ],
+    "url": "https://www.instagram.com/p/DhgNCgSBU1n/",
+    "author": "thefeedfeed",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-29",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Jjajangmyeon",
     "cuisine": "Korean",
     "type": "Noodles",

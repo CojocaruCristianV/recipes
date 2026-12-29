@@ -1,5 +1,22 @@
 [
  {
+  "at": "2026-12-29T15:55:24+00:00",
+  "issue": 104,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/FdWKKu2WP",
+  "url": "https://www.instagram.com/p/DhgNCgSBU1n/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "caption_link": true,
+  "ms": 20301,
+  "saved": true,
+  "name": "Cowboy Candy with Pineapple",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-27T18:01:08+00:00",
   "issue": 103,
   "kind": "add",
