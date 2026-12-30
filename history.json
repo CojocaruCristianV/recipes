@@ -1,5 +1,19 @@
 [
  {
+  "at": "2026-12-30T11:58:58+00:00",
+  "issue": 106,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/Jnw6b0Y1x",
+  "url": "https://www.instagram.com/p/DLAiS6vs_xE/",
+  "platform": "instagram",
+  "status": "duplicate",
+  "outcome": "duplicate",
+  "ms": 184,
+  "duplicate_of": "https://www.instagram.com/p/DLAiS6vs_xE/",
+  "saved": false
+ },
+ {
   "at": "2026-12-29T16:21:28+00:00",
   "issue": 105,
   "kind": "add",
