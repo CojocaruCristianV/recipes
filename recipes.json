@@ -1,5 +1,48 @@
 [
   {
+    "name": "Chocolate Mousse with Frozen Dark Cherry Compote",
+    "cuisine": "French",
+    "type": "Dessert",
+    "time": "3 h 30 min",
+    "ingredients": [
+      "600ml double cream",
+      "5 tbsp caster sugar",
+      "2 large eggs, separated",
+      "290g chocolate, chopped",
+      "200g frozen dark cherries",
+      "40g caster sugar",
+      "1 tbsp lemon juice",
+      "1 tbsp whisky",
+      "½ tsp vanilla",
+      "1 tsp cornflour",
+      "1 tbsp cold water"
+    ],
+    "steps": [
+      "Separate the eggs. Place the 2 egg yolks in a saucepan with 300ml of the cream and 2 tbsp of the caster sugar. Gently heat over medium-low heat, stirring constantly, until steaming and just below a simmer. Do not boil.",
+      "Break the 290g chocolate into a heatproof bowl. Pour over the warm cream mixture and leave for 1 minute, then stir until completely smooth. Leave to cool slightly.",
+      "Whip the remaining 300ml cream to soft peaks. Gently fold into the chocolate mixture.",
+      "In a clean bowl, whisk the 2 egg whites with the remaining 3 tbsp caster sugar until soft, glossy peaks form.",
+      "Gently fold the egg whites into the chocolate mixture in two or three additions, taking care not to knock out the air.",
+      "Divide between 6-8 glasses or jars and refrigerate for at least 2-3 hours.",
+      "Put the frozen cherries, sugar, lemon juice and vanilla in a saucepan.",
+      "Cook over medium heat for 8-10 minutes, stirring occasionally, until softened and juicy.",
+      "Add the whisky and cook for another minute.",
+      "Mix the cornflour with the cold water, stir in and cook for 30-60 seconds until glossy and thickened.",
+      "Cool completely, then spoon over the chocolate mousse."
+    ],
+    "url": "https://www.instagram.com/p/DfIFE64MNeo/",
+    "author": "cameron_addison",
+    "source": "",
+    "needs_review": false,
+    "added": "2026-12-31",
+    "servings": "",
+    "prep_time": "",
+    "cook_time": "",
+    "image": "",
+    "cover": "",
+    "deleted": ""
+  },
+  {
     "name": "Kaiserschmarrn",
     "cuisine": "Austrian",
     "type": "Dessert",

@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-31T00:41:35+00:00",
+  "issue": 107,
+  "kind": "add",
+  "attempt": 1,
+  "submitted": "https://www.instagram.com/share/FjTqu67uS",
+  "url": "https://www.instagram.com/p/DfIFE64MNeo/",
+  "platform": "instagram",
+  "status": "completed",
+  "outcome": "ok",
+  "method": "caption",
+  "ms": 18508,
+  "saved": true,
+  "name": "Chocolate Mousse with Frozen Dark Cherry Compote",
+  "model": "gemini-3.8-flash"
+ },
+ {
   "at": "2026-12-30T11:58:58+00:00",
   "issue": 106,
   "kind": "add",
